@@ -175,7 +175,7 @@ class AdminMenuService
                 ['key' => 'extras.whatsapp', 'label' => 'WhatsApp API', 'paths' => ['admin/extras/whatsapp-api']],
                 ['key' => 'extras.whatsapp_template', 'label' => 'WhatsApp Template List', 'paths' => ['admin/company/whatsapp-template']],
                 ['key' => 'extras.message_settings', 'label' => 'Notification / Message Settings', 'paths' => ['admin/extras/message-settings']],
-                ['key' => 'extras.send_message', 'label' => 'Send SMS / Notification', 'paths' => ['admin/users/send-message']],
+                ['key' => 'extras.send_message', 'label' => 'Send SMS / Notification', 'paths' => ['admin/users/send-message', 'admin/extras/smart-notifications']],
                 ['key' => 'extras.smart_notifications', 'label' => 'Smart Notifications', 'paths' => ['admin/extras/smart-notifications']],
                 ['key' => 'extras.notification_consent', 'label' => 'Notification Consent History', 'paths' => ['admin/extras/notification-consent']],
                 ['key' => 'extras.sms_report', 'label' => 'Send SMS Report', 'paths' => ['admin/extras/send-sms-report']],
