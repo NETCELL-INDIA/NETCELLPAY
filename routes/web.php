@@ -173,6 +173,7 @@ Route::any('all-upi-add-money/callback-status',[allUpiMoneyController::class,'Ad
 Route::any('recharge-callback/{api_id}',[CallBackController::class,'rechargeCallback'])->name('rechargeCallback');
 
 Route::get('billing/document/{token}',[BillingController::class,'shared'])->middleware('throttle:30,1')->name('billingDocument');
+Route::get('pay/upi/{order_id}',[addMoneyController::class,'upiPayPage'])->middleware('throttle:30,1')->name('upiPayPage');
 Route::post('users/fund/add-money-status/{order_id}',[addMoneyController::class,'AddMoneyStatus'])->name('AddMoneyStatus');
 Route::get('users/fund/add-money-check-status/{order_id}',[addMoneyController::class,'AddMoneyCheckStatus'])->name('AddMoneyCheckStatus');
 /////

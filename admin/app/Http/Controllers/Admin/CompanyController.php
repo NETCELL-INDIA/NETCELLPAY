@@ -244,12 +244,6 @@ class CompanyController extends Controller
                 $invoiceLogo =  $post->old_invoice_logo;
             }
 
-            $paymentFields = [
-                'payment_gateway' => 0,
-                'payment_gateway2' => 0,
-                'updated_at' => Carbon::now(),
-            ];
-            DB::table('companies')->update($paymentFields);
             $update = DB::table('companies')->whereIn('id', [1, 2])->update([
                 //'domain' => $post->domain,
                 'company_name' => $post->company_name,
@@ -263,8 +257,6 @@ class CompanyController extends Controller
                 'company_icon' => $companyIcon,
                 'invoice_logo' => $invoiceLogo,
                 'apk_file_name' => $post->apk_file_name,
-                'payment_gateway' => 0,
-                'payment_gateway2' => 0,
                 'sms_api_method' => $post->sms_api_method,
                 'sms_request_url' => $post->sms_request_url,
                 'whatsapp_api_method' => $post->whatsapp_api_method,

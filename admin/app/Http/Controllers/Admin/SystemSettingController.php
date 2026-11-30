@@ -101,8 +101,21 @@ class SystemSettingController extends Controller
                 'add_money_charge_status' => $post->boolean('add_money_charge_status') ? '1' : '0',
             ]);
         } elseif ($page === 'payment-gateway') {
-            DB::table('companies')->update([
-                'payment_gateway' => 0,
+            $upiOn = (int) $post->payment_gateway === 1 ? 1 : 0;
+            $upiId = strtolower(trim((string) $post->payment_gateway_key));
+            $min = (float) $post->payment_gateway_min;
+            $max = (float) $post->payment_gateway_max;
+            if ($upiOn === 1 && ! preg_match('/^[a-z0-9][a-z0-9.\-_]{1,48}@[a-z]{2,30}$/', $upiId)) {
+                return response()->json(['type' => 'error', 'message' => 'Enter a UPI ID such as name@bank.']);
+            }
+            if ($upiOn === 1 && ($min < 1 || $max < $min)) {
+                return response()->json(['type' => 'error', 'message' => 'Set a minimum of at least 1 and a maximum that is not lower than the minimum.']);
+            }
+            DB::table('companies')->where('id', 1)->update([
+                'payment_gateway' => $upiOn,
+                'payment_gateway_min' => $min,
+                'payment_gateway_max' => $max,
+                'payment_gateway_key' => $upiId,
                 'payment_gateway2' => 0,
                 'updated_at' => now(),
             ]);

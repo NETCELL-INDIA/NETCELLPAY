@@ -222,7 +222,19 @@
                         </div>
                     </div>
                 @elseif($page === 'payment-gateway')
-                    <div class="alert alert-warning mb-0">Online UPI payment is turned off. Retailers add money with Fund Request to the company bank account.</div>
+                    <div class="alert alert-primary">When UPI is ON, the amount the retailer pays goes to this UPI ID. The wallet is credited only after that payment is confirmed.</div>
+                    <div class="ss-grid">
+                        <div class="ss-field">
+                            <label>UPI payment</label>
+                            <select class="form-select" name="payment_gateway">
+                                <option value="1" {{ (int)(optional($company)->payment_gateway ?? 0) === 1 ? 'selected' : '' }}>ON</option>
+                                <option value="0" {{ (int)(optional($company)->payment_gateway ?? 0) !== 1 ? 'selected' : '' }}>OFF</option>
+                            </select>
+                        </div>
+                        @include('admin.system-settings._field', ['name' => 'payment_gateway_key', 'label' => 'UPI ID', 'icon' => 'ri-bank-card-line', 'value' => optional($company)->payment_gateway_key ?? ''])
+                        @include('admin.system-settings._field', ['name' => 'payment_gateway_min', 'label' => 'Minimum amount', 'icon' => 'ri-arrow-down-line', 'value' => optional($company)->payment_gateway_min ?? ''])
+                        @include('admin.system-settings._field', ['name' => 'payment_gateway_max', 'label' => 'Maximum amount', 'icon' => 'ri-arrow-up-line', 'value' => optional($company)->payment_gateway_max ?? ''])
+                    </div>
                 @elseif($page === 'min-add-money')
                     <div class="ss-grid">
                         @include('admin.system-settings._field', ['name' => 'min_add_money', 'label' => 'Minimum Add Money', 'icon' => 'ri-money-rupee-circle-line', 'value' => $settings['min_add_money']])
