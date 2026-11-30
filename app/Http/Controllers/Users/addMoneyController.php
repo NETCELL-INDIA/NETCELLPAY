@@ -15,6 +15,18 @@ class addMoneyController extends Controller
 {
     public function addMoneyRequestSubmit(Request $post)
     {
+        // App UTR confirm uses this same live route (save-payment-request is not on prod yet).
+        $utr = trim((string) (
+            $post->input('utr_number')
+            ?: $post->input('transaction_number')
+            ?: $post->input('txn_id')
+            ?: $post->input('reference_no')
+            ?: ''
+        ));
+        if ($utr !== '') {
+            return $this->saveUtrForAdminApproval($post, $utr);
+        }
+
         $company = $this->gatewayCompany();
         $stopped = \App\Services\SystemSettingService::blockedMessage();
         if ($stopped) {
@@ -76,10 +88,14 @@ class addMoneyController extends Controller
         if (! preg_match('/^PG[0-9]{12,30}$/', $order_id)) {
             abort(404);
         }
-        $row = DB::table('fund_requests')->where('order_id', $order_id)->where('upi', 1)->first();
+        // Instant UPI uses upi=1; QR add-money uses upi=2 — both share this pay page.
+        $row = DB::table('fund_requests')->where('order_id', $order_id)->whereIn('upi', [1, 2])->first();
         $company = $this->gatewayCompany();
         $upiId = strtolower(trim((string) ($company->payment_gateway_key ?? '')));
-        if (! $row || ! $company || (int) ($company->payment_gateway ?? 0) !== 1 || ! preg_match('/^[a-z0-9][a-z0-9.\-_]{1,48}@[a-z]{2,30}$/', $upiId)) {
+        $gatewayOn = (int) ($company->payment_gateway ?? 0) === 1
+            || (int) ($company->payment_gateway2 ?? 0) === 1
+            || preg_match('/^[a-z0-9][a-z0-9.\-_]{1,48}@[a-z]{2,30}$/', $upiId);
+        if (! $row || ! $company || ! $gatewayOn || ! preg_match('/^[a-z0-9][a-z0-9.\-_]{1,48}@[a-z]{2,30}$/', $upiId)) {
             abort(404);
         }
         $amount = number_format((float) $row->amount, 2, '.', '');
@@ -275,6 +291,102 @@ class addMoneyController extends Controller
                 'message' => "order id not found."
             ));
         }
+    }
+
+    /**
+     * Save the UTR on a Pending fund request. The wallet is credited only after admin Approve.
+     */
+    private function saveUtrForAdminApproval(Request $post, string $utr)
+    {
+        $stopped = \App\Services\SystemSettingService::blockedMessage();
+        if ($stopped) {
+            return response()->json(['type' => 'error', 'message' => $stopped]);
+        }
+        if (strlen($utr) < 6) {
+            return response()->json(['type' => 'error', 'message' => 'Enter a valid UTR / reference number.']);
+        }
+        $amount = (float) $post->input('amount');
+        if ($amount < 1) {
+            return response()->json(['type' => 'error', 'message' => 'Enter a valid amount.']);
+        }
+
+        if (isset($post->login_key)) {
+            $user = DB::table('users')->where('login_key', $post->login_key)->where('id', $post->user_id)->first();
+        } else {
+            $user = DB::table('users')->where('id', Session::get('user_id'))->first();
+        }
+        if (! $user) {
+            return response()->json(['type' => 'error', 'message' => 'Login details were not found.']);
+        }
+
+        $dup = DB::table('fund_requests')
+            ->where('transaction_number', $utr)
+            ->whereIn('status', ['Pending', 'Transferred'])
+            ->exists();
+        if ($dup) {
+            return response()->json(['type' => 'error', 'message' => 'This UTR / reference is already used.']);
+        }
+
+        $orderHint = trim((string) ($post->input('order_id') ?: $post->input('client_ref_id') ?: ''));
+        $now = Carbon::now();
+
+        $pending = null;
+        if ($orderHint !== '') {
+            $pending = DB::table('fund_requests')
+                ->where('order_id', $orderHint)
+                ->where('user_id', $user->id)
+                ->where('status', 'Pending')
+                ->first();
+        }
+        if (! $pending) {
+            $pending = DB::table('fund_requests')
+                ->where('user_id', $user->id)
+                ->where('status', 'Pending')
+                ->where('amount', $amount)
+                ->whereIn('upi', [1, 2])
+                ->where(function ($q) {
+                    $q->whereNull('transaction_number')->orWhere('transaction_number', '');
+                })
+                ->orderByDesc('id')
+                ->first();
+        }
+
+        $orderId = $pending->order_id ?? ('FND'.date('YmdHis').rand(11111, 999999));
+        if ($pending) {
+            DB::table('fund_requests')->where('id', $pending->id)->update([
+                'transaction_number' => $utr,
+                'updated_at' => $now,
+            ]);
+        } else {
+            DB::table('fund_requests')->insert([
+                'user_id' => $user->id,
+                'request_to' => 1,
+                'bank_id' => 1,
+                'amount' => $amount,
+                'request_date' => $now,
+                'status' => 'Pending',
+                'transfer_mode' => 'UPI',
+                'transaction_number' => $utr,
+                'remark' => 'UTR '.$utr,
+                'slip_image' => 'slip_image.png',
+                'order_id' => $orderId,
+                'upi' => 1,
+                'created_at' => $now,
+                'updated_at' => $now,
+            ]);
+        }
+
+        return response()->json([
+            'type' => 'success',
+            'success' => true,
+            'message' => 'UTR saved. Wallet will be credited after admin approval.',
+            'data' => [
+                'order_id' => $orderId,
+                'status' => 'Pending',
+                'amount' => $amount,
+                'transaction_number' => $utr,
+            ],
+        ]);
     }
 
     private function gatewayCompany()

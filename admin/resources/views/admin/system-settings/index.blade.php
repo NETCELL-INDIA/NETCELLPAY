@@ -222,7 +222,11 @@
                         </div>
                     </div>
                 @elseif($page === 'payment-gateway')
-                    <div class="alert alert-primary">When UPI is ON, the amount the retailer pays goes to this UPI ID. The wallet is credited only after that payment is confirmed.</div>
+                    <div class="alert alert-primary">
+                        When UPI is ON, the retailer pays this UPI ID. The wallet is not credited when the UPI app opens or when a UTR is typed.
+                        After the amount is in your bank or UPI statement, open <strong>Fund → Pending Fund Requests</strong>, set Status to Approved, and submit.
+                        That credits the retailer only. The admin wallet is not debited. Reject does not credit the wallet.
+                    </div>
                     <div class="ss-grid">
                         <div class="ss-field">
                             <label>UPI payment</label>

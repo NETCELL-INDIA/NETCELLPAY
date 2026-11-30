@@ -98,6 +98,10 @@ Route::group(['middleware' => AppUserCheck::class], function () {
     Route::post('/v1/bill-pay',[ServicesController::class,'billPay']);
     Route::post('/v1/instant-add-money',[addMoneyController::class,'addMoneyRequestSubmit']);
     Route::post('/v1/instant-add-money-qr-code',[allUpiMoneyController::class,'addMoneyRequestSubmit']);
+    Route::post('/v1/save-payment-request',[\App\Http\Controllers\AppV1\PaymentRequestController::class,'store']);
+    Route::post('/v1/payment-request',[\App\Http\Controllers\AppV1\PaymentRequestController::class,'store']);
+    Route::post('/v1/add-fund-request',[\App\Http\Controllers\AppV1\PaymentRequestController::class,'store']);
+    Route::post('/v1/deposit-request',[\App\Http\Controllers\AppV1\PaymentRequestController::class,'store']);
     Route::post('/v1/send-complaint',[RechargeController::class,'submitRechargeComplaint']);
     Route::post('/v1/wrong-recharge',[WrongRechargeController::class,'store'])->middleware('throttle:6,1');
     ///////

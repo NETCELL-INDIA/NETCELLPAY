@@ -3322,16 +3322,18 @@ class helpers
             }
             $upiKey = trim((string) ($company->payment_gateway_key ?? ''));
             $vpa = str_contains($upiKey, '@') ? $upiKey : '';
+            $upiOn = $vpa !== '' && (int) ($company->payment_gateway ?? 0) === 1 ? 1 : 0;
+            $qrOn = $vpa !== '' ? 1 : 0;
 
             return [
                 'upi_id' => $vpa,
-                'qr_upi_id' => '',
-                'upi_on' => $vpa !== '' && (int) ($company->payment_gateway ?? 0) === 1 ? 1 : 0,
-                'qr_on' => 0,
+                'qr_upi_id' => $vpa,
+                'upi_on' => $upiOn,
+                'qr_on' => $qrOn,
                 'upi_min' => (string) ($company->payment_gateway_min ?? ''),
                 'upi_max' => (string) ($company->payment_gateway_max ?? ''),
-                'qr_min' => '',
-                'qr_max' => '',
+                'qr_min' => (string) ($company->payment_gateway2_min ?? $company->payment_gateway_min ?? ''),
+                'qr_max' => (string) ($company->payment_gateway2_max ?? $company->payment_gateway_max ?? ''),
             ];
         } catch (\Throwable $e) {
             return $empty;

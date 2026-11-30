@@ -222,9 +222,9 @@ class FundController extends Controller
                     $edit_action = '<a id="' . $list->id . '" class="btn rounded-pill btn-info waves-effect waves-light editDetails"><i class="ri-pencil-fill align-bottom"></i>Edit</a>';
                 }
                 if($list->upi == 1){
-                    $path = "One Gateway";
+                    $path = "Instant UPI (App)";
                 }else if($list->upi == 2){
-                    $path = "All Upi Gateway";
+                    $path = "UPI QR (App)";
                 }else{
                     $path = "Fund Request";
                 }
@@ -306,7 +306,7 @@ class FundController extends Controller
     {
         $rules = array(
             'edit_id'  => 'required|numeric',
-            'remark' => 'required',
+            'remark' => 'nullable|string|max:250',
             'status' => 'required|in:Approved,Rejected',
         );
 
@@ -322,8 +322,80 @@ class FundController extends Controller
         }
         $user = DB::table('users')->where('id', Session::get('user_id'))->first();
         $report = DB::table('fund_requests')->where('id', $post->edit_id)->first();
+        if (! $report) {
+            return response()->json(['type' => 'error', 'message' => 'Fund request not found.']);
+        }
+        if ($report->status !== 'Pending') {
+            return response()->json(['type' => 'error', 'message' => 'This request is already '.$report->status.'.']);
+        }
         $requestAmount = $report->amount ?? null;
+        $isUpiCollection = in_array((int) ($report->upi ?? 0), [1, 2], true);
+        $remark = trim((string) $post->input('remark', ''));
+
         if($post->status == "Approved"){
+            // UPI/QR money already landed on company VPA — credit retailer only (do not debit admin wallet).
+            if ($isUpiCollection) {
+                DB::beginTransaction();
+                try {
+                    $locked = DB::table('fund_requests')->where('id', $post->edit_id)->lockForUpdate()->first();
+                    if (! $locked || $locked->status !== 'Pending') {
+                        DB::rollBack();
+                        return response()->json(['type' => 'error', 'message' => 'This request is already '.($locked->status ?? 'closed').'.']);
+                    }
+                    $retailer = DB::table('users')->where('id', $locked->user_id)->lockForUpdate()->first();
+                    if (! $retailer) {
+                        DB::rollBack();
+                        return response()->json(['type' => 'error', 'message' => 'Retailer not found.']);
+                    }
+                    $opening = (float) $retailer->wallet_balance;
+                    $closing = $opening + (float) $locked->amount;
+                    $order_id = $locked->order_id;
+                    $now = Carbon::now();
+                    DB::table('reports')->insert([
+                        'user_id' => $retailer->id,
+                        'credit_user_id' => 1,
+                        'debit_user_id' => 0,
+                        'amount' => $locked->amount,
+                        'total_amount' => $locked->amount,
+                        'fund_type' => 'Credit',
+                        'transaction_type' => 'Upi Add Money',
+                        'remark' => $remark,
+                        'order_id' => $order_id,
+                        'status' => 'Success',
+                        'opening_balance' => $opening,
+                        'closing_balance' => $closing,
+                        'transaction_date' => $now.':'.rand(111, 999),
+                        'created_at' => $now,
+                        'updated_at' => $now,
+                    ]);
+                    DB::table('users')->where('id', $retailer->id)->update([
+                        'wallet_balance' => $closing,
+                        'updated_at' => $now,
+                    ]);
+                    DB::table('fund_requests')->where('id', $post->edit_id)->update([
+                        'status' => 'Transferred',
+                        'decision_by' => Session::get('user_id'),
+                        'decision_remark' => $remark,
+                        'decision_date' => $now,
+                        'updated_at' => $now,
+                    ]);
+                    DB::commit();
+                    AdminAudit::log('fund', 'fund_request_approved_upi', [
+                        'ref_type' => 'fund_request',
+                        'ref_id' => $post->edit_id,
+                        'new' => ['amount' => $requestAmount, 'mode' => 'upi_collection'],
+                        'remark' => $remark,
+                    ]);
+                    return response()->json([
+                        'type' => 'success',
+                        'message' => 'UPI/QR request approved. Wallet credited.',
+                    ]);
+                } catch (\Exception $e) {
+                    DB::rollBack();
+                    return response()->json(['type' => 'error', 'message' => 'Something Went Wrong.']);
+                }
+            }
+
             if ((float) $user->wallet_balance < (float) $report->amount){
                 return response()->json(array(
                     'type' => 'error',
