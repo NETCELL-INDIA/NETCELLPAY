@@ -14,7 +14,7 @@
 
 <link href="https://cdn.datatables.net/buttons/2.2.2/css/buttons.dataTables.min.css" rel="stylesheet" type="text/css" />
 
-<link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet" />
+<link href="{{ URL::asset('/assets/libs/select2/css/select2.min.css') }}" rel="stylesheet" />
 
 @endsection
 
@@ -564,7 +564,7 @@
 
 <!--select2 cdn-->
 
-<script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
+<script src="{{ URL::asset('/assets/libs/select2/js/select2.min.js') }}"></script>
 
 <script src="{{ URL::asset('/assets/js/pages/select2.init.js') }}">
 

@@ -4,7 +4,7 @@
 @section('title') {{ $manualOnly ? 'Manual Recharge Report' : 'Recharge Report' }} @endsection
 
 @section('css')
-<link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet" />
+<link href="{{ URL::asset('/assets/libs/select2/css/select2.min.css') }}" rel="stylesheet" />
 @endsection
 
 @section('content')
@@ -275,7 +275,7 @@
 @endsection
 
 @section('script')
-<script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
+<script src="{{ URL::asset('/assets/libs/select2/js/select2.min.js') }}"></script>
 <script>
 var csrf = '{{ csrf_token() }}';
 var currentPage = 1;
@@ -467,21 +467,24 @@ $(function () {
         $('#filter_status').val(urlParams.get('status'));
     }
 
-    $('#user_id').select2({
-        placeholder: 'Search user...',
-        allowClear: true,
-        width: '100%',
-        dropdownParent: $('.recharge-report-page'),
-        ajax: {
-            url: '{{ route("generalRoutingsSearchUsers") }}',
-            dataType: 'json',
-            delay: 250,
-            data: function (params) { return { q: params.term || '' }; },
-            processResults: function (data) {
-                return { results: (data && data.results) ? data.results : [] };
+    var $userSelect = $('#user_id');
+    if ($userSelect.length && !$userSelect.hasClass('select2-hidden-accessible')) {
+        $userSelect.select2({
+            placeholder: 'Search user...',
+            allowClear: true,
+            width: '100%',
+            dropdownParent: $('.recharge-report-page'),
+            ajax: {
+                url: '{{ route("generalRoutingsSearchUsers") }}',
+                dataType: 'json',
+                delay: 250,
+                data: function (params) { return { q: params.term || '' }; },
+                processResults: function (data) {
+                    return { results: (data && data.results) ? data.results : [] };
+                }
             }
-        }
-    });
+        });
+    }
 
     $('#service_id').on('change', function () {
         var sid = $(this).val();

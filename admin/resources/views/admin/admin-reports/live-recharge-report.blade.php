@@ -440,7 +440,13 @@ function renderSummary(s) {
     );
 }
 
+var liveFetching = false;
+
 function fetchLive(silent) {
+    if (liveFetching) {
+        return;
+    }
+    liveFetching = true;
     if (!silent) {
         $('#liveBody').html('<tr><td colspan="11" class="text-center text-muted py-4">Loading...</td></tr>');
     }
@@ -470,6 +476,9 @@ function fetchLive(silent) {
                 $('#liveBody').html('<tr><td colspan="11" class="text-center text-danger">Failed to load</td></tr>');
             }
             $('#liveUpdated').text('Refresh failed');
+        },
+        complete: function () {
+            liveFetching = false;
         }
     });
 }
@@ -499,7 +508,7 @@ function setLivePaused(paused) {
         autoTimer = null;
     }
     if (!paused) {
-        autoTimer = setInterval(function () { fetchLive(true); }, 10000);
+        autoTimer = setInterval(function () { fetchLive(true); }, 4000);
     }
 }
 
