@@ -25,7 +25,7 @@
             <div class="recharge-filter-grid">
                 <div class="recharge-filter-field recharge-filter-field--xs">
                     <label class="form-label" for="show">Show</label>
-                    <select class="form-select form-select-sm" id="show">
+                    <select class="form-select form-select-sm" id="show" name="show" autocomplete="off">
                         <option value="10" selected>10</option>
                         <option value="25">25</option>
                         <option value="50">50</option>
@@ -34,15 +34,15 @@
                 </div>
                 <div class="recharge-filter-field">
                     <label class="form-label" for="from_date">From</label>
-                    <input type="date" class="form-control form-control-sm" id="from_date" value="{{ \Carbon\Carbon::today()->format('Y-m-d') }}">
+                    <input type="date" class="form-control form-control-sm" id="from_date" name="from_date" value="{{ \Carbon\Carbon::today()->format('Y-m-d') }}" autocomplete="off">
                 </div>
                 <div class="recharge-filter-field">
                     <label class="form-label" for="to_date">To</label>
-                    <input type="date" class="form-control form-control-sm" id="to_date" value="{{ \Carbon\Carbon::today()->format('Y-m-d') }}">
+                    <input type="date" class="form-control form-control-sm" id="to_date" name="to_date" value="{{ \Carbon\Carbon::today()->format('Y-m-d') }}" autocomplete="off">
                 </div>
                 <div class="recharge-filter-field">
                     <label class="form-label" for="api_id">API</label>
-                    <select class="form-select form-select-sm" id="api_id">
+                    <select class="form-select form-select-sm" id="api_id" name="api_id" autocomplete="off">
                         <option value="">All APIs</option>
                         @foreach($apis as $a)
                             <option value="{{ $a->id }}">{{ $a->api_name }}</option>
@@ -51,19 +51,19 @@
                 </div>
                 <div class="recharge-filter-field recharge-filter-field--user">
                     <div class="recharge-filter-label-row">
-                        <label class="form-label" for="user_id">User / Client</label>
+                        <span class="form-label" id="user_id_label">User / Client</span>
                         <label class="recharge-child-check" for="include_child">
-                            <input class="form-check-input" type="checkbox" id="include_child" value="1">
+                            <input class="form-check-input" type="checkbox" id="include_child" name="include_child" value="1" autocomplete="off">
                             <span>Include child</span>
                         </label>
                     </div>
-                    <select class="form-select form-select-sm" id="user_id">
+                    <select class="form-select form-select-sm" id="user_id" name="user_id" autocomplete="off" aria-labelledby="user_id_label">
                         <option value="">Search user...</option>
                     </select>
                 </div>
                 <div class="recharge-filter-field">
                     <label class="form-label" for="service_id">Service</label>
-                    <select class="form-select form-select-sm" id="service_id">
+                    <select class="form-select form-select-sm" id="service_id" name="service_id" autocomplete="off">
                         <option value="">All</option>
                         @foreach($services as $s)
                             <option value="{{ $s->id }}">{{ strtoupper($s->service_name) }}</option>
@@ -72,7 +72,7 @@
                 </div>
                 <div class="recharge-filter-field">
                     <label class="form-label" for="provider_id">Operator</label>
-                    <select class="form-select form-select-sm" id="provider_id">
+                    <select class="form-select form-select-sm" id="provider_id" name="provider_id" autocomplete="off">
                         <option value="">All</option>
                         @foreach($providers as $p)
                             <option value="{{ $p->id }}" data-service="{{ $p->service_id }}">{{ $p->provider_name }}</option>
@@ -81,7 +81,7 @@
                 </div>
                 <div class="recharge-filter-field">
                     <label class="form-label" for="filter_status">Status</label>
-                    <select class="form-select form-select-sm" id="filter_status">
+                    <select class="form-select form-select-sm" id="filter_status" name="filter_status" autocomplete="off">
                         <option value="">All</option>
                         <option value="Success">SUCCESS</option>
                         <option value="Pending">PENDING</option>
@@ -174,7 +174,7 @@
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
             <div class="modal-body">
-                <input type="hidden" id="cs_id">
+                <input type="hidden" id="cs_id" name="cs_id" value="" autocomplete="off">
                 <table class="table table-bordered border-secondary table-nowrap">
                     <tbody>
                         <tr><th>Request ID :</th><td><span class="text-info" id="cs_request_id"></span></td></tr>
@@ -184,12 +184,12 @@
                     </tbody>
                 </table>
                 <div class="mb-3">
-                    <label>Remark : <span class="text-danger">*</span></label>
-                    <textarea id="cs_remark" class="form-control" required></textarea>
+                    <label class="form-label" for="cs_remark">Remark : <span class="text-danger">*</span></label>
+                    <textarea id="cs_remark" name="cs_remark" class="form-control" required autocomplete="off"></textarea>
                 </div>
                 <div class="mb-3">
-                    <label>Status : <span class="text-danger">*</span></label>
-                    <select class="form-select" id="csu_status">
+                    <label class="form-label" for="csu_status">Status : <span class="text-danger">*</span></label>
+                    <select class="form-select" id="csu_status" name="csu_status" autocomplete="off">
                         <option value="">Select Status</option>
                         <option value="Under Review">Under Review</option>
                         <option value="Sloved">Sloved</option>
@@ -214,18 +214,18 @@
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
             <div class="modal-body">
-                <input type="hidden" id="es_id">
+                <input type="hidden" id="es_id" name="es_id" value="" autocomplete="off">
                 <div id="es_details" class="border rounded bg-light px-3 py-2 mb-3">
                     <div class="fw-semibold fs-5 text-primary mb-1" id="es_detail_number">-</div>
                     <div class="small text-muted mb-0" id="es_detail_meta"></div>
                 </div>
                 <div class="mb-3">
-                    <label>Operator Id : <span class="text-danger">*</span></label>
-                    <input type="text" id="es_operator_id" class="form-control" required>
+                    <label class="form-label" for="es_operator_id">Operator Id : <span class="text-danger">*</span></label>
+                    <input type="text" id="es_operator_id" name="es_operator_id" class="form-control" required autocomplete="off">
                 </div>
                 <div class="mb-3">
-                    <label>Status : <span class="text-danger">*</span></label>
-                    <select class="form-select" id="es_status"></select>
+                    <label class="form-label" for="es_status">Status : <span class="text-danger">*</span></label>
+                    <select class="form-select" id="es_status" name="es_status" autocomplete="off"></select>
                 </div>
             </div>
             <div class="modal-footer">
@@ -482,6 +482,17 @@ $(function () {
                 processResults: function (data) {
                     return { results: (data && data.results) ? data.results : [] };
                 }
+            }
+        });
+        $userSelect.on('select2:open', function () {
+            var $field = $('.select2-container--open .select2-search__field');
+            if ($field.length) {
+                $field.attr({
+                    id: 'user_id_search',
+                    name: 'user_id_search',
+                    autocomplete: 'off',
+                    'aria-label': 'Search user'
+                });
             }
         });
     }
