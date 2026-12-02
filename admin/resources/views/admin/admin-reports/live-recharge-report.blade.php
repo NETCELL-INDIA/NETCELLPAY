@@ -5,8 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>Live Recharge Report</title>
-    <link href="{{ URL::asset('assets/css/bootstrap.min.css') }}" rel="stylesheet">
-    <link href="https://cdn.jsdelivr.net/npm/remixicon@3.5.0/fonts/remixicon.css" rel="stylesheet">
+    <link href="{{ admin_asset('assets/css/bootstrap.min.css') }}" rel="stylesheet">
+    <link href="{{ admin_asset('assets/css/icons.min.css') }}" rel="stylesheet">
     <style>
         :root {
             --live-blue: #405189;
@@ -404,7 +404,7 @@
 </div>
 
 <script src="https://ajax.googleapis.com/ajax/libs/jquery/3.6.1/jquery.min.js"></script>
-<script src="{{ URL::asset('assets/js/bootstrap.min.js') }}"></script>
+<script src="{{ admin_asset('assets/libs/bootstrap/bootstrap.min.js') }}"></script>
 <script>
 var csrf = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
 var currentPage = 1;
