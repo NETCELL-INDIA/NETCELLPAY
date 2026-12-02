@@ -1,7 +1,7 @@
 @extends('layouts.master')
 @section('title') Recharge Logs @endsection
 @section('css')
-<link href="{{ URL::asset('/assets/libs/select2/css/select2.min.css') }}" rel="stylesheet" />
+<link href="{{ admin_asset('assets/libs/select2/css/select2.min.css') }}" rel="stylesheet" />
 <style>.select2-container{width:100%!important}.btn-icon{width:38px;height:38px;padding:0;display:inline-flex;align-items:center;justify-content:center}</style>
 @endsection
 @section('content')
@@ -54,7 +54,7 @@
 </div></div></div>
 @endsection
 @section('script')
-<script src="{{ URL::asset('/assets/libs/select2/js/select2.min.js') }}"></script>
+<script src="{{ admin_asset('assets/libs/select2/js/select2.min.js') }}"></script>
 <script>
 var csrf='{{ csrf_token() }}', currentPage=1, lastPage=1;
 function payload(){return{_token:csrf,show:$('#show').val(),page:currentPage,from_date:$('#from_date').val(),user_id:$('#user_id').val(),api_id:$('#api_id').val(),type:$('#type').val(),recharge_id:$('#recharge_id').val(),client_number:$('#client_number').val()};}

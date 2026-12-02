@@ -3,7 +3,7 @@
 @section('title') Pending Report @endsection
 
 @section('css')
-<link href="{{ URL::asset('/assets/libs/select2/css/select2.min.css') }}" rel="stylesheet" />
+<link href="{{ admin_asset('assets/libs/select2/css/select2.min.css') }}" rel="stylesheet" />
 <style>
     .select2-container { width: 100% !important; }
     .btn-icon { width: 38px; height: 38px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
@@ -229,7 +229,7 @@
 @endsection
 
 @section('script')
-<script src="{{ URL::asset('/assets/libs/select2/js/select2.min.js') }}"></script>
+<script src="{{ admin_asset('assets/libs/select2/js/select2.min.js') }}"></script>
 <script>
 var csrf = '{{ csrf_token() }}';
 var currentPage = 1;

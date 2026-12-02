@@ -1,7 +1,7 @@
 @extends('layouts.master')
 @section('title') Recharge Report (Amountwise) @endsection
 @section('css')
-<link href="{{ URL::asset('/assets/libs/select2/css/select2.min.css') }}" rel="stylesheet" />
+<link href="{{ admin_asset('assets/libs/select2/css/select2.min.css') }}" rel="stylesheet" />
 <style>.select2-container{width:100%!important}</style>
 @endsection
 @section('content')
@@ -39,7 +39,7 @@
 </div>
 @endsection
 @section('script')
-<script src="{{ URL::asset('/assets/libs/select2/js/select2.min.js') }}"></script>
+<script src="{{ admin_asset('assets/libs/select2/js/select2.min.js') }}"></script>
 <script>
 var csrf='{{ csrf_token() }}';
 function payload(){return{_token:csrf,from_date:$('#from_date').val(),to_date:$('#to_date').val(),api_id:$('#api_id').val(),user_id:$('#user_id').val(),service_id:$('#service_id').val(),provider_id:$('#provider_id').val(),circle_id:$('#circle_id').val(),status:$('#status').val(),view_circle:$('#view_circle').is(':checked')?1:0,view_api:$('#view_api').is(':checked')?1:0};}

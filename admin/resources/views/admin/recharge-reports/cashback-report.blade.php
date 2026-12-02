@@ -3,7 +3,7 @@
 @section('title') Cashback Report @endsection
 
 @section('css')
-<link href="{{ URL::asset('/assets/libs/select2/css/select2.min.css') }}" rel="stylesheet" />
+<link href="{{ admin_asset('assets/libs/select2/css/select2.min.css') }}" rel="stylesheet" />
 <style>
     .select2-container { width: 100% !important; }
     .cb-summary .badge-pill-stat {
@@ -119,7 +119,7 @@
 @endsection
 
 @section('script')
-<script src="{{ URL::asset('/assets/libs/select2/js/select2.min.js') }}"></script>
+<script src="{{ admin_asset('assets/libs/select2/js/select2.min.js') }}"></script>
 <script>
 var csrf = '{{ csrf_token() }}';
 var currentPage = 1;

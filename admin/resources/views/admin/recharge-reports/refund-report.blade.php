@@ -1,7 +1,7 @@
 @extends('layouts.master')
 @section('title') Refund Report @endsection
 @section('css')
-<link href="{{ URL::asset('/assets/libs/select2/css/select2.min.css') }}" rel="stylesheet" />
+<link href="{{ admin_asset('assets/libs/select2/css/select2.min.css') }}" rel="stylesheet" />
 <style>
 .select2-container{width:100%!important}
 .badge-pill-stat{display:inline-block;min-width:150px;padding:8px 14px;border-radius:999px;font-weight:600;border:2px solid;margin:0 6px 8px 0;background:#fff}
@@ -63,7 +63,7 @@
 </div>
 @endsection
 @section('script')
-<script src="{{ URL::asset('/assets/libs/select2/js/select2.min.js') }}"></script>
+<script src="{{ admin_asset('assets/libs/select2/js/select2.min.js') }}"></script>
 <script>
 var csrf='{{ csrf_token() }}', currentPage=1, lastPage=1;
 function payload(){return{_token:csrf,show:$('#show').val(),page:currentPage,from_date:$('#from_date').val(),to_date:$('#to_date').val(),api_id:$('#api_id').val(),user_id:$('#user_id').val(),provider_id:$('#provider_id').val()};}

@@ -1,7 +1,7 @@
 @extends('layouts.master')
 @section('title') Consumption Report @endsection
 @section('css')
-<link href="{{ URL::asset('/assets/libs/select2/css/select2.min.css') }}" rel="stylesheet" />
+<link href="{{ admin_asset('assets/libs/select2/css/select2.min.css') }}" rel="stylesheet" />
 <style>
 .select2-container{width:100%!important}
 .recharge-filter-grid > .consumption-operator{width:220px}
@@ -83,7 +83,7 @@
 </div>
 @endsection
 @section('script')
-<script src="{{ URL::asset('/assets/libs/select2/js/select2.min.js') }}"></script>
+<script src="{{ admin_asset('assets/libs/select2/js/select2.min.js') }}"></script>
 <script>
 var csrf='{{ csrf_token() }}', page=1, last=1;
 function payload(){return{_token:csrf,show:$('#show').val(),page:page,from_date:$('#from_date').val(),to_date:$('#to_date').val(),api_id:$('#api_id').val(),user_id:$('#user_id').val(),include_child:$('#include_child').is(':checked')?1:0,service_id:$('#service_id').val(),provider_id:$('#provider_id').val(),circle_wise:$('#circle_wise').is(':checked')?1:0};}
