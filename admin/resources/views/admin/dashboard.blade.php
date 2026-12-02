@@ -422,7 +422,7 @@ Dashboard
     function renderPending(p) {
         $("#pending_recharges").text(p.recharges || 0);
         $("#pending_complaints").text(p.complaints || 0);
-        $("#pending_fund").text(p.fund || 0);
+        $("#pending_fund").text((Number(p.fund || 0) + Number(p.upi || 0)));
         $("#pending_refunds").text(p.refunds || 0);
         $("#pending_kyc").text(p.kyc || 0);
     }

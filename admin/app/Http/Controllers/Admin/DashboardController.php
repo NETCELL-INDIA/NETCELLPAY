@@ -109,11 +109,7 @@ class DashboardController extends Controller
     {
         try {
             $payload = \Illuminate\Support\Facades\Cache::remember('admin_topbar_counts', 20, function () {
-                $pending = DB::table('reports')
-                    ->where('transaction_type', 'Recharge')
-                    ->where('status', 'Pending')
-                    ->where('created_at', '>=', Carbon::now()->subDays(30))
-                    ->count();
+                $pending = $this->countPendingRecharges(Carbon::now()->subDays(30));
                 $complaint = $this->countPendingComplaints();
                 return [
                     'pending' => $pending,
@@ -208,6 +204,19 @@ class DashboardController extends Controller
             ->count('c.id');
     }
 
+    /** Same open statuses as Pending Report: Pending / Under Process / Processing. */
+    private function countPendingRecharges(?Carbon $createdSince = null): int
+    {
+        $query = DB::table('reports')
+            ->whereIn('transaction_type', ['Recharge', 'Bill Pay', 'Bill Payment'])
+            ->whereIn('status', ['Pending', 'Under Proces', 'Under Process', 'Processing']);
+        if ($createdSince) {
+            $query->where('created_at', '>=', $createdSince);
+        }
+
+        return (int) $query->count();
+    }
+
     private function pendingSummary(): array
     {
         $pendingRecharges = 0;
@@ -218,10 +227,7 @@ class DashboardController extends Controller
         $kycPending = 0;
 
         try {
-            $pendingRecharges = DB::table('reports')
-                ->where('transaction_type', 'Recharge')
-                ->where('status', 'Pending')
-                ->count();
+            $pendingRecharges = $this->countPendingRecharges();
         } catch (\Throwable $e) {
         }
 
