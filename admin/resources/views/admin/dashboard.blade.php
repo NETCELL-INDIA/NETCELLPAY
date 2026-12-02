@@ -395,7 +395,9 @@ Dashboard
             },
             success: function (res) {
                 try {
-                    renderPending(res.pending || {});
+                    if (res && res.pending) {
+                        renderPending(res.pending);
+                    }
                     renderTodayStats(res.today_by_service || []);
                     renderBalance(res.balances || []);
                     renderAccounts(res.accounts || []);
@@ -420,11 +422,12 @@ Dashboard
     }
 
     function renderPending(p) {
-        $("#pending_recharges").text(p.recharges || 0);
-        $("#pending_complaints").text(p.complaints || 0);
-        $("#pending_fund").text((Number(p.fund || 0) + Number(p.upi || 0)));
-        $("#pending_refunds").text(p.refunds || 0);
-        $("#pending_kyc").text(p.kyc || 0);
+        p = p || {};
+        $("#pending_recharges").text(Number(p.recharges || 0));
+        $("#pending_complaints").text(Number(p.complaints || 0));
+        $("#pending_fund").text(Number(p.fund || 0) + Number(p.upi || 0));
+        $("#pending_refunds").text(Number(p.refunds || 0));
+        $("#pending_kyc").text(Number(p.kyc || 0));
     }
 
     function renderTodayStats(rows) {

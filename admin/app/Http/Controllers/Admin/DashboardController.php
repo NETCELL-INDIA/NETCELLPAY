@@ -109,7 +109,8 @@ class DashboardController extends Controller
     {
         try {
             $payload = \Illuminate\Support\Facades\Cache::remember('admin_topbar_counts', 20, function () {
-                $pending = $this->countPendingRecharges(Carbon::now()->subDays(30));
+                // Same universe as Pending Report (all open days), not only last 30 days.
+                $pending = $this->countPendingRecharges();
                 $complaint = $this->countPendingComplaints();
                 return [
                     'pending' => $pending,
@@ -140,11 +141,13 @@ class DashboardController extends Controller
             $to_date = Carbon::today()->format('Y-m-d') . " 23:59:59";
         }
 
+        // Pending cards must stay correct even when a heavier dashboard query fails or is cached.
+        $pending = $this->pendingSummary();
+
         try {
             $cacheKey = 'admin_dashboard_'.md5($from_date.'|'.$to_date);
             $payload = \Illuminate\Support\Facades\Cache::remember($cacheKey, 15, function () use ($from_date, $to_date) {
                 return [
-                    'pending' => $this->pendingSummary(),
                     'today_by_service' => $this->todayByService($from_date, $to_date),
                     'balances' => $this->balanceStatistics(),
                     'accounts' => $this->accountStatistics(),
@@ -155,12 +158,13 @@ class DashboardController extends Controller
                     'announcement' => $this->announcementMessage(),
                 ];
             });
-            return response()->json(array_merge(['type' => 'success'], $payload));
+
+            return response()->json(array_merge(['type' => 'success', 'pending' => $pending], $payload));
         } catch (\Throwable $e) {
             return response()->json([
                 'type' => 'error',
                 'message' => 'Failed to load dashboard data',
-                'pending' => $this->emptyPending(),
+                'pending' => $pending,
                 'today_by_service' => $this->emptyServiceRows(),
                 'balances' => $this->emptyRoleMoneyRows(),
                 'accounts' => $this->emptyRoleCountRows(),
@@ -207,14 +211,18 @@ class DashboardController extends Controller
     /** Same open statuses as Pending Report: Pending / Under Process / Processing. */
     private function countPendingRecharges(?Carbon $createdSince = null): int
     {
+        $statuses = method_exists(\Helper::class, 'rechargePendingStatuses')
+            ? \Helper::rechargePendingStatuses()
+            : ['Pending', 'Under Proces', 'Under Process', 'Processing'];
+
         $query = DB::table('reports')
             ->whereIn('transaction_type', ['Recharge', 'Bill Pay', 'Bill Payment'])
-            ->whereIn('status', ['Pending', 'Under Proces', 'Under Process', 'Processing']);
+            ->whereIn('status', $statuses);
         if ($createdSince) {
             $query->where('created_at', '>=', $createdSince);
         }
 
-        return (int) $query->count();
+        return (int) $query->count('id');
     }
 
     private function pendingSummary(): array

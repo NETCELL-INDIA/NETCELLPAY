@@ -80,7 +80,7 @@ window.openLiveRechargeReport = function (url) {
                 </div>
 
                 <button type="button" class="btn rb-icon-btn" title="Pending Recharges"
-                    onclick="location.href='{{ URL::asset('admin/user-reports/recharge-report?status=Pending') }}'">
+                    onclick="location.href='{{ URL::asset('admin/recharge-reports/pending-report') }}'">
                     <i class="ri-time-line"></i>
                     <span class="rb-badge rb-badge-warn" id="TopBarPendingCount"></span>
                 </button>
@@ -264,7 +264,7 @@ window.openLiveRechargeReport = function (url) {
                         </a>
 
                         <div class="rb-user-section">Quick Links</div>
-                        <a class="dropdown-item" href="{{ URL::asset('admin/user-reports/recharge-report?status=Pending') }}">
+                        <a class="dropdown-item" href="{{ URL::asset('admin/recharge-reports/pending-report') }}">
                             <i class="ri-time-line me-2"></i> Pending Recharges
                             <span class="rb-dd-badge rb-dd-badge-warn" id="DropPendingCount"></span>
                         </a>
