@@ -91,10 +91,10 @@
                 </div>
                 <div class="recharge-filter-field recharge-filter-field--search">
                     <label class="form-label" for="search_text">Search</label>
-                    <input type="text" class="form-control form-control-sm" id="search_text" placeholder="Number / Ref / Operator ID / Client ID">
+                    <input type="text" class="form-control form-control-sm" id="search_text" name="search_text" placeholder="Number / Ref / Operator ID / Client ID" autocomplete="off">
                 </div>
                 <div class="recharge-filter-field recharge-filter-field--actions">
-                    <label class="form-label">&nbsp;</label>
+                    <span class="form-label d-block">&nbsp;</span>
                     <div class="recharge-filter-actions">
                         <button type="button" class="btn btn-primary" id="btnSearch">
                             <i class="ri-search-line"></i> Search
@@ -105,10 +105,10 @@
                     </div>
                 </div>
             </div>
-            <input type="hidden" id="circle_id" value="">
-            <input type="hidden" id="amount" value="">
-            <input type="hidden" id="mode" value="{{ $manualOnly ? 'Manual' : '' }}">
-            <input type="hidden" id="tbl_type" value="0">
+            <input type="hidden" id="circle_id" name="circle_id" value="" autocomplete="off">
+            <input type="hidden" id="amount" name="amount" value="" autocomplete="off">
+            <input type="hidden" id="mode" name="mode" value="{{ $manualOnly ? 'Manual' : '' }}" autocomplete="off">
+            <input type="hidden" id="tbl_type" name="tbl_type" value="0" autocomplete="off">
         </form>
     </div>
 </div>

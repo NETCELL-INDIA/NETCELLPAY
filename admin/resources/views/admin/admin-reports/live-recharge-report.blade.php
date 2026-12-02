@@ -356,10 +356,12 @@
             </div>
         </div>
         <div class="live-top-filters">
-            <input type="text" id="searchText" class="live-search" placeholder="Number or order id" maxlength="40">
+            <label class="visually-hidden" for="searchText">Search number or order id</label>
+            <input type="text" id="searchText" name="search_text" class="live-search" placeholder="Number or order id" maxlength="40" autocomplete="off">
             <button type="button" class="live-tool-btn" id="btnPause">Pause</button>
             <span class="live-updated" id="liveUpdated">Waiting…</span>
-            <select id="status" title="Status">
+            <label class="visually-hidden" for="status">Status</label>
+            <select id="status" name="status" title="Status" autocomplete="off">
                 <option value="">All Status</option>
                 <option value="Success" style="color:#157347;font-weight:700">SUCCESS</option>
                 <option value="Pending" style="color:#b78103;font-weight:700">PENDING</option>
