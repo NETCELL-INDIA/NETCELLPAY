@@ -41,7 +41,7 @@ class RouteSettingController extends Controller
                 <td>' . ucwords(str_replace("_"," ",$list->route_name)) . '</td>
                 <td>' . $list->route_code . '</td>
                 <td>
-                    <select class="form-select edit_priority_' . $list->id . '" name="edit_priority[]" id="edit_priority">
+                    <select class="form-select edit_priority_' . $list->id . '" name="edit_priority[]" id="edit_priority_' . $list->id . '" aria-label="Priority">
                         <option ' . ($list->priority == "1" ? "selected" : "") . ' value="1">1</option>
                         <option ' . ($list->priority == "2" ? "selected" : "") . ' value="2">2</option>
                         <option ' . ($list->priority == "3" ? "selected" : "") . ' value="3">3</option>
@@ -49,7 +49,7 @@ class RouteSettingController extends Controller
                     </select>
                 </td>
                 <td>
-                    <select class="form-select edit_status_' . $list->id . '" name="edit_status[]" id="edit_status">
+                    <select class="form-select edit_status_' . $list->id . '" name="edit_status[]" id="edit_status_' . $list->id . '" aria-label="Status">
                         <option ' . ($list->status == "1" ? "selected" : "") . ' value="1">Active</option>
                         <option ' . ($list->status == "0" ? "selected" : "") . ' value="0">Deactive</option>
                     </select>

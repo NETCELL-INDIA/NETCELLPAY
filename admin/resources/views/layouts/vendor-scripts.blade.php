@@ -246,6 +246,22 @@ document.addEventListener('DOMContentLoaded', function () {
             if (!el.getAttribute('name') && el.id) el.setAttribute('name', el.id);
         });
     }
+    function dedupeFormFieldIds() {
+        // Edge: "Duplicate form field id in the same form" (e.g. AJAX row selects)
+        document.querySelectorAll('form').forEach(function (form) {
+            var seen = Object.create(null);
+            form.querySelectorAll('input, select, textarea').forEach(function (el) {
+                var id = el.getAttribute('id');
+                if (!id) return;
+                if (!seen[id]) {
+                    seen[id] = el;
+                    return;
+                }
+                seq += 1;
+                el.setAttribute('id', uniqueId(id + '_' + seq, el));
+            });
+        });
+    }
     function fixOrphanLabels() {
         cleanupStaleSelect2Labels();
         document.querySelectorAll('label[for]').forEach(function (lab) {
@@ -315,6 +331,7 @@ document.addEventListener('DOMContentLoaded', function () {
     }
     function runA11yPass() {
         fillMissingIdName();
+        dedupeFormFieldIds();
         ensureAutocomplete();
         fixOrphanLabels();
         tagSelect2Search();
