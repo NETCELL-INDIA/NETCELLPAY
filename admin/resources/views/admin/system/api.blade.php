@@ -194,7 +194,7 @@
 
                                     <label for="apiName" class="col-form-label">Api Name:</label>
 
-                                    <input type="text" class="form-control" name="apiName" id="apiName" required="required">
+                                    <input type="text" class="form-control" name="apiName" id="apiName" required="required" autocomplete="off">
 
                                 </div>
 
@@ -206,7 +206,7 @@
 
                                     <label for="api_username" class="col-form-label">Api Username:</label>
 
-                                    <input type="text" class="form-control" name="api_username" id="api_username" required="required">
+                                    <input type="text" class="form-control" name="api_username" id="api_username" required="required" autocomplete="off">
 
                                 </div>
 
@@ -218,7 +218,7 @@
 
                                     <label for="api_password" class="col-form-label">Api Password:</label>
 
-                                    <input type="text" class="form-control" name="api_password" id="api_password" placeholder="Optional">
+                                    <input type="text" class="form-control" name="api_password" id="api_password" placeholder="Optional" autocomplete="off">
 
                                 </div>
 

@@ -176,7 +176,7 @@
 
                                     <label for="support_email" class="form-label">Support Email: <a style="color: red">*</a></label>
 
-                                    <input type="eamil" class="form-control" name="support_email" id="support_email" required="required">
+                                    <input type="email" class="form-control" name="support_email" id="support_email" required="required" autocomplete="email">
 
                                 </div>
 

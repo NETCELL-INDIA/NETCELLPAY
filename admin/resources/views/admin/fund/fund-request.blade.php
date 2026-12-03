@@ -96,7 +96,7 @@
 
                                 <label class="form-label mb-0" for="inputUsername">Search User</label>
 
-                                <input type="text" class="form-control" id="inputUsername" placeholder="Enter Mobile Number" onkeyup="fatchUsername(this.value);" />
+                                <input type="text" class="form-control" id="inputUsername" name="inputUsername" placeholder="Enter Mobile Number" onkeyup="fatchUsername(this.value);" autocomplete="off" />
 
                                 <input type="hidden" name="inputUsername_id_value" id="inputUsername_id_value" value="0" />
 

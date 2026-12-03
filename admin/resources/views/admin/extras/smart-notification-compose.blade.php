@@ -139,7 +139,7 @@
                         </div>
                         <div class="col-md-3">
                             <label class="form-label" for="mobile_number">Mobile number</label>
-                            <input class="form-control" id="mobile_number" name="mobile_number" value="{{ old('mobile_number') }}">
+                            <input class="form-control" id="mobile_number" name="mobile_number" value="{{ old('mobile_number') }}" autocomplete="tel">
                         </div>
                         <div class="col-md-3">
                             <label class="form-label" for="user_id">User ID</label>

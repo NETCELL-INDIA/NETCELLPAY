@@ -44,8 +44,8 @@
                     </div>
                     <div class="np-login-input-wrap">
                         <i class="ri-smartphone-line field-icon"></i>
-                        <input type="tel" class="form-control" pattern="[0-9]*" id="mobile_number"
-                            placeholder="10-digit mobile number" maxlength="10" inputmode="numeric">
+                        <input type="tel" class="form-control" pattern="[0-9]*" id="mobile_number" name="mobile_number"
+                            placeholder="10-digit mobile number" maxlength="10" inputmode="numeric" autocomplete="username">
                     </div>
                 </div>
 
@@ -53,8 +53,8 @@
                     <label for="mobile_otp_code" class="form-label">Mobile OTP</label>
                     <div class="np-login-input-wrap">
                         <i class="ri-message-2-line field-icon"></i>
-                        <input type="tel" class="form-control" pattern="[0-9]*" id="mobile_otp_code"
-                            placeholder="Enter mobile OTP" maxlength="6" inputmode="numeric">
+                        <input type="tel" class="form-control" pattern="[0-9]*" id="mobile_otp_code" name="mobile_otp_code"
+                            placeholder="Enter mobile OTP" maxlength="6" inputmode="numeric" autocomplete="one-time-code">
                     </div>
                 </div>
 
@@ -62,8 +62,8 @@
                     <label for="email_otp_code" class="form-label">Email OTP</label>
                     <div class="np-login-input-wrap">
                         <i class="ri-mail-line field-icon"></i>
-                        <input type="tel" class="form-control" pattern="[0-9]*" id="email_otp_code"
-                            placeholder="Enter email OTP" maxlength="6" inputmode="numeric">
+                        <input type="tel" class="form-control" pattern="[0-9]*" id="email_otp_code" name="email_otp_code"
+                            placeholder="Enter email OTP" maxlength="6" inputmode="numeric" autocomplete="one-time-code">
                     </div>
                 </div>
 

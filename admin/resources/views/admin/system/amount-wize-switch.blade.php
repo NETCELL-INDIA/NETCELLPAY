@@ -504,8 +504,7 @@
 
                     //$("#provider_id").val(data.data.provider_name);
 
-                    $('#p_edit_div').empty();
-                    $('#p_edit_div').append('<input type="text" class="form-control mb-3" id="provider_name_readonly" name="provider_name_readonly" value="'+data.data.provider_name+'" disabled autocomplete="off"><input type="hidden" name="provider_id" id="provider_id" value="'+data.data.provider_id+'"><input type="hidden" name="service_id" id="edit_service_id_hidden" value="'+data.data.service_id+'">');
+                    $('#p_edit_div').html('<input type="text" class="form-control mb-3" id="provider_name_readonly" name="provider_name_readonly" value="'+data.data.provider_name+'" disabled autocomplete="off"><input type="hidden" name="provider_id" id="provider_id_hidden" value="'+data.data.provider_id+'"><input type="hidden" name="service_id" id="edit_service_id_hidden" value="'+data.data.service_id+'">');
                     $("#edit_provider_id").val(data.data.provider_id);
 
                     $('#detailsModalLabel').text('Edit Details');
@@ -638,7 +637,12 @@
 
                 
 
-                $('#provider_id').empty();
+                var $provider = $('#provider_id');
+                if (!$provider.length || !$provider.is('select')) {
+                    return;
+                }
+
+                $provider.empty();
 
                 htmlView = '<option selected value="0">All</option>';
 
@@ -648,7 +652,7 @@
 
                 }
 
-                $('#provider_id').append(htmlView);
+                $provider.append(htmlView);
 
             }
 
@@ -658,16 +662,18 @@
 
 
 
+    function restoreProviderSelect() {
+        $('#p_edit_div').html('<select class="form-select mb-3 provider_id" name="provider_id" id="provider_id" autocomplete="off"><option selected value="">Select Provider</option></select>');
+        $('#service_id').prop('disabled', false);
+        $('#edit_provider_id').val('');
+        $('#detailsModalLabel').text('Create Details');
+    }
+
     function createNew() {
-
-        $('#detailsModal').modal('show');
-
         $("#edit_details_form")[0].reset();
-
         $("#edit_id").val(0);
-
+        restoreProviderSelect();
         $('#detailsModal').modal('show');
-
     } 
 
 </script>

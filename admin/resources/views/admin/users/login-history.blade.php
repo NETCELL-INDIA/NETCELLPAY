@@ -31,7 +31,7 @@
         <form method="get" action="{{ $historyRoute ?? route('usersLoginHistory') }}" class="row g-3 align-items-end">
             <div class="col-md-3">
                 <label class="form-label mb-0" for="mobile">Mobile Number</label>
-                <input id="mobile" type="text" name="mobile" class="form-control" maxlength="10" placeholder="Enter Mobile" value="{{ $mobile }}">
+                <input id="mobile" type="text" name="mobile" class="form-control" maxlength="10" placeholder="Enter Mobile" value="{{ $mobile }}" autocomplete="tel">
             </div>
             <div class="col-md-2">
                 <label class="form-label mb-0" for="from_date">From Date</label>
