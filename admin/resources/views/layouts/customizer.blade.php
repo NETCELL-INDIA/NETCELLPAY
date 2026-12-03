@@ -626,7 +626,7 @@
                                         </span>
                                     </span>
                                     <!-- <div id="preloader"> -->
-                                    <div id="status" class="d-flex align-items-center justify-content-center">
+                                    <div id="customizer_preloader_status_preview" class="d-flex align-items-center justify-content-center">
                                         <div class="spinner-border text-primary avatar-xxs m-auto" role="status">
                                             <span class="visually-hidden">Loading...</span>
                                         </div>

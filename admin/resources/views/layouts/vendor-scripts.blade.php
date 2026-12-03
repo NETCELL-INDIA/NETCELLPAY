@@ -165,43 +165,82 @@ document.addEventListener('DOMContentLoaded', function () {
 })();
 </script>
 <script>
-/* Edge Issues: Select2 search inputs ship without id/name — tag them when created/opened */
+/* Edge Issues: tag Select2 search fields + fill missing id/name; dedupe form field ids once */
 (function () {
     var seq = 0;
-    function tagSelect2Search(root) {
-        (root || document).querySelectorAll('.select2-search__field').forEach(function (el) {
-            if (el.getAttribute('id') || el.getAttribute('name')) return;
-            seq += 1;
-            var id = 'select2_search_' + seq;
-            el.setAttribute('id', id);
-            el.setAttribute('name', id);
+    function uniqueId(base, el) {
+        var id = base;
+        var n = 2;
+        while (document.getElementById(id) && document.getElementById(id) !== el) {
+            id = base + '_' + n;
+            n += 1;
+        }
+        return id;
+    }
+    function tagSelect2Search() {
+        document.querySelectorAll('.select2-search__field').forEach(function (el) {
+            if (!el.getAttribute('id')) {
+                seq += 1;
+                var base = 'select2_search_' + seq;
+                var container = el.closest('.select2-container');
+                var sid = container ? container.getAttribute('data-select2-id') : '';
+                if (sid) {
+                    var select = document.querySelector('select[data-select2-id="' + sid + '"]');
+                    if (select && select.id) base = 'select2_search_' + select.id;
+                }
+                el.setAttribute('id', uniqueId(base, el));
+            }
+            if (!el.getAttribute('name')) el.setAttribute('name', el.id);
             if (!el.getAttribute('aria-label')) el.setAttribute('aria-label', 'Search');
             if (!el.getAttribute('autocomplete')) el.setAttribute('autocomplete', 'off');
         });
     }
-    function bind() {
+    function fillMissingIdName() {
+        var skip = { hidden: 1, button: 1, submit: 1, reset: 1, image: 1 };
+        document.querySelectorAll('input, select, textarea').forEach(function (el) {
+            var type = (el.getAttribute('type') || '').toLowerCase();
+            if (skip[type]) return;
+            if (el.getAttribute('id') || el.getAttribute('name')) return;
+            seq += 1;
+            var id = uniqueId('np_field_' + seq, el);
+            el.setAttribute('id', id);
+            el.setAttribute('name', id);
+            if (!el.getAttribute('autocomplete')) el.setAttribute('autocomplete', 'off');
+        });
+    }
+    function dedupeFormFieldIds() {
+        var seen = Object.create(null);
+        document.querySelectorAll('input[id], select[id], textarea[id]').forEach(function (el) {
+            var id = el.id;
+            if (!id) return;
+            if (!seen[id]) {
+                seen[id] = true;
+                return;
+            }
+            seq += 1;
+            var newId = uniqueId(id + '__' + seq, el);
+            document.querySelectorAll('label[for="' + CSS.escape(id) + '"]').forEach(function (lab) {
+                try {
+                    if (lab.control === el) lab.htmlFor = newId;
+                } catch (e) {}
+            });
+            el.id = newId;
+        });
+    }
+    function onReady() {
+        fillMissingIdName();
+        dedupeFormFieldIds();
         tagSelect2Search();
         if (window.jQuery) {
             jQuery(document).on('select2:open select2:opening', function () {
-                setTimeout(function () { tagSelect2Search(); }, 0);
+                setTimeout(tagSelect2Search, 0);
             });
-        }
-        if (window.MutationObserver && document.body) {
-            var mo = new MutationObserver(function (mutations) {
-                for (var i = 0; i < mutations.length; i++) {
-                    if (mutations[i].addedNodes && mutations[i].addedNodes.length) {
-                        tagSelect2Search();
-                        break;
-                    }
-                }
-            });
-            mo.observe(document.body, { childList: true, subtree: true });
         }
     }
     if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', bind);
+        document.addEventListener('DOMContentLoaded', onReady);
     } else {
-        bind();
+        onReady();
     }
 })();
 </script>

@@ -60,7 +60,7 @@
 
                                 <label class="form-label mb-0" for="from_date">From Date</label>
 
-                                <input id="from_date" type="date" class="form-control" name="from_date" value="{{\Carbon\Carbon::today()->format('Y-m-d')}}" id="from_date">
+                                <input type="date" class="form-control" id="from_date" name="from_date" value="{{\Carbon\Carbon::today()->format('Y-m-d')}}" autocomplete="off">
 
                             </div>
 
@@ -72,7 +72,7 @@
 
                                 <label class="form-label mb-0" for="to_date">To Date </label>
 
-                                <input id="to_date" type="date" class="form-control" name="to_date" value="{{\Carbon\Carbon::today()->format('Y-m-d')}}"id="to_date">
+                                <input type="date" class="form-control" id="to_date" name="to_date" value="{{\Carbon\Carbon::today()->format('Y-m-d')}}" autocomplete="off">
 
                             </div>  
 
