@@ -20,8 +20,8 @@ General Routings
     <div class="card-body">
         <div class="np-filter-row">
             <div class="col-md-3">
-                <label class="form-label fw-semibold">Operator</label>
-                <select class="form-select" id="filter_provider">
+                <label class="form-label fw-semibold" for="filter_provider">Operator</label>
+                <select class="form-select" id="filter_provider" name="filter_provider" autocomplete="off">
                     <option value="">Select Operator</option>
                     @foreach($providers as $p)
                         <option value="{{ $p->id }}">{{ $p->provider_name }}</option>
@@ -29,8 +29,8 @@ General Routings
                 </select>
             </div>
             <div class="col-md-3">
-                <label class="form-label fw-semibold">State</label>
-                <select class="form-select" id="filter_circle">
+                <label class="form-label fw-semibold" for="filter_circle">State</label>
+                <select class="form-select" id="filter_circle" name="filter_circle" autocomplete="off">
                     <option value="">All States</option>
                     @foreach($circles as $c)
                         <option value="{{ $c->id }}">{{ $c->state_name }}</option>
@@ -38,14 +38,14 @@ General Routings
                 </select>
             </div>
             <div class="col-md-3">
-                <label class="form-label fw-semibold">User / Client</label>
-                <select class="form-select" id="filter_user">
+                <label class="form-label fw-semibold" for="filter_user">User / Client</label>
+                <select class="form-select" id="filter_user" name="filter_user" autocomplete="off">
                     <option value="">All Users</option>
                 </select>
             </div>
             <div class="col-md-3">
-                <label class="form-label fw-semibold">API</label>
-                <select class="form-select" id="filter_api">
+                <label class="form-label fw-semibold" for="filter_api">API</label>
+                <select class="form-select" id="filter_api" name="filter_api" autocomplete="off">
                     <option value="">ALL APIS</option>
                     @foreach($apis as $a)
                         <option value="{{ $a->id }}">{{ $a->api_name }}</option>

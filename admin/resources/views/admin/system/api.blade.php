@@ -116,13 +116,13 @@
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
             <div class="modal-body">
-                <label class="form-label fw-semibold">URL</label>
+                <div class="form-label fw-semibold">URL</div>
                 <pre class="bg-light border rounded p-2 small" id="apiLogDetailUrl" style="white-space:pre-wrap;word-break:break-word;"></pre>
-                <label class="form-label fw-semibold">Header</label>
+                <div class="form-label fw-semibold">Header</div>
                 <pre class="bg-light border rounded p-2 small" id="apiLogDetailHeader" style="white-space:pre-wrap;word-break:break-word;"></pre>
-                <label class="form-label fw-semibold">Request</label>
+                <div class="form-label fw-semibold">Request</div>
                 <pre class="bg-light border rounded p-2 small" id="apiLogDetailRequest" style="white-space:pre-wrap;word-break:break-word;"></pre>
-                <label class="form-label fw-semibold">Response</label>
+                <div class="form-label fw-semibold">Response</div>
                 <pre class="bg-light border rounded p-2 small" id="apiLogDetailResponse" style="white-space:pre-wrap;word-break:break-word;"></pre>
             </div>
         </div>
@@ -163,16 +163,16 @@
                                 <div class="alert alert-primary py-2 mb-2">
                                     <div class="fw-semibold mb-2">Supplier Callback URLs (give these to API provider)</div>
                                     <div class="mb-2">
-                                        <label class="form-label mb-1">Recharge Callback Url</label>
+                                        <label class="form-label mb-1" for="recharge_callback_url_display">Recharge Callback Url</label>
                                         <div class="input-group input-group-sm">
-                                            <input type="text" class="form-control" id="recharge_callback_url_display" readonly value="">
+                                            <input type="text" class="form-control" id="recharge_callback_url_display" name="recharge_callback_url_display" readonly value="" autocomplete="off">
                                             <button type="button" class="btn btn-light border btn-copy-callback" data-target="recharge_callback_url_display">Copy</button>
                                         </div>
                                     </div>
                                     <div class="mb-0">
-                                        <label class="form-label mb-1">Complaint Callback Url</label>
+                                        <label class="form-label mb-1" for="complaint_callback_url_display">Complaint Callback Url</label>
                                         <div class="input-group input-group-sm">
-                                            <input type="text" class="form-control" id="complaint_callback_url_display" readonly value="">
+                                            <input type="text" class="form-control" id="complaint_callback_url_display" name="complaint_callback_url_display" readonly value="" autocomplete="off">
                                             <button type="button" class="btn btn-light border btn-copy-callback" data-target="complaint_callback_url_display">Copy</button>
                                         </div>
                                     </div>
@@ -742,9 +742,9 @@
 
                                 <div>
 
-                                    <label class="col-form-label">Status:</label>
+                                    <label class="col-form-label" for="api_status">Status:</label>
 
-                                    <select class="form-select mb-3 status" aria-label="Default select example" name="status">
+                                    <select class="form-select mb-3 status" id="api_status" aria-label="Status" name="status" autocomplete="off">
 
                                         <option value="">Select Status</option>
 
@@ -773,7 +773,7 @@
                             </div>
 
                             <div class="col-12">
-                                <label class="col-form-label">Response switches</label>
+                                <div class="col-form-label">Response switches</div>
                                 <div class="d-flex flex-wrap gap-4">
                                     <div class="form-check form-switch">
                                         <input class="form-check-input" type="checkbox" name="success_switch" id="success_switch" value="1" checked>
@@ -849,12 +849,12 @@
 
                     <div class="col-sm-4">
 
-                        <label> Service Type</label>
+                        <label for="api_service_type">Service Type</label>
                         <div class="small text-muted mb-1">Mobile and DTH codes are separate. Choose DTH to edit DTH operator codes.</div>
 
-                        <input type="hidden" name="api_id" id="api_id" value="">
+                        <input type="hidden" name="api_id" id="api_id" value="" autocomplete="off">
 
-                        <select class="form-select mb-3 service" aria-label="Default select example" name="service">
+                        <select class="form-select mb-3 service" id="api_service_type" aria-label="Service Type" name="service" autocomplete="off">
 
                            
 
@@ -862,7 +862,7 @@
 
                     </div>
                     <div class="col-sm-4">
-                        <label class="d-block">&nbsp;</label>
+                        <span class="d-block">&nbsp;</span>
                         <button type="button" class="btn btn-outline-primary" id="setSunDirectCode">Set Sun Direct code 20</button>
                     </div>
 
