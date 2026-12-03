@@ -58,6 +58,7 @@
 
         <div id="settings_body">
             @foreach($settings as $row)
+            @php $sk = preg_replace('/[^a-zA-Z0-9_-]/', '_', (string) $row->service_key); @endphp
             <div class="plan-svc-card {{ $row->is_routing ? 'routing' : '' }} {{ empty($row->is_enabled) ? 'disabled-svc' : '' }}"
                  data-service-key="{{ $row->service_key }}"
                  data-is-routing="{{ $row->is_routing ? '1' : '0' }}">
@@ -65,16 +66,16 @@
                     <div class="plan-svc-title">{{ $row->service_label }}</div>
                     <div class="plan-svc-meta">
                         <div class="form-check form-switch mb-0">
-                            <input class="form-check-input is-enabled" type="checkbox" role="switch" @checked(!empty($row->is_enabled))>
-                            <label class="form-check-label">Enabled</label>
+                            <input class="form-check-input is-enabled" type="checkbox" role="switch" id="plan_enabled_{{ $sk }}" name="plan_enabled_{{ $sk }}" @checked(!empty($row->is_enabled)) autocomplete="off">
+                            <label class="form-check-label" for="plan_enabled_{{ $sk }}">Enabled</label>
                         </div>
                         <div>
-                            <label class="form-label mb-0 small">Cache (sec)</label>
-                            <input type="number" min="0" max="86400" class="form-control form-control-sm cache-ttl" value="{{ (int)($row->cache_ttl ?? 0) }}" style="width:90px">
+                            <label class="form-label mb-0 small" for="plan_cache_{{ $sk }}">Cache (sec)</label>
+                            <input type="number" min="0" max="86400" class="form-control form-control-sm cache-ttl" id="plan_cache_{{ $sk }}" name="plan_cache_{{ $sk }}" value="{{ (int)($row->cache_ttl ?? 0) }}" style="width:90px" autocomplete="off">
                         </div>
                         <div>
-                            <label class="form-label mb-0 small">Timeout</label>
-                            <input type="number" min="5" max="120" class="form-control form-control-sm timeout-seconds" value="{{ (int)($row->timeout_seconds ?? 30) }}" style="width:80px">
+                            <label class="form-label mb-0 small" for="plan_timeout_{{ $sk }}">Timeout</label>
+                            <input type="number" min="5" max="120" class="form-control form-control-sm timeout-seconds" id="plan_timeout_{{ $sk }}" name="plan_timeout_{{ $sk }}" value="{{ (int)($row->timeout_seconds ?? 30) }}" style="width:80px" autocomplete="off">
                         </div>
                         <div class="plan-stats">
                             <span class="ok">OK {{ (int)($row->success_count ?? 0) }}</span> /
@@ -102,10 +103,14 @@
                             $userKey = $side.'_username';
                             $passKey = $side.'_password';
                             $currentId = $row->{$apiIdKey} ?? null;
+                            $apiFieldId = 'plan_'.$sk.'_'.$side.'_api';
+                            $userFieldId = 'plan_'.$sk.'_'.$side.'_username';
+                            $passFieldId = 'plan_'.$sk.'_'.$side.'_password';
                         @endphp
                         <div class="plan-api-slot {{ $slot['cls'] }}">
-                            <h6>{{ $slot['title'] }}</h6>
-                            <select class="form-select form-select-sm {{ $side }}-api">
+                            <h6 id="{{ $apiFieldId }}_label">{{ $slot['title'] }}</h6>
+                            <label class="visually-hidden" for="{{ $apiFieldId }}">{{ $slot['title'] }} provider</label>
+                            <select class="form-select form-select-sm {{ $side }}-api" id="{{ $apiFieldId }}" name="{{ $apiFieldId }}" aria-labelledby="{{ $apiFieldId }}_label" autocomplete="off">
                                 @if($slot['stop'])
                                     <option value="">Auto (next provider)</option>
                                     <option value="0" @selected(isset($currentId) && (int)$currentId === 0)>Stop</option>
@@ -116,8 +121,10 @@
                                     <option value="{{ $api->id }}" @selected(isset($currentId) && (int)$currentId === (int)$api->id)>{{ $api->api_name }}</option>
                                 @endforeach
                             </select>
-                            <input type="text" class="form-control form-control-sm {{ $side }}-username" value="{{ $row->{$userKey} ?? '' }}" placeholder="Username / API Key">
-                            <input type="text" class="form-control form-control-sm {{ $side }}-password" value="{{ $row->{$passKey} ?? '' }}" placeholder="Password">
+                            <label class="visually-hidden" for="{{ $userFieldId }}">{{ $slot['title'] }} username</label>
+                            <input type="text" class="form-control form-control-sm {{ $side }}-username" id="{{ $userFieldId }}" name="{{ $userFieldId }}" value="{{ $row->{$userKey} ?? '' }}" placeholder="Username / API Key" autocomplete="off">
+                            <label class="visually-hidden" for="{{ $passFieldId }}">{{ $slot['title'] }} password</label>
+                            <input type="text" class="form-control form-control-sm {{ $side }}-password" id="{{ $passFieldId }}" name="{{ $passFieldId }}" value="{{ $row->{$passKey} ?? '' }}" placeholder="Password" autocomplete="off">
                         </div>
                     @endforeach
                 </div>

@@ -379,18 +379,20 @@ class ApiController extends Controller
             <tbody>';
             $i=1;
 			foreach ($providers as $list) {
-				$output .= '<tr id="' . $list->id . '_row">
+				$codeId = $list->id.'_provider_code';
+                $output .= '<tr id="' . $list->id . '_row">
                 <td>' . $i . '</td>
                 <td>
-                <input type="hidden" id="' . $list->id . '_provider_id" name="provider_id[]" value="' . $list->id . '">
-                ' . $list->provider_name . '
+                <input type="hidden" id="' . $list->id . '_provider_id" name="provider_id[]" value="' . $list->id . '" autocomplete="off">
+                ' . e($list->provider_name) . '
                 </td>
                
                 <td>
-                    <input type="text" class="form-control" id="' . $list->id . '_provider_code" name="provider_code[]" value="' . $list->provider_code . '" required="required">
+                    <label class="visually-hidden" for="' . $codeId . '">' . e($list->provider_name) . ' provider code</label>
+                    <input type="text" class="form-control" id="' . $codeId . '" name="provider_code[]" value="' . e((string) $list->provider_code) . '" required="required" autocomplete="off">
                 </td>
                 <td>
-                    <button class="btn btn-primary waves-effect waves-light updateProviderCode" id="' . $list->id . '">Update</button>
+                    <button type="button" class="btn btn-primary waves-effect waves-light updateProviderCode" id="' . $list->id . '">Update</button>
                 </td>   
               </tr>';
               $i++;
