@@ -62,10 +62,34 @@ class WhatsappApiController extends Controller
             $message = 'Netcell Pay WhatsApp API test message';
         }
 
+        $company = DB::table('companies')->where('id', 1)->first(['whatsapp_request_url', 'whatsapp_api_method']);
+        $rawUrl = trim((string) ($company->whatsapp_request_url ?? ''));
+        if ($rawUrl === '' || $rawUrl === '0') {
+            return response()->json(['type' => 'error', 'message' => 'WhatsApp Request URL is not configured']);
+        }
+
+        $templateId = trim((string) ($post->tmp_id ?? ''));
+        $preview = str_replace(
+            ['{MOB}', '{MSG}', '{TMP_ID}', '{TMPID}', '{IMG}', '{MEDIA_URL}', '{MEDIA}', '{IMAGE}', '{FILE}', '{LOGO}'],
+            [
+                $mobile,
+                rawurlencode($message),
+                rawurlencode($templateId),
+                rawurlencode($templateId),
+                '',
+                '',
+                '',
+                '',
+                '',
+                '',
+            ],
+            $rawUrl
+        );
+
         $sent = Common::sendWhatasappMsg([
             'mobile_number' => $mobile,
             'content' => $message,
-            'template_id' => trim((string) ($post->tmp_id ?? '')),
+            'template_id' => $templateId,
             'attach_logo' => $post->boolean('attach_logo'),
         ]);
 
@@ -76,6 +100,7 @@ class WhatsappApiController extends Controller
         return response()->json([
             'type' => 'success',
             'message' => 'Test message sent to '.$mobile.($post->boolean('attach_logo') ? ' (with logo)' : ''),
+            'preview_url' => 'Method: '.(($company->whatsapp_api_method ?: 'GET'))."\n".$preview,
         ]);
     }
 

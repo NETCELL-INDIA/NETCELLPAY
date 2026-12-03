@@ -15,9 +15,11 @@ class WhatsappTemplateController extends Controller
     {
         $this->ensureTable();
         $this->seedDefaults();
+        $company = DB::table('companies')->where('id', 1)->first(['whatsapp_request_url']);
         $data['categories'] = Schema::hasTable('message_categories')
             ? DB::table('message_categories')->get()
             : collect();
+        $data['whatsappUrl'] = (string) ($company->whatsapp_request_url ?? '');
 
         return view('admin.company.whatsapp-template', $data);
     }
@@ -31,15 +33,15 @@ class WhatsappTemplateController extends Controller
             return;
         }
 
-        $output = '<table id="scroll-vertical" class="table table-bordered dt-responsive nowrap align-middle" style="width:100%">
+        $output = '<div class="table-responsive"><table id="scroll-vertical" class="table table-bordered dt-responsive nowrap align-middle" style="width:100%">
             <thead>
               <tr>
-                <th>ID</th>
+                <th>#</th>
                 <th>Category</th>
                 <th>Template ID</th>
                 <th>Content</th>
-                <th>Company Logo</th>
-                <th>Manual Image</th>
+                <th>Logo</th>
+                <th>Image</th>
                 <th>Status</th>
                 <th>Action</th>
               </tr>
@@ -47,7 +49,8 @@ class WhatsappTemplateController extends Controller
             <tbody>';
         $i = 1;
         foreach ($list as $row) {
-            $status = ((string) $row->status === '1')
+            $statusVal = (string) $row->status;
+            $status = ($statusVal === '1')
                 ? '<span class="badge rounded-pill text-bg-success">Active</span>'
                 : '<span class="badge rounded-pill text-bg-danger">Deactive</span>';
             $logo = !empty($row->attach_logo)
@@ -57,29 +60,32 @@ class WhatsappTemplateController extends Controller
             $imgOn = !empty($row->attach_image);
             if ($imgFile !== '') {
                 $imgUrl = e(Common::whatsappTemplateImageUrl($imgFile));
-                $manual = '<img src="'.$imgUrl.'" alt="" style="width:36px;height:36px;object-fit:contain;border-radius:6px;background:#f3f6f9;"> '
+                $manual = '<img src="'.$imgUrl.'" alt="Template image" style="width:36px;height:36px;object-fit:contain;border-radius:6px;background:#f3f6f9;"> '
                     .($imgOn ? '<span class="badge rounded-pill text-bg-info">On</span>' : '<span class="badge rounded-pill text-bg-secondary">Off</span>');
             } else {
                 $manual = '<span class="badge rounded-pill text-bg-secondary">No image</span>';
             }
-            $preview = e(\Illuminate\Support\Str::limit((string) $row->content, 80));
-            $output .= '<tr>
+            $full = (string) $row->content;
+            $preview = e(\Illuminate\Support\Str::limit($full, 90));
+            $title = e($full);
+            $id = (int) $row->id;
+            $output .= '<tr data-status="'.e($statusVal).'">
                 <td>'.$i.'</td>
                 <td>'.e(ucwords(str_replace('_', ' ', (string) $row->slug))).'</td>
-                <td>'.e((string) $row->template_id).'</td>
-                <td>'.$preview.'</td>
+                <td><code>'.e((string) $row->template_id).'</code></td>
+                <td title="'.$title.'" style="max-width:280px;white-space:normal;">'.$preview.'</td>
                 <td>'.$logo.'</td>
                 <td>'.$manual.'</td>
                 <td>'.$status.'</td>
-                <td>
-                    <a id="'.$row->id.'" class="badge text-bg-success sendTemplate"><i class="ri-whatsapp-line align-bottom"></i> Send</a>
-                    <a id="'.$row->id.'" class="badge text-bg-secondary editDetails"><i class="ri-pencil-fill align-bottom"></i> Edit</a>
-                    <a id="'.$row->id.'" class="badge text-bg-danger deleteData"><i class="ri-delete-bin-fill align-bottom"></i> Delete</a>
+                <td class="wa-action">
+                    <button type="button" class="btn btn-sm btn-success sendTemplate" data-id="'.$id.'" title="Send"><i class="ri-whatsapp-line"></i></button>
+                    <button type="button" class="btn btn-sm btn-secondary editDetails" data-id="'.$id.'" title="Edit"><i class="ri-pencil-fill"></i></button>
+                    <button type="button" class="btn btn-sm btn-danger deleteData" data-id="'.$id.'" title="Delete"><i class="ri-delete-bin-fill"></i></button>
                 </td>
               </tr>';
             $i++;
         }
-        $output .= '</tbody></table>';
+        $output .= '</tbody></table></div>';
         echo $output;
     }
 
