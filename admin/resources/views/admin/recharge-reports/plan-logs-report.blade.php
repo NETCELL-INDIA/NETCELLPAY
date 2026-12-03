@@ -32,7 +32,7 @@
     <div class="card-body">
         <p class="text-muted small mb-2 mb-md-3">
             Plans, R-Offer, HLR / Mobile check and DTH info API request logs.
-            Dedicated R-Offer report: <a href="{{ route('rOfferReport') }}">R-Offer Report</a>.
+            Dedicated R-Offer report: <a href="{{ url('admin/recharge-reports/r-offer-report') }}">R-Offer Report</a>.
         </p>
         <div class="np-filter-row">
             <div>
