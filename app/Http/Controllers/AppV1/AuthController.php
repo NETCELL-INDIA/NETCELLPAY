@@ -31,9 +31,13 @@ class AuthController extends Controller
             $to_date = Carbon::today()->format('Y-m-d')." 23:59:59";
        // }
 
-        $userId = (int) $post->user_id;
-        if ($userId <= 0 && $post->filled('login_key')) {
+        // Prefer login_key over client user_id (stale/wrong id was showing wallet ₹0).
+        $userId = 0;
+        if ($post->filled('login_key')) {
             $userId = (int) DB::table('users')->where('login_key', $post->login_key)->value('id');
+        }
+        if ($userId <= 0) {
+            $userId = (int) $post->user_id;
         }
         $this->syncPushTokenFromRequest($post, $userId);
         if ($userId > 0) {
@@ -115,6 +119,7 @@ class AuthController extends Controller
         $compan_data['bank_details'] = $depositBanks;
         $compan_data = array_merge($compan_data, \helpers::appPaymentIds());
 
+        $walletBal = round((float) ($user->wallet_balance ?? 0), 2);
         $errors = [
             'name' => $user->first_name." ".$user->last_name,
             'admin_url' => env('ADMIN_HOST'),
@@ -122,7 +127,16 @@ class AuthController extends Controller
             'company_data' => $compan_data,
             'type' => 'success',
             'message' => 'Fatch Sucessfuly',
-            'wallet_balance' =>  round($user->wallet_balance,2),
+            'user_id' => (int) $user->id,
+            'login_key' => (string) ($user->login_key ?? ''),
+            'balance' => $walletBal,
+            'wallet_balance' => $walletBal,
+            'data' => [
+                'user_id' => (int) $user->id,
+                'login_key' => (string) ($user->login_key ?? ''),
+                'balance' => $walletBal,
+                'wallet_balance' => $walletBal,
+            ],
             'balance_alert_below' => (float) \App\Services\SystemSettingService::get('balance_alert_below', 500),
             'app_without_login' => \App\Services\SystemSettingService::isOn('app_without_login') ? 1 : 0,
             'shop_name' =>  $user->outlet_name,
@@ -134,8 +148,8 @@ class AuthController extends Controller
                 (int) ($user->role_id ?? 0),
                 Schema::hasTable('roles') ? (string) DB::table('roles')->where('id', (int) ($user->role_id ?? 0))->value('role_name') : ''
             ) ? 1 : 0,
-            'notifications' => \helpers::fetchUserNotifications((int) $post->user_id, 20)->values()->all(),
-            'unread_notifications' => \helpers::countUnreadNotifications((int) $post->user_id),
+            'notifications' => \helpers::fetchUserNotifications($userId, 20)->values()->all(),
+            'unread_notifications' => \helpers::countUnreadNotifications($userId),
             'sliders' =>   DB::table('sliders')->where('status',1)->where('deleted_at',0)->get(),
             'parent_id' =>  $user->parent_id,
             'bank_details' => $depositBanks,
@@ -278,11 +292,14 @@ class AuthController extends Controller
                         $this->syncPushTokenFromRequest($post, (int) $user->id);
                         ///
                         $user = DB::table('users')->where("id",$user->id)->first();
+                        $walletBal = round((float) ($user->wallet_balance ?? 0), 2);
                         $data['data'] = [
                             'parent_id' =>  $user->parent_id,
                             'login_key' => $user->login_key,
                             'user_id' =>  $user->id,
                             'role_id' => $user->role_id,
+                            'balance' => $walletBal,
+                            'wallet_balance' => $walletBal,
                             'states' =>   DB::table('states')->where('status',1)->get(['id','state_name']),
                             'mobile_provider' =>   \helpers::providersForApp(1),
                             'postpaid_provider' =>   \helpers::providersForApp([4, 15]),
@@ -295,6 +312,8 @@ class AuthController extends Controller
                         ];
                         $data['type'] = 'success';
                         $data['message'] = "Login Sucessfuly";
+                        $data['balance'] = $walletBal;
+                        $data['wallet_balance'] = $walletBal;
                         // 
                         // $post->session()->put('user_id', $user->id);
                         // $post->session()->put('login_key', $user->login_key);
@@ -578,11 +597,14 @@ class AuthController extends Controller
                         $this->syncPushTokenFromRequest($post, (int) $user->id);
                         ///
                         $user = DB::table('users')->where("id",$user->id)->first();
+                        $walletBal = round((float) ($user->wallet_balance ?? 0), 2);
                         $data['data'] = [
                             'parent_id' =>  $user->parent_id,
                             'login_key' => $user->login_key,
                             'user_id' =>  $user->id,
                             'role_id' => $user->role_id,
+                            'balance' => $walletBal,
+                            'wallet_balance' => $walletBal,
                             'states' =>   DB::table('states')->where('status',1)->get(['id','state_name']),
                             'mobile_provider' =>   \helpers::providersForApp(1),
                             'postpaid_provider' =>   \helpers::providersForApp([4, 15]),
@@ -595,6 +617,8 @@ class AuthController extends Controller
                         ];
                         $data['type'] = 'success';
                         $data['message'] = "Login Sucessfuly";
+                        $data['balance'] = $walletBal;
+                        $data['wallet_balance'] = $walletBal;
                         // 
                         \helpers::recordLoginHistory((int) $user->id, 'APP', $post);
                     }else{
@@ -781,11 +805,14 @@ class AuthController extends Controller
                     $update = DB::table('users')->where("id",$user->id)->update(['login_key'=>$random]);
                     ///
                     $user = DB::table('users')->where("id",$user->id)->first();
+                    $walletBal = round((float) ($user->wallet_balance ?? 0), 2);
                     $data_home = [
                         'parent_id' =>  $user->parent_id,
                         'login_key' => $user->login_key,
                         'user_id' =>  $user->id,
                         'role_id' => $user->role_id,
+                        'balance' => $walletBal,
+                        'wallet_balance' => $walletBal,
                         'states' =>   DB::table('states')->where('status',1)->get(['id','state_name']),
                         'mobile_provider' =>   \helpers::providersForApp(1),
                         'postpaid_provider' =>   \helpers::providersForApp([4, 15]),
