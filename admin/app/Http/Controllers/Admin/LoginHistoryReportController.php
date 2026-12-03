@@ -38,14 +38,14 @@ class LoginHistoryReportController extends Controller
             [$fromDate, $toDate] = [$toDate, $fromDate];
         }
 
-        $base = $this->baseQuery($staffOnly, $fromDate, $toDate, $mobile, $loginBy);
-        $summary = $this->buildSummary(clone $base);
+        $filters = compact('staffOnly', 'fromDate', 'toDate', 'mobile', 'loginBy');
+        $summary = $this->buildSummary($filters);
 
         if ($request->get('export') === '1') {
-            return $this->exportCsv(clone $base, $staffOnly);
+            return $this->exportCsv($this->baseQuery($filters), $staffOnly);
         }
 
-        $logs = (clone $base)
+        $logs = $this->baseQuery($filters)
             ->orderByDesc('lh.id')
             ->paginate($perPage)
             ->withQueryString();
@@ -69,25 +69,44 @@ class LoginHistoryReportController extends Controller
         ));
     }
 
-    private function baseQuery(bool $staffOnly, string $fromDate, string $toDate, string $mobile, string $loginBy)
+    private function applyFilters($query, array $filters)
+    {
+        if (! empty($filters['staffOnly'])) {
+            $query->whereIn('u.role_id', [1, 2, 4, 5]);
+        }
+
+        $query->whereBetween('lh.created_at', [
+            $filters['fromDate'].' 00:00:00',
+            $filters['toDate'].' 23:59:59',
+        ]);
+
+        if (($filters['mobile'] ?? '') !== '') {
+            $query->where('u.mobile_number', 'like', '%'.$filters['mobile'].'%');
+        }
+
+        $loginBy = $filters['loginBy'] ?? '';
+        if ($loginBy !== '' && $loginBy !== 'ALL') {
+            if ($loginBy === 'WEB') {
+                $query->where(function ($w) {
+                    $w->whereNull('lh.login_path')
+                        ->orWhere('lh.login_path', '')
+                        ->orWhereRaw('UPPER(lh.login_path) = ?', ['WEB']);
+                });
+            } else {
+                $query->whereRaw('UPPER(lh.login_path) = ?', [$loginBy]);
+            }
+        }
+
+        return $query;
+    }
+
+    private function baseQuery(array $filters)
     {
         $query = DB::table('login_histories as lh')
             ->leftJoin('users as u', 'u.id', '=', 'lh.user_id')
             ->leftJoin('roles as r', 'r.id', '=', 'u.role_id');
 
-        if ($staffOnly) {
-            $query->whereIn('u.role_id', [1, 2, 4, 5]);
-        }
-
-        $query->whereBetween('lh.created_at', [$fromDate.' 00:00:00', $toDate.' 23:59:59']);
-
-        if ($mobile !== '') {
-            $query->where('u.mobile_number', 'like', '%'.$mobile.'%');
-        }
-
-        if ($loginBy !== '' && $loginBy !== 'ALL') {
-            $query->whereRaw('UPPER(COALESCE(lh.login_path, "WEB")) = ?', [$loginBy]);
-        }
+        $this->applyFilters($query, $filters);
 
         $select = [
             'lh.id',
@@ -112,33 +131,56 @@ class LoginHistoryReportController extends Controller
         return $query->select($select);
     }
 
-    private function buildSummary($query): array
+    private function filteredCountQuery(array $filters)
     {
-        $total = (clone $query)->count();
-        $users = (int) ((clone $query)->selectRaw('COUNT(DISTINCT lh.user_id) as aggregate')->value('aggregate'));
-        $web = (clone $query)->where(function ($w) {
-            $w->whereNull('lh.login_path')
-                ->orWhere('lh.login_path', '')
-                ->orWhereRaw('UPPER(lh.login_path) = ?', ['WEB']);
-        })->count();
-        $withLocation = 0;
-        if (Schema::hasColumn('login_histories', 'latitude') && Schema::hasColumn('login_histories', 'longitude')) {
-            $withLocation = (clone $query)
-                ->whereNotNull('lh.latitude')
-                ->whereNotNull('lh.longitude')
-                ->where(function ($w) {
-                    $w->where('lh.latitude', '!=', 0)->orWhere('lh.longitude', '!=', 0);
-                })
-                ->count();
-        }
+        $query = DB::table('login_histories as lh')
+            ->leftJoin('users as u', 'u.id', '=', 'lh.user_id');
 
-        return [
-            'total' => $total,
-            'users' => $users,
-            'with_location' => $withLocation,
-            'web' => $web,
-            'app' => max(0, $total - $web),
-        ];
+        $this->applyFilters($query, $filters);
+
+        return $query;
+    }
+
+    private function buildSummary(array $filters): array
+    {
+        try {
+            $base = $this->filteredCountQuery($filters);
+            $total = (clone $base)->count('lh.id');
+            $users = (int) ((clone $base)->distinct()->count('lh.user_id'));
+
+            $web = (clone $base)->where(function ($w) {
+                $w->whereNull('lh.login_path')
+                    ->orWhere('lh.login_path', '')
+                    ->orWhereRaw('UPPER(lh.login_path) = ?', ['WEB']);
+            })->count('lh.id');
+
+            $withLocation = 0;
+            if (Schema::hasColumn('login_histories', 'latitude') && Schema::hasColumn('login_histories', 'longitude')) {
+                $withLocation = (clone $base)
+                    ->whereNotNull('lh.latitude')
+                    ->whereNotNull('lh.longitude')
+                    ->where(function ($w) {
+                        $w->where('lh.latitude', '!=', 0)->orWhere('lh.longitude', '!=', 0);
+                    })
+                    ->count('lh.id');
+            }
+
+            return [
+                'total' => $total,
+                'users' => $users,
+                'with_location' => $withLocation,
+                'web' => $web,
+                'app' => max(0, $total - $web),
+            ];
+        } catch (\Throwable $e) {
+            return [
+                'total' => 0,
+                'users' => 0,
+                'with_location' => 0,
+                'web' => 0,
+                'app' => 0,
+            ];
+        }
     }
 
     private function transformRow($row)
@@ -152,8 +194,8 @@ class LoginHistoryReportController extends Controller
             $name = $row->outlet_name ?: ('User #'.($row->user_id ?? $row->id ?? ''));
         }
 
-        $lat = property_exists($row, 'latitude') ? $row->latitude : null;
-        $lng = property_exists($row, 'longitude') ? $row->longitude : null;
+        $lat = isset($row->latitude) ? $row->latitude : null;
+        $lng = isset($row->longitude) ? $row->longitude : null;
         $row->latitude = $lat;
         $row->longitude = $lng;
         $row->display_name = $name;
