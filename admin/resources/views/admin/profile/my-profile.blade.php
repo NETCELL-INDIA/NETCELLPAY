@@ -181,43 +181,43 @@
                         <div class="row g-3">
                             <div class="col-md-4">
                                 <label for="first_name" class="form-label">First Name</label>
-                                <input type="text" class="form-control" id="first_name" placeholder="Enter First Name" readonly>
+                                <input type="text" class="form-control" id="first_name" name="first_name" placeholder="Enter First Name" readonly autocomplete="given-name">
                             </div>
                             <div class="col-md-4">
                                 <label for="middle_name" class="form-label">Middle Name</label>
-                                <input type="text" class="form-control" id="middle_name" placeholder="Enter Middle Name" readonly>
+                                <input type="text" class="form-control" id="middle_name" name="middle_name" placeholder="Enter Middle Name" readonly autocomplete="additional-name">
                             </div>
                             <div class="col-md-4">
                                 <label for="last_name" class="form-label">Last Name</label>
-                                <input type="text" class="form-control" id="last_name" placeholder="Enter Last Name" readonly>
+                                <input type="text" class="form-control" id="last_name" name="last_name" placeholder="Enter Last Name" readonly autocomplete="family-name">
                             </div>
                             <div class="col-md-4">
                                 <label for="outlet_name" class="form-label">Outlet Name</label>
-                                <input type="text" class="form-control" id="outlet_name" placeholder="Enter Outlet Name" readonly>
+                                <input type="text" class="form-control" id="outlet_name" name="outlet_name" placeholder="Enter Outlet Name" readonly autocomplete="organization">
                             </div>
                             <div class="col-md-4">
                                 <label for="role_name" class="form-label">Role</label>
-                                <input type="text" class="form-control" id="role_name" placeholder="Enter Role Name" readonly>
+                                <input type="text" class="form-control" id="role_name" name="role_name" placeholder="Enter Role Name" readonly autocomplete="off">
                             </div>
                             <div class="col-md-4">
                                 <label for="mobile_number" class="form-label">Mobile Number</label>
-                                <input type="text" class="form-control" id="mobile_number" placeholder="Enter Mobile Number" readonly>
+                                <input type="text" class="form-control" id="mobile_number" name="mobile_number" placeholder="Enter Mobile Number" readonly autocomplete="tel">
                             </div>
                             <div class="col-md-4">
                                 <label for="email_address" class="form-label">Email Address</label>
-                                <input type="email" class="form-control" id="email_address" placeholder="Enter Email Address" readonly>
+                                <input type="email" class="form-control" id="email_address" name="email_address" placeholder="Enter Email Address" readonly autocomplete="email">
                             </div>
                             <div class="col-md-4">
                                 <label for="city" class="form-label">City</label>
-                                <input type="text" class="form-control" id="city" placeholder="Enter City" readonly>
+                                <input type="text" class="form-control" id="city" name="city" placeholder="Enter City" readonly autocomplete="address-level2">
                             </div>
                             <div class="col-md-4">
                                 <label for="state" class="form-label">State</label>
-                                <input type="text" class="form-control" id="state" placeholder="State" readonly>
+                                <input type="text" class="form-control" id="state" name="state" placeholder="State" readonly autocomplete="address-level1">
                             </div>
                             <div class="col-md-4">
                                 <label for="district" class="form-label">District</label>
-                                <input type="text" class="form-control" id="district" placeholder="Enter District" readonly>
+                                <input type="text" class="form-control" id="district" name="district" placeholder="Enter District" readonly autocomplete="off">
                             </div>
                         </div>
                     </form>

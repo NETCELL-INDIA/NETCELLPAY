@@ -51,15 +51,15 @@
                 <div class="row g-3">
                     <div class="col-md-4">
                         <label for="pt_current_password" class="form-label">Current Password*</label>
-                        <input type="password" class="form-control" id="pt_current_password" placeholder="Enter current password">
+                        <input type="password" class="form-control" id="pt_current_password" name="pt_current_password" placeholder="Enter current password" autocomplete="current-password">
                     </div>
                     <div class="col-md-4">
                         <label for="pt_new_password" class="form-label">New Password*</label>
-                        <input type="password" class="form-control" id="pt_new_password" placeholder="Enter new password">
+                        <input type="password" class="form-control" id="pt_new_password" name="pt_new_password" placeholder="Enter new password" autocomplete="new-password">
                     </div>
                     <div class="col-md-4">
                         <label for="pt_confirm_password" class="form-label">Confirm Password*</label>
-                        <input type="password" class="form-control" id="pt_confirm_password" placeholder="Confirm password">
+                        <input type="password" class="form-control" id="pt_confirm_password" name="pt_confirm_password" placeholder="Confirm password" autocomplete="new-password">
                     </div>
                     <div class="col-12 text-end">
                         <button type="button" class="btn btn-success" id="password_submit_btn">

@@ -207,8 +207,52 @@ document.addEventListener('DOMContentLoaded', function () {
             if (!el.getAttribute('autocomplete')) el.setAttribute('autocomplete', 'off');
         });
     }
+    function fixOrphanLabels() {
+        document.querySelectorAll('label[for]').forEach(function (lab) {
+            var fid = lab.getAttribute('for');
+            if (!fid) {
+                lab.removeAttribute('for');
+                return;
+            }
+            if (!document.getElementById(fid)) {
+                lab.removeAttribute('for');
+            }
+        });
+        document.querySelectorAll('label:not([for])').forEach(function (lab) {
+            if (lab.querySelector('input, select, textarea')) return;
+            var text = (lab.textContent || '').replace(/\u00a0/g, ' ').trim();
+            var div = document.createElement(text ? 'div' : 'span');
+            div.className = lab.className || 'form-label';
+            if (!text) {
+                div.className = lab.className || 'form-label mb-0 d-block';
+                div.innerHTML = '&nbsp;';
+            } else {
+                while (lab.firstChild) div.appendChild(lab.firstChild);
+            }
+            lab.replaceWith(div);
+        });
+    }
+    function ensureAutocomplete() {
+        document.querySelectorAll('input, select, textarea').forEach(function (el) {
+            if (el.getAttribute('autocomplete')) return;
+            var key = ((el.getAttribute('name') || '') + ' ' + (el.id || '') + ' ' + (el.getAttribute('type') || '')).toLowerCase();
+            var val = 'off';
+            if (key.indexOf('email') !== -1) val = 'email';
+            else if (key.indexOf('current') !== -1 && key.indexOf('password') !== -1) val = 'current-password';
+            else if (key.indexOf('password') !== -1 || key.indexOf('pin') !== -1) val = 'new-password';
+            else if (key.indexOf('mobile') !== -1 || key.indexOf('phone') !== -1 || key.indexOf('tel') !== -1) val = 'tel';
+            else if (key.indexOf('first_name') !== -1 || key.indexOf('firstname') !== -1) val = 'given-name';
+            else if (key.indexOf('last_name') !== -1 || key.indexOf('lastname') !== -1) val = 'family-name';
+            else if (key.indexOf('username') !== -1) val = 'username';
+            else if (key.indexOf('otp') !== -1) val = 'one-time-code';
+            else if (!/(email|password|pin|mobile|phone|tel|name|username|otp|city|state|address)/.test(key)) return;
+            el.setAttribute('autocomplete', val);
+        });
+    }
     function onReady() {
         fillMissingIdName();
+        ensureAutocomplete();
+        fixOrphanLabels();
         tagSelect2Search();
         if (window.jQuery) {
             jQuery(document).on('select2:open select2:opening', function () {
