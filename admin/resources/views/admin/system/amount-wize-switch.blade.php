@@ -505,7 +505,7 @@
                     //$("#provider_id").val(data.data.provider_name);
 
                     $('#p_edit_div').empty();
-                    $('#p_edit_div').append('<input type="text" class="form-control" id="provider_name_readonly" name="provider_name_readonly" value="'+data.data.provider_name+'" disabled autocomplete="off"><input type="hidden" name="service_id" id="edit_service_id_hidden" value="'+data.data.service_id+'">');
+                    $('#p_edit_div').append('<input type="text" class="form-control mb-3" id="provider_name_readonly" name="provider_name_readonly" value="'+data.data.provider_name+'" disabled autocomplete="off"><input type="hidden" name="provider_id" id="provider_id" value="'+data.data.provider_id+'"><input type="hidden" name="service_id" id="edit_service_id_hidden" value="'+data.data.service_id+'">');
                     $("#edit_provider_id").val(data.data.provider_id);
 
                     $('#detailsModalLabel').text('Edit Details');

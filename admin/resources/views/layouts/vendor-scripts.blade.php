@@ -190,7 +190,6 @@ document.addEventListener('DOMContentLoaded', function () {
                 }
                 el.setAttribute('id', uniqueId(base, el));
             }
-            if (!el.getAttribute('name')) el.setAttribute('name', el.id);
             if (!el.getAttribute('aria-label')) el.setAttribute('aria-label', 'Search');
             if (!el.getAttribute('autocomplete')) el.setAttribute('autocomplete', 'off');
         });
@@ -208,28 +207,8 @@ document.addEventListener('DOMContentLoaded', function () {
             if (!el.getAttribute('autocomplete')) el.setAttribute('autocomplete', 'off');
         });
     }
-    function dedupeFormFieldIds() {
-        var seen = Object.create(null);
-        document.querySelectorAll('input[id], select[id], textarea[id]').forEach(function (el) {
-            var id = el.id;
-            if (!id) return;
-            if (!seen[id]) {
-                seen[id] = true;
-                return;
-            }
-            seq += 1;
-            var newId = uniqueId(id + '__' + seq, el);
-            document.querySelectorAll('label[for="' + CSS.escape(id) + '"]').forEach(function (lab) {
-                try {
-                    if (lab.control === el) lab.htmlFor = newId;
-                } catch (e) {}
-            });
-            el.id = newId;
-        });
-    }
     function onReady() {
         fillMissingIdName();
-        dedupeFormFieldIds();
         tagSelect2Search();
         if (window.jQuery) {
             jQuery(document).on('select2:open select2:opening', function () {

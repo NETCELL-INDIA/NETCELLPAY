@@ -51,15 +51,15 @@
                 <div class="row g-3">
                     <div class="col-md-4">
                         <label for="pr_current_password" class="form-label">Current Password*</label>
-                        <input type="password" class="form-control" id="pr_current_password" placeholder="Enter current password" autocomplete="off">
+                        <input type="password" class="form-control" id="pr_current_password" name="pr_current_password" placeholder="Enter current password" autocomplete="current-password">
                     </div>
                     <div class="col-md-4">
                         <label for="pr_new_pin" class="form-label">New PIN*</label>
-                        <input type="password" class="form-control" id="pr_new_pin" maxlength="4" inputmode="numeric" placeholder="Enter 4-digit PIN" autocomplete="off" oninput="this.value=this.value.replace(/\D/g,'').slice(0,4)">
+                        <input type="password" class="form-control" id="pr_new_pin" name="pr_new_pin" maxlength="4" inputmode="numeric" placeholder="Enter 4-digit PIN" autocomplete="new-password" oninput="this.value=this.value.replace(/\D/g,'').slice(0,4)">
                     </div>
                     <div class="col-md-4">
                         <label for="pr_confirm_pin" class="form-label">Confirm PIN*</label>
-                        <input type="password" class="form-control" id="pr_confirm_pin" maxlength="4" inputmode="numeric" placeholder="Confirm 4-digit PIN" autocomplete="off" oninput="this.value=this.value.replace(/\D/g,'').slice(0,4)">
+                        <input type="password" class="form-control" id="pr_confirm_pin" name="pr_confirm_pin" maxlength="4" inputmode="numeric" placeholder="Confirm 4-digit PIN" autocomplete="new-password" oninput="this.value=this.value.replace(/\D/g,'').slice(0,4)">
                     </div>
                     <div class="col-12 text-end">
                         <button type="button" class="btn btn-success" id="pin_reset_submit_btn">
@@ -84,18 +84,18 @@
                     <div class="col-md-4">
                         <label class="form-label" for="pr_otp">OTP*</label>
                         <div class="input-group">
-                            <input type="password" class="form-control" id="pr_otp" maxlength="6" inputmode="numeric" placeholder="Enter 6-digit OTP" autocomplete="off" oninput="this.value=this.value.replace(/\D/g,'').slice(0,6)">
+                            <input type="password" class="form-control" id="pr_otp" name="pr_otp" maxlength="6" inputmode="numeric" placeholder="Enter 6-digit OTP" autocomplete="one-time-code" oninput="this.value=this.value.replace(/\D/g,'').slice(0,6)">
                             <button type="button" class="btn btn-primary" id="send_otp_btn">Send OTP</button>
                         </div>
                         <small class="text-muted d-none" id="local_otp_hint"></small>
                     </div>
                     <div class="col-md-4">
                         <label for="pr_otp_new_pin" class="form-label">New PIN*</label>
-                        <input type="password" class="form-control" id="pr_otp_new_pin" maxlength="4" inputmode="numeric" placeholder="Enter 4-digit PIN" autocomplete="off" oninput="this.value=this.value.replace(/\D/g,'').slice(0,4)">
+                        <input type="password" class="form-control" id="pr_otp_new_pin" name="pr_otp_new_pin" maxlength="4" inputmode="numeric" placeholder="Enter 4-digit PIN" autocomplete="new-password" oninput="this.value=this.value.replace(/\D/g,'').slice(0,4)">
                     </div>
                     <div class="col-md-4">
                         <label for="pr_otp_confirm_pin" class="form-label">Confirm PIN*</label>
-                        <input type="password" class="form-control" id="pr_otp_confirm_pin" maxlength="4" inputmode="numeric" placeholder="Confirm 4-digit PIN" autocomplete="off" oninput="this.value=this.value.replace(/\D/g,'').slice(0,4)">
+                        <input type="password" class="form-control" id="pr_otp_confirm_pin" name="pr_otp_confirm_pin" maxlength="4" inputmode="numeric" placeholder="Confirm 4-digit PIN" autocomplete="new-password" oninput="this.value=this.value.replace(/\D/g,'').slice(0,4)">
                     </div>
                     <div class="col-12 d-flex justify-content-between align-items-center">
                         <a href="javascript:void(0);" id="back_to_password_reset" class="text-muted">

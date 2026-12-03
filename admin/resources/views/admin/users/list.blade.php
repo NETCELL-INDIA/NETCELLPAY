@@ -276,9 +276,9 @@
 
                                 <div>
 
-                                    <label for="bank_name" class="form-label">Remark: <a style="color: red">*</a></label>
+                                    <label for="remark" class="form-label">Remark: <a style="color: red">*</a></label>
 
-                                    <textarea class="form-control" name="remark" id="remark" required="required"></textarea>
+                                    <textarea class="form-control" name="remark" id="remark" required="required" autocomplete="off"></textarea>
 
                                 </div>
 
@@ -591,7 +591,7 @@
 
                                     <label for="outlet_name" class="form-label">Outlet Name: <a style="color: red">*</a></label>
 
-                                    <input type="text" class="form-control" name="outlet_name" id="outlet_name" required="required">
+                                    <input type="text" class="form-control" name="outlet_name" id="outlet_name" required="required" autocomplete="organization">
 
                                 </div>
 
@@ -605,7 +605,7 @@
 
                                     <label for="first_name" class="form-label">First Name: <a style="color: red">*</a></label>
 
-                                    <input type="text" class="form-control" name="first_name" id="first_name" required="required">
+                                    <input type="text" class="form-control" name="first_name" id="first_name" required="required" autocomplete="given-name">
 
                                 </div>
 
@@ -633,7 +633,7 @@
 
                                     <label for="email_address" class="form-label">Email Address: <a style="color: red">*</a></label>
 
-                                    <input type="email" class="form-control" name="email_address" id="email_address" required="required">
+                                    <input type="email" class="form-control" name="email_address" id="email_address" required="required" autocomplete="email">
 
                                 </div>
 
@@ -647,7 +647,7 @@
 
                                     <label for="mobile_number" class="form-label">Mobile Number: <a style="color: red">*</a></label>
 
-                                    <input type="number" class="form-control" name="mobile_number" id="mobile_number" required="required">
+                                    <input type="number" class="form-control" name="mobile_number" id="mobile_number" required="required" autocomplete="tel">
 
                                 </div>
 
@@ -681,10 +681,10 @@
 
                                 <div>
 
-                                    <label class="form-label" for="auto_send_value">Password</label>
+                                    <div class="form-label">Password</div>
                                     <div class="form-check mt-2">
                                         <input type="hidden" name="auto_send" id="auto_send_value" value="1">
-                                        <input class="form-check-input" type="checkbox" id="auto_send_password" checked>
+                                        <input class="form-check-input" type="checkbox" id="auto_send_password" name="auto_send_password" checked autocomplete="off">
                                         <label class="form-check-label" for="auto_send_password">Auto Send</label>
                                     </div>
                                     <small class="text-muted">Password is generated automatically and sent if Auto Send is on.</small>
@@ -887,7 +887,7 @@
 
                                     <label for="city" class="form-label">City: <a style="color: red">*</a></label>
 
-                                    <input type="text" class="form-control" name="city" id="city" required="required">
+                                    <input type="text" class="form-control" name="city" id="city" required="required" autocomplete="address-level2">
 
                                 </div>
 
@@ -915,7 +915,7 @@
 
                                     <label for="state" class="form-label">State: <a style="color: red">*</a></label>
 
-                                    <input type="text" class="form-control" name="state" id="state" required="required">
+                                    <input type="text" class="form-control" name="state" id="state" required="required" autocomplete="address-level1">
 
                                 </div>
 
