@@ -40,10 +40,7 @@
                                                                     @csrf
                                                                     <div class="mb-3">
                                                                         <label for="useremail" class="form-label">Email</label>
-                                                                        <input type="email"
-                                                                            class="form-control @error('email') is-invalid @enderror"
-                                                                            id="useremail" name="email" placeholder="Enter email"
-                                                                            value="{{ old('email') }}" id="email">
+                                                                        <input type="email" class="form-control @error('email') is-invalid @enderror" id="useremail" name="email" placeholder="Enter email" value="{{ old('email') }}" >
                                                                         @error('email')
                                                                             <span class="invalid-feedback" role="alert">
                                                                                 <strong>{{ $message }}</strong>
