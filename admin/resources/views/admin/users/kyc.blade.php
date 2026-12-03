@@ -4,16 +4,16 @@
 <div class="row"><div class="col-12"><div class="page-title-box"><h4 class="mb-0">Manage KYC</h4></div></div></div>
 <div class="card">
     <div class="card-body np-filter-row">
-        <div class="col-md-3"><label class="form-label">KYC Status</label>
-            <select class="form-select" id="kyc_status">
+        <div class="col-md-3"><label class="form-label" for="kyc_status">KYC Status</label>
+            <select class="form-select" id="kyc_status" name="kyc_status" autocomplete="off">
                 <option value="Pending">Pending</option>
                 <option value="Approved">Approved</option>
                 <option value="Rejected">Rejected</option>
                 <option value="All">All</option>
             </select>
         </div>
-        <div class="col-md-4"><label class="form-label">Search</label><input class="form-control" id="q" placeholder="Mobile / name / ID"></div>
-        <div class="col-md-2"><label class="form-label">Show</label><select class="form-select" id="show"><option>10</option><option>25</option><option>50</option></select></div>
+        <div class="col-md-4"><label class="form-label" for="q">Search</label><input class="form-control" id="q" name="q" placeholder="Mobile / name / ID" autocomplete="off"></div>
+        <div class="col-md-2"><label class="form-label" for="show">Show</label><select class="form-select" id="show" name="show" autocomplete="off"><option>10</option><option>25</option><option>50</option></select></div>
         <div class="col-md-auto"><button type="button" class="btn btn-success" id="btnSearch">Search</button></div>
     </div>
 </div>
@@ -43,8 +43,8 @@
             <div class="col-md-5"><input type="file" class="form-control" name="file" required></div>
             <div class="col-md-3"><button class="btn btn-outline-secondary w-100" type="submit">Upload</button></div>
         </form>
-        <label class="form-label">Remark (required for Reject)</label>
-        <textarea class="form-control" id="kyc_remark"></textarea>
+        <label class="form-label" for="kyc_remark">Remark (required for Reject)</label>
+        <textarea class="form-control" id="kyc_remark" name="kyc_remark"></textarea>
     </div>
     <div class="modal-footer">
         <button type="button" class="btn btn-warning" data-st="Pending">Pending</button>

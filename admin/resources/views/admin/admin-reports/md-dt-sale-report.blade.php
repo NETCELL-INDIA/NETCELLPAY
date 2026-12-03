@@ -30,8 +30,8 @@
                         
                         <div class="col-lg-4">
                             <div>
-                                <label class="form-label mb-0">Search User</label>
-                                <input type="text" class="form-control" id="inputUsername" placeholder="Enter Mobile Number" onkeyup="fatchUsername(this.value);" />
+                                <label class="form-label mb-0" for="inputUsername">Search User</label>
+                                <input type="text" class="form-control" id="inputUsername" name="inputUsername" placeholder="Enter Mobile Number" onkeyup="fatchUsername(this.value);" autocomplete="off" />
                                 <input type="hidden" name="inputUsername_id_value" id="inputUsername_id_value" value="0" />
                                 <div id="user_list">
 
@@ -41,19 +41,19 @@
 
                         <div class="col-lg-3">
                             <div>
-                                <label class="form-label mb-0">From Date</label>
-                                <input type="date" class="form-control" name="from_date" value="{{\Carbon\Carbon::today()->format('Y-m-d')}}" id="from_date">
+                                <label class="form-label mb-0" for="from_date">From Date</label>
+                                <input type="date" class="form-control" name="from_date" value="{{\Carbon\Carbon::today()->format('Y-m-d')}}" id="from_date" autocomplete="off">
                             </div>
                         </div>
                         <div class="col-lg-3">
                             <div>
-                                <label class="form-label mb-0">To Date </label>
-                                <input type="date" class="form-control" name="to_date" value="{{\Carbon\Carbon::today()->format('Y-m-d')}}"id="to_date">
+                                <label class="form-label mb-0" for="to_date">To Date </label>
+                                <input type="date" class="form-control" name="to_date" value="{{\Carbon\Carbon::today()->format('Y-m-d')}}" id="to_date" autocomplete="off">
                             </div>  
                         </div>
                         <div class="col-lg-2">
                             <div>
-                                <label class="form-label mb-0"></label>
+                                <span class="form-label mb-0 d-block">&nbsp;</span>
                                 <button type="button" id="search_btn" class="form-control btn btn-secondary bg-gradient waves-effect waves-light" onclick="fetchAllSearch(1,10)">Search Records</button>
                             </div>  
                         </div>

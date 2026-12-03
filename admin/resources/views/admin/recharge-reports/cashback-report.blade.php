@@ -35,22 +35,22 @@
     <div class="card-body">
         <div class="np-filter-row">
             <div class="col-md-2">
-                <label class="form-label mb-0">From Date</label>
-                <input type="date" class="form-control" id="from_date" value="{{ \Carbon\Carbon::today()->format('Y-m-d') }}">
+                <label class="form-label mb-0" for="from_date">From Date</label>
+                <input type="date" class="form-control" id="from_date" name="from_date" value="{{ \Carbon\Carbon::today()->format('Y-m-d') }}" autocomplete="off">
             </div>
             <div class="col-md-2">
-                <label class="form-label mb-0">To Date</label>
-                <input type="date" class="form-control" id="to_date" value="{{ \Carbon\Carbon::today()->format('Y-m-d') }}">
+                <label class="form-label mb-0" for="to_date">To Date</label>
+                <input type="date" class="form-control" id="to_date" name="to_date" value="{{ \Carbon\Carbon::today()->format('Y-m-d') }}" autocomplete="off">
             </div>
             <div class="col-md-4">
-                <label class="form-label mb-0">User / Client</label>
-                <select class="form-select" id="user_id">
+                <label class="form-label mb-0" for="user_id">User / Client</label>
+                <select class="form-select" id="user_id" name="user_id" autocomplete="off">
                     <option value=""></option>
                 </select>
             </div>
             <div class="col-md-2">
-                <label class="form-label mb-0">Operator</label>
-                <select class="form-select" id="provider_id">
+                <label class="form-label mb-0" for="provider_id">Operator</label>
+                <select class="form-select" id="provider_id" name="provider_id" autocomplete="off">
                     <option value="">Select Operator</option>
                     @foreach($providers as $p)
                         <option value="{{ $p->id }}">{{ $p->provider_name }}</option>

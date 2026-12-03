@@ -14,10 +14,10 @@
     <div class="card-body">
         <p class="text-muted small mb-2">R-Offer check logs. Plans, HLR and DTH are in Plan Logs.</p>
         <div class="np-filter-row">
-            <div class="col-md-2"><label class="form-label mb-0">From Date</label><input type="date" class="form-control" id="from_date" value="{{ $defaultDate }}"></div>
-            <div class="col-md-2"><label class="form-label mb-0">To Date</label><input type="date" class="form-control" id="to_date" value="{{ $defaultDate }}"></div>
-            <div class="col-md-3"><label class="form-label mb-0">Number</label><input type="text" class="form-control" id="number" placeholder="Mobile number"><div class="date-note mt-1">NOTE : Confirm dates before searching.</div></div>
-            <div class="col-md-1"><label class="form-label mb-0">Show</label><select class="form-select" id="show"><option value="10" selected>10</option><option value="25">25</option><option value="50">50</option></select></div>
+            <div class="col-md-2"><label class="form-label mb-0" for="from_date">From Date</label><input type="date" class="form-control" id="from_date" name="from_date" value="{{ $defaultDate }}" autocomplete="off"></div>
+            <div class="col-md-2"><label class="form-label mb-0" for="to_date">To Date</label><input type="date" class="form-control" id="to_date" name="to_date" value="{{ $defaultDate }}" autocomplete="off"></div>
+            <div class="col-md-3"><label class="form-label mb-0" for="number">Number</label><input type="text" class="form-control" id="number" name="number" placeholder="Mobile number" autocomplete="off"><div class="date-note mt-1">NOTE : Confirm dates before searching.</div></div>
+            <div class="col-md-1"><label class="form-label mb-0" for="show">Show</label><select class="form-select" id="show" name="show" autocomplete="off"><option value="10" selected>10</option><option value="25">25</option><option value="50">50</option></select></div>
             <div class="col-md-auto d-flex gap-2">
                 <button type="button" class="btn btn-success" id="btnSearch">Search</button>
                 <button type="button" class="btn btn-info" id="btnDownload">Download</button>

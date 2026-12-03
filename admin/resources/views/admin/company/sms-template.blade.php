@@ -40,8 +40,8 @@
                     @csrf
                     <input type="hidden" name="edit_id" id="edit_id">
                     <div class="mb-3">
-                        <label>Category<span class="text-danger">*</span></label>
-                        <select class="form-control" name="slug" id="slug">
+                        <label for="slug">Category<span class="text-danger">*</span></label>
+                        <select class="form-control" name="slug" id="slug" autocomplete="off">
                             <option selected>Select Category</option>
                             @foreach($categories as $item)
                             <option value="{{$item->slug}}">{{$item->category_name}}</option>
@@ -49,16 +49,16 @@
                         </select>
                     </div>
                     <div class="mb-3">
-                        <label>Template Id <span class="text-danger">*</span></label>
-                        <input type="text" name="template_id" id="template_id" class="form-control" required="">
+                        <label for="template_id">Template Id <span class="text-danger">*</span></label>
+                        <input type="text" name="template_id" id="template_id" class="form-control" required="" autocomplete="off">
                     </div> 
                     <div class="mb-3">
-                        <label>Content <span class="text-danger">*</span></label>
+                        <label for="msg_content">Content <span class="text-danger">*</span></label>
                         <textarea type="text" name="content" id="msg_content" class="form-control" required=""></textarea>
                     </div> 
                     <div class="mb-3">
-                        <label class="col-form-label">Status:</label>
-                        <select class="form-select mb-3 status" aria-label="Default select example" name="status">
+                        <label class="col-form-label" for="sms_status">Status:</label>
+                        <select class="form-select mb-3 status" id="sms_status" aria-label="Status" name="status" autocomplete="off">
                             <option selected="">Select Status</option>
                             <option value="1">Active</option>
                             <option value="0">Deactive</option>

@@ -4,10 +4,10 @@
 <div class="row"><div class="col-12"><div class="page-title-box"><h4 class="mb-0">Audit Log</h4></div></div></div>
 <div class="card">
     <div class="card-body np-filter-row">
-        <div class="col-md-2"><label class="form-label">From</label><input type="date" class="form-control" id="from_date" value="{{ date('Y-m-d') }}"></div>
-        <div class="col-md-2"><label class="form-label">To</label><input type="date" class="form-control" id="to_date" value="{{ date('Y-m-d') }}"></div>
-        <div class="col-md-2"><label class="form-label">Module</label>
-            <select class="form-select" id="module">
+        <div class="col-md-2"><label class="form-label" for="from_date">From</label><input type="date" class="form-control" id="from_date" name="from_date" value="{{ date('Y-m-d') }}" autocomplete="off"></div>
+        <div class="col-md-2"><label class="form-label" for="to_date">To</label><input type="date" class="form-control" id="to_date" name="to_date" value="{{ date('Y-m-d') }}" autocomplete="off"></div>
+        <div class="col-md-2"><label class="form-label" for="module">Module</label>
+            <select class="form-select" id="module" name="module" autocomplete="off">
                 <option value="All">All</option>
                 <option value="fund">Fund</option>
                 <option value="recharge_status">Recharge status</option>
@@ -17,7 +17,7 @@
                 <option value="bbps">BBPS</option>
             </select>
         </div>
-        <div class="col-md-3"><label class="form-label">Search</label><input class="form-control" id="q" placeholder="Admin / action / id"></div>
+        <div class="col-md-3"><label class="form-label" for="q">Search</label><input class="form-control" id="q" name="q" placeholder="Admin / action / id" autocomplete="off"></div>
         <div class="col-md-auto"><button type="button" class="btn btn-success" id="btnSearch">Search</button></div>
     </div>
 </div>

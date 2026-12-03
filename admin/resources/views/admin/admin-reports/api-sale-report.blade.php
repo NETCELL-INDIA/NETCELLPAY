@@ -27,27 +27,27 @@
                         
                         <div class="col-lg-4">
                                 <div>
-                                    <label class="form-label mb-0">Select Api:</label>
-                                    <select class="form-select mb-0 api_id" aria-label="Default select example" name="api_id">
+                                    <label class="form-label mb-0" for="api_id">Select Api:</label>
+                                    <select class="form-select mb-0 api_id" id="api_id" aria-label="Select API" name="api_id" autocomplete="off">
                                     </select>
                                 </div>
                             </div>
 
                         <div class="col-lg-3">
                             <div>
-                                <label class="form-label mb-0">From Date</label>
-                                <input type="date" class="form-control" name="from_date" value="{{\Carbon\Carbon::today()->format('Y-m-d')}}" id="from_date">
+                                <label class="form-label mb-0" for="from_date">From Date</label>
+                                <input type="date" class="form-control" name="from_date" value="{{\Carbon\Carbon::today()->format('Y-m-d')}}" id="from_date" autocomplete="off">
                             </div>
                         </div>
                         <div class="col-lg-3">
                             <div>
-                                <label class="form-label mb-0">To Date </label>
-                                <input type="date" class="form-control" name="to_date" value="{{\Carbon\Carbon::today()->format('Y-m-d')}}"id="to_date">
+                                <label class="form-label mb-0" for="to_date">To Date </label>
+                                <input type="date" class="form-control" name="to_date" value="{{\Carbon\Carbon::today()->format('Y-m-d')}}" id="to_date" autocomplete="off">
                             </div>  
                         </div>
                         <div class="col-lg-2">
                             <div>
-                                <label class="form-label mb-0"></label>
+                                <span class="form-label mb-0 d-block">&nbsp;</span>
                                 <button type="button" id="search_btn" class="form-control btn btn-secondary bg-gradient waves-effect waves-light" onclick="fetchAllSearch(1,10)">Search Records</button>
                             </div>  
                         </div>

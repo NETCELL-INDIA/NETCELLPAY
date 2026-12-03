@@ -18,16 +18,16 @@
     <div class="card-body">
         <div class="np-filter-row">
             <div class="col-md-2">
-                <label class="form-label mb-0">From Date</label>
-                <input type="date" class="form-control" id="from_date" value="{{ \Carbon\Carbon::today()->subDays(30)->format('Y-m-d') }}">
+                <label class="form-label mb-0" for="from_date">From Date</label>
+                <input type="date" class="form-control" id="from_date" name="from_date" value="{{ \Carbon\Carbon::today()->subDays(30)->format('Y-m-d') }}" autocomplete="off">
             </div>
             <div class="col-md-2">
-                <label class="form-label mb-0">To Date</label>
-                <input type="date" class="form-control" id="to_date" value="{{ \Carbon\Carbon::today()->format('Y-m-d') }}">
+                <label class="form-label mb-0" for="to_date">To Date</label>
+                <input type="date" class="form-control" id="to_date" name="to_date" value="{{ \Carbon\Carbon::today()->format('Y-m-d') }}" autocomplete="off">
             </div>
             <div class="col-md-2">
-                <label class="form-label mb-0">API</label>
-                <select class="form-select" id="api_id">
+                <label class="form-label mb-0" for="api_id">API</label>
+                <select class="form-select" id="api_id" name="api_id" autocomplete="off">
                     <option value="">All APIs</option>
                     @foreach($apis as $a)
                         <option value="{{ $a->id }}">{{ $a->api_name }}</option>
@@ -35,8 +35,8 @@
                 </select>
             </div>
             <div class="col-md-3">
-                <label class="form-label mb-0">Recharge ID / Number</label>
-                <input type="text" class="form-control" id="recharge_id" placeholder="Order ID or mobile">
+                <label class="form-label mb-0" for="recharge_id">Recharge ID / Number</label>
+                <input type="text" class="form-control" id="recharge_id" name="recharge_id" placeholder="Order ID or mobile" autocomplete="off">
             </div>
             <div class="col-md-auto">
                 <button type="button" class="btn btn-primary" id="btnSearch"><i class="ri-search-line"></i> Search</button>

@@ -104,9 +104,9 @@
 
                                 <div>
 
-                                    <label class="form-label mb-0">Services</label>
+                                    <label class="form-label mb-0" for="service_id">Services</label>
 
-                                    <select class="form-select mb-3 service_name" name="service_id" id="service_id">
+                                    <select class="form-select mb-3 service_name" name="service_id" id="service_id" autocomplete="off">
 
                                     </select>
 
@@ -122,9 +122,9 @@
 
                                 <div>
 
-                                    <label class="form-label mb-0">Providers</label>
+                                    <label class="form-label mb-0" for="provider_id">Providers</label>
                                     <div id="p_edit_div">
-                                    <select class="form-select mb-3 provider_id" name="provider_id" id="provider_id">
+                                    <select class="form-select mb-3 provider_id" name="provider_id" id="provider_id" autocomplete="off">
                                         <option selected >Select Provider</option>
                                     </select>
                                     </div>
@@ -142,9 +142,9 @@
 
                                 <div>
 
-                                    <label class="form-label mb-0">Apis</label>
+                                    <label class="form-label mb-0" for="api_id">Apis</label>
 
-                                    <select class="form-select mb-3 api_name" name="api_id" id="api_id">
+                                    <select class="form-select mb-3 api_name" name="api_id" id="api_id" autocomplete="off">
 
                                     </select>
 
@@ -172,11 +172,11 @@
 
                                 <div>
 
-                                    <label class="form-label">Status:</label>
+                                    <label class="form-label" for="amount_wize_status">Status:</label>
 
-                                    <select class="form-select mb-3 status" aria-label="Default select example"
+                                    <select class="form-select mb-3 status" id="amount_wize_status" aria-label="Status"
 
-                                        name="status">
+                                        name="status" autocomplete="off">
 
                                         <option selected="">Select Status</option>
 
