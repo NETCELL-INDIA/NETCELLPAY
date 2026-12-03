@@ -83,7 +83,7 @@
                         </select>
                     </div>
                     <div class="mb-3">
-                        <label class="col-form-label">Service Down:</label>
+                        <label class="col-form-label" for="service_down">Service Down:</label>
                         <select class="form-select" name="service_down" id="service_down">
                             <option value="0">UP</option>
                             <option value="1">DOWN</option>

@@ -13,11 +13,11 @@
     <div class="card-body">
         <div class="np-filter-row">
             <div class="col-md-2">
-                <label class="form-label mb-0">Date</label>
+                <label class="form-label mb-0" for="from_date">Date</label>
                 <input type="date" class="form-control" id="from_date" value="{{ \Carbon\Carbon::today()->format('Y-m-d') }}">
             </div>
             <div class="col-md-3">
-                <label class="form-label mb-0">Recharge ID</label>
+                <label class="form-label mb-0" for="recharge_id">Recharge ID</label>
                 <input type="text" class="form-control" id="recharge_id" placeholder="Order ID">
             </div>
             <div class="col-md-auto">

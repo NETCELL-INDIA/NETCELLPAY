@@ -8,8 +8,8 @@
 @if(session('billing_message'))<div class="alert alert-info">{{ session('billing_message') }}</div>@endif
 <div class="card mb-3"><div class="card-body">
 <form method="get" class="row g-2 align-items-end">
-    <div class="col-md-3"><label class="form-label">From</label><input type="date" name="from_date" class="form-control" value="{{ $from }}"></div>
-    <div class="col-md-3"><label class="form-label">To</label><input type="date" name="to_date" class="form-control" value="{{ $to }}"></div>
+    <div class="col-md-3"><label class="form-label" for="from_date">From</label><input id="from_date" type="date" name="from_date" class="form-control" value="{{ $from }}"></div>
+    <div class="col-md-3"><label class="form-label" for="to_date">To</label><input id="to_date" type="date" name="to_date" class="form-control" value="{{ $to }}"></div>
     <div class="col-md-2"><button class="btn btn-primary">Search</button></div>
 </form>
 <p class="text-muted mt-3 mb-0">Wallet top-up amounts are not treated as GST turnover. GST totals below are only the service-fee invoices.</p>

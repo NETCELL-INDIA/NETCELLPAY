@@ -54,7 +54,7 @@
 
                             <input type="hidden" name="id_value" id="id_value" value="0">
 
-                            <label class="form-label">User Search</label>
+                            <label class="form-label" for="user_id">User Search</label>
 
                             <input type="text" class="form-control form-control-sm" name="user_id" value="" id="user_id" placeholder="ID / mobile / email">
 
@@ -64,7 +64,7 @@
 
                         <div class="users-filter-field">
 
-                            <label class="form-label">Parent</label>
+                            <label class="form-label" for="parent_id_f">Parent</label>
 
                             <input type="hidden" name="parent_id_f" id="parent_id_f" value="0">
 
@@ -76,7 +76,7 @@
 
                         <div class="users-filter-field">
 
-                            <label class="form-label">Mobile / Name</label>
+                            <label class="form-label" for="list_keyword">Mobile / Name</label>
 
                             <input type="text" class="form-control form-control-sm" name="list_keyword" value="" id="list_keyword" placeholder="Mobile, name...">
 
@@ -84,7 +84,7 @@
 
                         <div class="users-filter-field users-filter-field--sm">
 
-                            <label class="form-label">Role</label>
+                            <label class="form-label" for="role_name">Role</label>
 
                             <select class="form-select form-select-sm role_name" aria-label="Role" id="role_name">
 
@@ -102,7 +102,7 @@
 
                         <div class="users-filter-field users-filter-field--sm">
 
-                            <label class="form-label">Status</label>
+                            <label class="form-label" for="status_name">Status</label>
 
                             <select class="form-select form-select-sm" name="status_name" id="status_name">
 
@@ -118,7 +118,7 @@
 
                         <div class="users-filter-field users-filter-field--sm">
 
-                            <label class="form-label">KYC</label>
+                            <label class="form-label" for="status_kyc">KYC</label>
 
                             <select class="form-select form-select-sm" name="status_kyc" id="status_kyc">
 
@@ -234,9 +234,9 @@
 
                                 <div>
 
-                                    <label class="col-form-label">Type: <a style="color: red">*</a></label>
+                                    <label class="col-form-label" for="type">Type: <a style="color: red">*</a></label>
 
-                                    <select class="form-select mb-3 type" aria-label="Default select example" name="type" required="required">
+                                    <select id="type" class="form-select mb-3 type" aria-label="Default select example" name="type" required="required">
 
                                         <option selected="">Select Type</option>
 
@@ -521,7 +521,7 @@
 
                                     <input type="number" class="form-control" name="parent_id" id="parent_id" required="required"> -->
 
-                                    <label class="form-label">Parent:</label>
+                                    <label class="form-label" for="parent_id">Parent:</label>
                                     <select class="form-select mb-1" name="parent_id" id="parent_id">
                                         <option value="0">Select Parent</option>
                                         @foreach (($parents ?? []) as $parentUser)
@@ -541,9 +541,9 @@
 
                                 <div>
 
-                                    <label class="form-label">Role:</label>
+                                    <label class="form-label" for="role_id">Role:</label>
 
-                                    <select class="form-select mb-3 role_id" aria-label="Default select example" name="role_id">
+                                    <select id="role_id" class="form-select mb-3 role_id" aria-label="Default select example" name="role_id">
 
                                         <option selected="">Select Role</option>
 
@@ -565,9 +565,9 @@
 
                                 <div>
 
-                                    <label class="form-label">Scheme:</label>
+                                    <label class="form-label" for="scheme_id">Scheme:</label>
 
-                                    <select class="form-select mb-3 scheme_id" aria-label="Default select example" name="scheme_id">
+                                    <select id="scheme_id" class="form-select mb-3 scheme_id" aria-label="Default select example" name="scheme_id">
 
                                         <option selected="">Select Scheme</option>
 
@@ -659,9 +659,9 @@
 
                                 <div>
 
-                                <label class="form-label">Login Type:</label>
+                                <label class="form-label" for="login_type">Login Type:</label>
 
-                                    <select class="form-select mb-3 login_type" aria-label="Default select example" name="login_type">
+                                    <select id="login_type" class="form-select mb-3 login_type" aria-label="Default select example" name="login_type">
 
                                         <option value="" selected>Select Type</option>
 
@@ -681,7 +681,7 @@
 
                                 <div>
 
-                                    <label class="form-label">Password</label>
+                                    <label class="form-label" for="auto_send_value">Password</label>
                                     <div class="form-check mt-2">
                                         <input type="hidden" name="auto_send" id="auto_send_value" value="1">
                                         <input class="form-check-input" type="checkbox" id="auto_send_password" checked>
@@ -745,9 +745,9 @@
 
                                 <div>
 
-                                    <label class="form-label">Gender:</label>
+                                    <label class="form-label" for="gender">Gender:</label>
 
-                                    <select class="form-select mb-3 gender" aria-label="Default select example" name="gender">
+                                    <select id="gender" class="form-select mb-3 gender" aria-label="Default select example" name="gender">
 
                                         <option selected="">Select Gender</option>
 
@@ -955,9 +955,9 @@
 
                                 <div>
 
-                                    <label class="form-label">Kyc Status: <a style="color: red">*</a></label>
+                                    <label class="form-label" for="kyc_status">Kyc Status: <a style="color: red">*</a></label>
 
-                                    <select class="form-select mb-3 kyc_status" aria-label="Default select example" name="kyc_status">
+                                    <select id="kyc_status" class="form-select mb-3 kyc_status" aria-label="Default select example" name="kyc_status">
 
                                         <option selected="">Select Status</option>
 
@@ -1132,9 +1132,9 @@
 
                                 <div>
 
-                                    <label class="form-label">Status:</label>
+                                    <label class="form-label" for="status">Status:</label>
 
-                                    <select class="form-select mb-3 status" aria-label="Default select example" name="status">
+                                    <select id="status" class="form-select mb-3 status" aria-label="Default select example" name="status">
 
                                         <option selected="">Select Status</option>
 

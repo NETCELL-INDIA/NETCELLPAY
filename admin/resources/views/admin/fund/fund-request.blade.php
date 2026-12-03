@@ -58,9 +58,9 @@
 
                             <div>
 
-                                <label class="form-label mb-0">From Date</label>
+                                <label class="form-label mb-0" for="from_date">From Date</label>
 
-                                <input type="date" class="form-control" name="from_date" value="{{\Carbon\Carbon::today()->format('Y-m-d')}}" id="from_date">
+                                <input id="from_date" type="date" class="form-control" name="from_date" value="{{\Carbon\Carbon::today()->format('Y-m-d')}}" id="from_date">
 
                             </div>
 
@@ -70,9 +70,9 @@
 
                             <div>
 
-                                <label class="form-label mb-0">To Date </label>
+                                <label class="form-label mb-0" for="to_date">To Date </label>
 
-                                <input type="date" class="form-control" name="to_date" value="{{\Carbon\Carbon::today()->format('Y-m-d')}}"id="to_date">
+                                <input id="to_date" type="date" class="form-control" name="to_date" value="{{\Carbon\Carbon::today()->format('Y-m-d')}}"id="to_date">
 
                             </div>  
 
@@ -82,7 +82,7 @@
 
                             <div>
 
-                                <label class="form-label mb-0">Order Id</label>
+                                <label class="form-label mb-0" for="order_id">Order Id</label>
 
                                 <input type="text" class="form-control" placeholder="Enter Order Id" name="order_id" value="" id="order_id">
 
@@ -94,7 +94,7 @@
 
                             <div>
 
-                                <label class="form-label mb-0">Search User</label>
+                                <label class="form-label mb-0" for="inputUsername">Search User</label>
 
                                 <input type="text" class="form-control" id="inputUsername" placeholder="Enter Mobile Number" onkeyup="fatchUsername(this.value);" />
 
@@ -112,7 +112,7 @@
 
                         <div class="col-lg-1">
 
-                            <label class="form-label mb-0">Path </label>
+                            <label class="form-label mb-0" for="req_path">Path </label>
 
                             <select class="form-select mb-3" name="req_path"  id="req_path">
 
@@ -127,7 +127,7 @@
 
                         <div class="col-lg-1">
 
-                            <label class="form-label mb-0">Status </label>
+                            <label class="form-label mb-0" for="status_type">Status </label>
 
                             <select class="form-select mb-3" name="status_type" id="status_type">
 
@@ -145,7 +145,7 @@
 
                         <div class="col-lg-1">
 
-                            <label class="form-label mb-0">Type </label>
+                            <label class="form-label mb-0" for="tbl_type">Type </label>
 
                             <select class="form-select mb-3" name="tbl_type"  id="tbl_type">
 
@@ -161,7 +161,7 @@
 
                             <div>
 
-                                <label class="form-label mb-0"></label>
+                                <span class="form-label mb-0 d-block">&nbsp;</span>
 
                                 <button type="button" id="search_btn" class="form-control btn btn-secondary bg-gradient waves-effect waves-light" onclick="fetchAllSearch(1,10)">Search Records</button>
 
@@ -269,9 +269,9 @@
 
                                 <div>
 
-                                    <label class="form-label">Status:</label>
+                                    <label class="form-label" for="status">Status:</label>
 
-                                    <select class="form-select mb-3 status" aria-label="Default select example" name="status">
+                                    <select id="status" class="form-select mb-3 status" aria-label="Default select example" name="status">
 
                                         <option selected="">Select Status</option>
 

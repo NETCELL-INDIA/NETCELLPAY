@@ -6,7 +6,7 @@
     <div class="card-body">
         <p class="text-muted small">Tick a service to <strong>lock (OFF)</strong> for that user. Unticked = ON. Recharge / bill pay is blocked when locked.</p>
         <div class="row g-3 align-items-end mb-3">
-            <div class="col-md-6"><label class="form-label">Search user</label><input class="form-control" id="user_q" placeholder="Mobile / name / ID"></div>
+            <div class="col-md-6"><label class="form-label" for="user_q">Search user</label><input class="form-control" id="user_q" placeholder="Mobile / name / ID"></div>
         </div>
         <div id="user_results" class="list-group mb-3"></div>
         <div id="lockBox" style="display:none">

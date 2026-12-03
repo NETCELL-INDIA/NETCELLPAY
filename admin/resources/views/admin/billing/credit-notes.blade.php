@@ -10,16 +10,16 @@
 <div class="card mb-3"><div class="card-body">
 <form method="post" action="{{ url('admin/billing/credit-notes') }}" class="row g-2 align-items-end">
     @csrf
-    <div class="col-md-4"><label class="form-label">Invoice</label>
-        <select name="invoice_id" class="form-select" required>
+    <div class="col-md-4"><label class="form-label" for="invoice_id">Invoice</label>
+        <select id="invoice_id" name="invoice_id" class="form-select" required>
             <option value="">Select</option>
             @foreach($invoices as $invoice)
                 <option value="{{ $invoice->id }}">{{ $invoice->invoice_number }} — ₹{{ number_format((float) $invoice->grand_total, 2) }}</option>
             @endforeach
         </select>
     </div>
-    <div class="col-md-2"><label class="form-label">Amount</label><input type="number" step="0.01" min="0.01" name="amount" class="form-control" required></div>
-    <div class="col-md-4"><label class="form-label">Reason</label><input name="reason" class="form-control" maxlength="255" required></div>
+    <div class="col-md-2"><label class="form-label" for="amount">Amount</label><input id="amount" type="number" step="0.01" min="0.01" name="amount" class="form-control" required></div>
+    <div class="col-md-4"><label class="form-label" for="reason">Reason</label><input id="reason" name="reason" class="form-control" maxlength="255" required></div>
     <div class="col-md-2"><button class="btn btn-primary">Issue credit note</button></div>
 </form>
 </div></div>

@@ -18,7 +18,7 @@
                 <div class="card-body">
                     <div class="row align-items-start">
                         <div class="col-sm-2">
-                            <label>Scheme</label>
+                            <label for="scheme_id">Scheme</label>
                             <input type="hidden" name="scheme_id" id="scheme_id" value="{{ $schemes->first()->id ?? '' }}">
                             <div class="input-group mb-3">
                                 <select class="form-select" id="scheme_select" aria-label="Select Scheme">
@@ -32,7 +32,7 @@
                             </div>
                         </div>
                         <div class="col-sm-2">
-                            <label>Service Type</label>
+                            <label for="service">Service Type</label>
                             <select class="form-select mb-3 service" id="service" aria-label="Select Service">
                                 @forelse($services as $service)
                                     <option value="{{ $service->id }}">{{ strtoupper($service->service_name) }}</option>
@@ -42,7 +42,7 @@
                             </select>
                         </div>
                         <div class="col-sm-1">
-                            <label>MD Com Type</label>
+                            <label for="md_comtype">MD Com Type</label>
                             <select class="form-select mb-3" id="md_comtype">
                                 <option value="Commission Flat">Commission Flat</option>
                                 <option value="Commission Percent">Commission Percent</option>
@@ -51,11 +51,11 @@
                             </select>
                         </div>
                         <div class="col-sm-1">
-                            <label>MD Com Val</label>
+                            <label for="md_value">MD Com Val</label>
                             <input type="text" class="form-control" id="md_value" value="0">
                         </div>
                         <div class="col-sm-1">
-                            <label>DT Com Type</label>
+                            <label for="dt_comtype">DT Com Type</label>
                             <select class="form-select mb-3" id="dt_comtype">
                                 <option value="Commission Flat">Commission Flat</option>
                                 <option value="Commission Percent">Commission Percent</option>
@@ -64,11 +64,11 @@
                             </select>
                         </div>
                         <div class="col-sm-1">
-                            <label>DT Com Val</label>
+                            <label for="dt_value">DT Com Val</label>
                             <input type="text" class="form-control" id="dt_value" value="0">
                         </div>
                         <div class="col-sm-1">
-                            <label>RT Com Type</label>
+                            <label for="rt_comtype">RT Com Type</label>
                             <select class="form-select mb-3" id="rt_comtype">
                                 <option value="Commission Flat">Commission Flat</option>
                                 <option value="Commission Percent">Commission Percent</option>
@@ -77,11 +77,11 @@
                             </select>
                         </div>
                         <div class="col-sm-1">
-                            <label>RT Com Val</label>
+                            <label for="rt_value">RT Com Val</label>
                             <input type="text" class="form-control" id="rt_value" value="0">
                         </div>
                         <div class="col-sm-1">
-                            <label>AP Com Type</label>
+                            <label for="ap_comtype">AP Com Type</label>
                             <select class="form-select mb-3" id="ap_comtype">
                                 <option value="Commission Flat">Commission Flat</option>
                                 <option value="Commission Percent">Commission Percent</option>
@@ -90,11 +90,11 @@
                             </select>
                         </div>
                         <div class="col-sm-1">
-                            <label>AP Com Val</label>
+                            <label for="ap_value">AP Com Val</label>
                             <input type="text" class="form-control" id="ap_value" value="0">
                         </div>
                         <div class="col-sm-1">
-                            <label>Apply All</label>
+                            <label for="apply_all">Apply All</label>
                             <input type="button" value="Apply" class="form-control btn btn-primary waves-effect waves-light" id="apply_all" />
                         </div>
                     </div>
@@ -126,7 +126,7 @@
                         <input type="text" class="form-control" name="schemeName" id="new_scheme_name" required>
                     </div>
                     <div class="mb-3">
-                        <label class="col-form-label">Status:</label>
+                        <label class="col-form-label" for="new_scheme_status">Status:</label>
                         <select class="form-select" name="status" id="new_scheme_status">
                             <option value="1" selected>Active</option>
                             <option value="0">Deactive</option>

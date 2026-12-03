@@ -54,8 +54,8 @@
                         <input type="text" class="form-control" name="schemeName" id="schemeName" required="required">
                     </div>
                     <div class="mb-3">
-                        <label class="col-form-label">Status:</label>
-                        <select class="form-select mb-3 status" aria-label="Default select example" name="status">
+                        <label class="col-form-label" for="status">Status:</label>
+                        <select id="status" class="form-select mb-3 status" aria-label="Default select example" name="status">
                             <option selected="">Select Status</option>
                             <option value="1">Active</option>
                             <option value="0">Deactive</option>
@@ -86,14 +86,14 @@
             <div class="modal-body">
                 <div class="row align-items-start">
                     <div class="col-sm-2">
-                        <label> Service Type</label>
+                        <label for="scheme_id"> Service Type</label>
                         <input type="hidden" name="scheme_id" id="scheme_id" value="">
                         <select class="form-select mb-3 service" aria-label="Default select example" name="service">
                            
                         </select>
                     </div>
                     <div class="col-sm-1">
-                        <label> MD Com Type</label>
+                        <label for="md_comtype"> MD Com Type</label>
                         <select class="form-select mb-3 md_comtype" aria-label="Default select example" id="md_comtype">
                             <option selected="">Select Amount Type</option>
                             <option value="Commission Flat">Commission Flat</option>
@@ -103,11 +103,11 @@
                         </select>
                     </div>
                     <div class="col-sm-1">
-                        <label> MD Com Val</label>
+                        <label for="md_value"> MD Com Val</label>
                         <input type="text" class="form-control" id="md_value" required="required" value="0">
                     </div>  
                     <div class="col-sm-1">
-                        <label> DT Com Type</label>
+                        <label for="dt_comtype"> DT Com Type</label>
                         <select class="form-select mb-3 dt_comtype" aria-label="Default select example" id="dt_comtype">
                             <option selected="">Select Amount Type</option>
                             <option value="Commission Flat">Commission Flat</option>
@@ -117,11 +117,11 @@
                         </select>
                     </div>
                     <div class="col-sm-1">
-                        <label> DT Com Val</label>
+                        <label for="dt_value"> DT Com Val</label>
                         <input type="text" class="form-control" id="dt_value" required="required" value="0">
                     </div> 
                     <div class="col-sm-1">
-                        <label > RT Com Type</label>
+                        <label  for="rt_comtype"> RT Com Type</label>
                         <select class="form-select mb-3 rt_comtype" aria-label="Default select example" id="rt_comtype">
                             <option selected="">Select Amount Type</option>
                             <option value="Commission Flat">Commission Flat</option>
@@ -131,11 +131,11 @@
                         </select>
                     </div>
                     <div class="col-sm-1">
-                        <label > RT Com Val</label>
+                        <label  for="rt_value"> RT Com Val</label>
                         <input type="text" class="form-control" id="rt_value" required="required" value="0">
                     </div>
                     <div class="col-sm-1">
-                        <label > AP Com Type</label>
+                        <label  for="ap_comtype"> AP Com Type</label>
                         <select class="form-select mb-3 ap_comtype" aria-label="Default select example" id="ap_comtype">
                             <option selected="">Select Amount Type</option>
                             <option value="Commission Flat">Commission Flat</option>
@@ -145,11 +145,11 @@
                         </select>
                     </div>
                     <div class="col-sm-1">
-                        <label > AP Com Val</label>
+                        <label  for="ap_value"> AP Com Val</label>
                         <input type="text" class="form-control" id="ap_value" required="required" value="0">
                     </div>
                     <div class="col-sm-2">
-                        <label >Apply All</label>
+                        <label  for="apply_all">Apply All</label>
                         <input type="button" value="Apply" class="form-control btn btn-primary waves-effect waves-light" id="apply_all"/>
                     </div>   
                 </div>

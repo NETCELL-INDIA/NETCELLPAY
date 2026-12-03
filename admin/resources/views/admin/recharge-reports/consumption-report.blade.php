@@ -53,7 +53,7 @@
                 <select class="form-select form-select-sm" id="provider_id"><option value="">All</option>@foreach($providers as $p)<option value="{{ $p->id }}">{{ $p->provider_name }}</option>@endforeach</select>
             </div>
             <div class="recharge-filter-field recharge-filter-field--actions">
-                <label class="form-label">&nbsp;</label>
+                <label class="form-label" for="show">&nbsp;</label>
                 <div class="recharge-filter-actions">
                     <button type="button" class="btn btn-sm btn-success" id="btnSubmit">Submit</button>
                     <button type="button" class="btn btn-sm btn-info" id="btnDownload">Download</button>

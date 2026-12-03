@@ -67,9 +67,9 @@
 
                             <div>
 
-                                <label class="form-label mb-0">From Date</label>
+                                <label class="form-label mb-0" for="from_date">From Date</label>
 
-                                <input type="date" class="form-control" name="from_date" value="{{\Carbon\Carbon::today()->subDays(29)->format('Y-m-d')}}" id="from_date">
+                                <input id="from_date" type="date" class="form-control" name="from_date" value="{{\Carbon\Carbon::today()->subDays(29)->format('Y-m-d')}}" id="from_date">
 
                             </div>
 
@@ -79,9 +79,9 @@
 
                             <div>
 
-                                <label class="form-label mb-0">To Date </label>
+                                <label class="form-label mb-0" for="to_date">To Date </label>
 
-                                <input type="date" class="form-control" name="to_date" value="{{\Carbon\Carbon::today()->format('Y-m-d')}}"id="to_date">
+                                <input id="to_date" type="date" class="form-control" name="to_date" value="{{\Carbon\Carbon::today()->format('Y-m-d')}}"id="to_date">
 
                             </div>  
 
@@ -93,7 +93,7 @@
 
                             <div>
 
-                                <label class="form-label mb-0">Order Id</label>
+                                <label class="form-label mb-0" for="order_id">Order Id</label>
 
                                 <input type="text" class="form-control" placeholder="Enter Order Id" name="order_id" value="" id="order_id">
 
@@ -107,7 +107,7 @@
 
                             <div>
 
-                                <label class="form-label mb-0">User Search</label>
+                                <label class="form-label mb-0" for="user_id">User Search</label>
 
                                 <input type="text" class="form-control" name="user_id" value="" id="user_id">
 
@@ -123,7 +123,7 @@
 
                         <div class="col-lg-1">
 
-                            <label class="form-label mb-0">Tr Type </label>
+                            <label class="form-label mb-0" for="tr_type">Tr Type </label>
 
                             <select class="form-select mb-3" name="tr_type"  id="tr_type">
 
@@ -159,7 +159,7 @@
 
                         <div class="col-lg-1">
 
-                            <label class="form-label mb-0">Fund Type</label>
+                            <label class="form-label mb-0" for="fund_type">Fund Type</label>
 
                             <select class="form-select mb-3" name="fund_type"  id="fund_type">
 
@@ -175,7 +175,7 @@
 
                         <div class="col-lg-1">
 
-                            <label class="form-label mb-0">Type </label>
+                            <label class="form-label mb-0" for="tbl_type">Type </label>
 
                             <select class="form-select mb-3" name="tbl_type"  id="tbl_type">
 
@@ -191,7 +191,7 @@
 
                             <div>
 
-                                <label class="form-label mb-0"></label>
+                                <span class="form-label mb-0 d-block">&nbsp;</span>
 
                                 <button type="button" id="search_btn" class="form-control btn btn-secondary bg-gradient waves-effect waves-light" onclick="fetchAllSearch(1,10)">Search Records</button>
 

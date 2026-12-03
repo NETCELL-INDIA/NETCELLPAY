@@ -17,7 +17,7 @@
                 <p class="text-muted">Set different MD / DT / RT / AP commission for amount ranges (example: 10-49, 99-99, 100-499). If no slab matches, the normal scheme commission is used.</p>
                 <div class="row">
                     <div class="col-sm-3">
-                        <label>Scheme</label>
+                        <label for="scheme_id">Scheme</label>
                         <select class="form-select mb-3" id="scheme_id">
                             @forelse($schemes as $scheme)
                                 <option value="{{ $scheme->id }}" {{ (string) $selected_scheme_id === (string) $scheme->id ? 'selected' : '' }}>{{ strtoupper($scheme->scheme_name) }}</option>
@@ -27,7 +27,7 @@
                         </select>
                     </div>
                     <div class="col-sm-3">
-                        <label>Service Type</label>
+                        <label for="service_id">Service Type</label>
                         <select class="form-select mb-3" id="service_id">
                             @forelse($services as $service)
                                 <option value="{{ $service->id }}" {{ (string) $selected_service_id === (string) $service->id ? 'selected' : '' }}>{{ strtoupper($service->service_name) }}</option>
@@ -37,7 +37,7 @@
                         </select>
                     </div>
                     <div class="col-sm-4">
-                        <label>Provider</label>
+                        <label for="provider_id">Provider</label>
                         <select class="form-select mb-3" id="provider_id">
                             <option value="">Select Provider</option>
                         </select>
@@ -57,16 +57,16 @@
                     @csrf
                     <div class="row align-items-end">
                         <div class="col-sm-2">
-                            <label>From Amount</label>
+                            <label for="min_amount">From Amount</label>
                             <input type="number" step="0.01" min="0" class="form-control mb-3" name="min_amount" id="min_amount" required>
                         </div>
                         <div class="col-sm-2">
-                            <label>To Amount</label>
+                            <label for="max_amount">To Amount</label>
                             <input type="number" step="0.01" min="0" class="form-control mb-3" name="max_amount" id="max_amount" required>
                         </div>
                         <div class="col-sm-2">
-                            <label>MD Type</label>
-                            <select class="form-select mb-3" name="md_comtype">
+                            <label for="md_comtype">MD Type</label>
+                            <select id="md_comtype" class="form-select mb-3" name="md_comtype">
                                 <option value="Commission Flat">Commission Flat</option>
                                 <option value="Commission Percent" selected>Commission Percent</option>
                                 <option value="Charge Flat">Charge Flat</option>
@@ -74,12 +74,12 @@
                             </select>
                         </div>
                         <div class="col-sm-1">
-                            <label>MD Val</label>
-                            <input type="text" class="form-control mb-3" name="md_value" value="0" required>
+                            <label for="md_value">MD Val</label>
+                            <input id="md_value" type="text" class="form-control mb-3" name="md_value" value="0" required>
                         </div>
                         <div class="col-sm-2">
-                            <label>DT Type</label>
-                            <select class="form-select mb-3" name="dt_comtype">
+                            <label for="dt_comtype">DT Type</label>
+                            <select id="dt_comtype" class="form-select mb-3" name="dt_comtype">
                                 <option value="Commission Flat">Commission Flat</option>
                                 <option value="Commission Percent" selected>Commission Percent</option>
                                 <option value="Charge Flat">Charge Flat</option>
@@ -87,14 +87,14 @@
                             </select>
                         </div>
                         <div class="col-sm-1">
-                            <label>DT Val</label>
-                            <input type="text" class="form-control mb-3" name="dt_value" value="0" required>
+                            <label for="dt_value">DT Val</label>
+                            <input id="dt_value" type="text" class="form-control mb-3" name="dt_value" value="0" required>
                         </div>
                     </div>
                     <div class="row align-items-end">
                         <div class="col-sm-2">
-                            <label>RT Type</label>
-                            <select class="form-select mb-3" name="rt_comtype">
+                            <label for="rt_comtype">RT Type</label>
+                            <select id="rt_comtype" class="form-select mb-3" name="rt_comtype">
                                 <option value="Commission Flat">Commission Flat</option>
                                 <option value="Commission Percent" selected>Commission Percent</option>
                                 <option value="Charge Flat">Charge Flat</option>
@@ -102,12 +102,12 @@
                             </select>
                         </div>
                         <div class="col-sm-1">
-                            <label>RT Val</label>
-                            <input type="text" class="form-control mb-3" name="rt_value" value="0" required>
+                            <label for="rt_value">RT Val</label>
+                            <input id="rt_value" type="text" class="form-control mb-3" name="rt_value" value="0" required>
                         </div>
                         <div class="col-sm-2">
-                            <label>AP Type</label>
-                            <select class="form-select mb-3" name="ap_comtype">
+                            <label for="ap_comtype">AP Type</label>
+                            <select id="ap_comtype" class="form-select mb-3" name="ap_comtype">
                                 <option value="Commission Flat">Commission Flat</option>
                                 <option value="Commission Percent" selected>Commission Percent</option>
                                 <option value="Charge Flat">Charge Flat</option>
@@ -115,8 +115,8 @@
                             </select>
                         </div>
                         <div class="col-sm-1">
-                            <label>AP Val</label>
-                            <input type="text" class="form-control mb-3" name="ap_value" value="0" required>
+                            <label for="ap_value">AP Val</label>
+                            <input id="ap_value" type="text" class="form-control mb-3" name="ap_value" value="0" required>
                         </div>
                         <div class="col-sm-2">
                             <button type="submit" class="btn btn-primary mb-3" id="saveDenominationBtn">Save Slab</button>

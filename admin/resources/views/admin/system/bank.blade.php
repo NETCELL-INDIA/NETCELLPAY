@@ -99,8 +99,8 @@
                             <!--end col-->
                             <div class="col-xxl-3 col-md-6">
                                 <div>
-                                    <label class="form-label">Status:</label>
-                                    <select class="form-select mb-3 status" aria-label="Default select example" name="status">
+                                    <label class="form-label" for="status">Status:</label>
+                                    <select id="status" class="form-select mb-3 status" aria-label="Default select example" name="status">
                                         <option selected="">Select Status</option>
                                         <option value="1">Active</option>
                                         <option value="0">Deactive</option>

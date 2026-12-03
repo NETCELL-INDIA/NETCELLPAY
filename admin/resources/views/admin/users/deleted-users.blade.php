@@ -16,7 +16,7 @@
     <div class="card-body py-2 px-3">
         <div class="d-flex flex-wrap gap-2 align-items-end">
             <div style="min-width:220px;flex:1">
-                <label class="form-label mb-1">Search</label>
+                <label class="form-label mb-1" for="deletedKeyword">Search</label>
                 <input type="text" class="form-control form-control-sm" id="deletedKeyword" placeholder="ID / mobile / name / email">
             </div>
             <button type="button" class="btn btn-primary btn-sm" id="btnDeletedSearch">

@@ -108,7 +108,7 @@ General Routings
                     <input type="hidden" name="id" id="routing_id">
                     <div class="row g-3">
                         <div class="col-lg-4">
-                            <label class="form-label">Users</label>
+                            <label class="form-label" for="form_user">Users</label>
                             <select class="form-select" name="user_id" id="form_user">
                                 <option value="0">All Users</option>
                             </select>
@@ -118,7 +118,7 @@ General Routings
                             </div>
                         </div>
                         <div class="col-lg-3">
-                            <label class="form-label">Operator <span class="text-danger">*</span></label>
+                            <label class="form-label" for="form_provider">Operator <span class="text-danger">*</span></label>
                             <select class="form-select" name="provider_id" id="form_provider" required>
                                 <option value="">Select Operator</option>
                                 @foreach($providers as $p)
@@ -127,7 +127,7 @@ General Routings
                             </select>
                         </div>
                         <div class="col-lg-3">
-                            <label class="form-label">State</label>
+                            <label class="form-label" for="form_circle">State</label>
                             <select class="form-select" name="circle_id" id="form_circle">
                                 <option value="0">All States</option>
                                 @foreach($circles as $c)
@@ -136,7 +136,7 @@ General Routings
                             </select>
                         </div>
                         <div class="col-lg-2">
-                            <label class="form-label">Priority</label>
+                            <label class="form-label" for="form_priority">Priority</label>
                             <select class="form-select" name="priority" id="form_priority">
                                 <option value="1">1 (High)</option>
                                 <option value="2">2 (Medium)</option>
@@ -145,11 +145,11 @@ General Routings
                             </select>
                         </div>
                         <div class="col-lg-6">
-                            <label class="form-label">Amounts <small class="text-muted">(Ex: 1-148,149,150-200)</small></label>
+                            <label class="form-label" for="form_amounts">Amounts <small class="text-muted">(Ex: 1-148,149,150-200)</small></label>
                             <input type="text" class="form-control" name="amounts" id="form_amounts" placeholder="1-148,149,150-200">
                         </div>
                         <div class="col-lg-3">
-                            <label class="form-label">Primary Rehit</label>
+                            <label class="form-label" for="form_primary_rehit">Primary Rehit</label>
                             <select class="form-select" name="primary_rehit" id="form_primary_rehit">
                                 @for($i=0;$i<=5;$i++)
                                     <option value="{{ $i }}" @selected($i===5)>{{ $i }}</option>
@@ -157,7 +157,7 @@ General Routings
                             </select>
                         </div>
                         <div class="col-lg-3">
-                            <label class="form-label">Routing Type</label>
+                            <label class="form-label" for="form_routing_type">Routing Type</label>
                             <select class="form-select" name="routing_type" id="form_routing_type">
                                 <option value="PendingCount">Pending Count</option>
                                 <option value="OneByOne">One By One / Rotational</option>
@@ -170,7 +170,7 @@ General Routings
                                 <div class="row g-2">
                                     @for($i=1;$i<=6;$i++)
                                     <div class="col-md-4">
-                                        <label class="form-label text-white">Primary API {{ $i }}@if($i===1) <span class="text-warning">*</span>@endif</label>
+                                        <label class="form-label text-white" for="form_primary_api_{{ $i }}">Primary API {{ $i }}@if($i===1) <span class="text-warning">*</span>@endif</label>
                                         <select class="form-select" name="primary_api_{{ $i }}" id="form_primary_api_{{ $i }}" @if($i===1) required @endif>
                                             <option value="0">No Primary API</option>
                                             @foreach($apis as $a)
@@ -184,7 +184,7 @@ General Routings
                         </div>
 
                         <div class="col-md-6">
-                            <label class="form-label">Rehit API</label>
+                            <label class="form-label" for="form_rehit_api">Rehit API</label>
                             <select class="form-select" name="rehit_api_id" id="form_rehit_api">
                                 <option value="0">No Rehit API</option>
                                 @foreach($apis as $a)
@@ -193,7 +193,7 @@ General Routings
                             </select>
                         </div>
                         <div class="col-md-6">
-                            <label class="form-label">After Pending API</label>
+                            <label class="form-label" for="form_pending_api">After Pending API</label>
                             <select class="form-select" name="pending_api_id" id="form_pending_api">
                                 <option value="0">No After Pending API</option>
                                 @foreach($apis as $a)
@@ -202,7 +202,7 @@ General Routings
                             </select>
                         </div>
                         <div class="col-md-3">
-                            <label class="form-label">Status</label>
+                            <label class="form-label" for="form_status">Status</label>
                             <select class="form-select" name="status" id="form_status">
                                 <option value="Active">Active</option>
                                 <option value="Inactive">Inactive</option>

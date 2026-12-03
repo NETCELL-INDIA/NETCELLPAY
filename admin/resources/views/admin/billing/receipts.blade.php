@@ -8,14 +8,14 @@
 @if(session('billing_message'))<div class="alert alert-info">{{ session('billing_message') }}</div>@endif
 <div class="card"><div class="card-body">
 <form method="get" class="row g-2 align-items-end">
-    <div class="col-md-2"><label class="form-label">From</label><input type="date" name="from_date" class="form-control" value="{{ $from }}"></div>
-    <div class="col-md-2"><label class="form-label">To</label><input type="date" name="to_date" class="form-control" value="{{ $to }}"></div>
-    <div class="col-md-2"><label class="form-label">Name</label><input name="name" class="form-control" value="{{ request('name') }}"></div>
-    <div class="col-md-2"><label class="form-label">Mobile</label><input name="mobile" class="form-control" value="{{ request('mobile') }}"></div>
-    <div class="col-md-2"><label class="form-label">Receipt no</label><input name="number" class="form-control" value="{{ request('number') }}"></div>
-    <div class="col-md-2"><label class="form-label">Transaction</label><input name="transaction_id" class="form-control" value="{{ request('transaction_id') }}"></div>
-    <div class="col-md-2"><label class="form-label">Method</label>
-        <select name="method" class="form-select"><option value="">All</option><option value="UPI" {{ request('method')==='UPI'?'selected':'' }}>UPI</option><option value="QR" {{ request('method')==='QR'?'selected':'' }}>QR</option></select>
+    <div class="col-md-2"><label class="form-label" for="from_date">From</label><input type="date" id="from_date" name="from_date" class="form-control" value="{{ $from }}" autocomplete="off"></div>
+    <div class="col-md-2"><label class="form-label" for="to_date">To</label><input type="date" id="to_date" name="to_date" class="form-control" value="{{ $to }}" autocomplete="off"></div>
+    <div class="col-md-2"><label class="form-label" for="name">Name</label><input id="name" name="name" class="form-control" value="{{ request('name') }}" autocomplete="off"></div>
+    <div class="col-md-2"><label class="form-label" for="mobile">Mobile</label><input id="mobile" name="mobile" class="form-control" value="{{ request('mobile') }}" autocomplete="off"></div>
+    <div class="col-md-2"><label class="form-label" for="number">Receipt no</label><input id="number" name="number" class="form-control" value="{{ request('number') }}" autocomplete="off"></div>
+    <div class="col-md-2"><label class="form-label" for="transaction_id">Transaction</label><input id="transaction_id" name="transaction_id" class="form-control" value="{{ request('transaction_id') }}" autocomplete="off"></div>
+    <div class="col-md-2"><label class="form-label" for="method">Method</label>
+        <select id="method" name="method" class="form-select" autocomplete="off"><option value="">All</option><option value="UPI" {{ request('method')==='UPI'?'selected':'' }}>UPI</option><option value="QR" {{ request('method')==='QR'?'selected':'' }}>QR</option></select>
     </div>
     <div class="col-md-2"><button class="btn btn-primary">Search</button></div>
 </form>

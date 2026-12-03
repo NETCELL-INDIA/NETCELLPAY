@@ -7,16 +7,16 @@
     <div class="card-body">
         <form id="bbpsSet" class="row g-3 align-items-end">
             <div class="col-md-4">
-                <label class="form-label">Bill Fetch API</label>
-                <select class="form-select" name="bbps_fetch_api_id" id="bbps_fetch_api_id">
+                <label class="form-label" for="bbps_fetch_api_id">Bill Fetch API</label>
+                <select class="form-select" name="bbps_fetch_api_id" id="bbps_fetch_api_id" autocomplete="off">
                     @foreach($apis as $api)
                         <option value="{{ $api->id }}" {{ (string)$fetchApi === (string)$api->id ? 'selected' : '' }}>{{ $api->api_name }} (#{{ $api->id }})</option>
                     @endforeach
                 </select>
             </div>
             <div class="col-md-4">
-                <label class="form-label">Biller Params / Operator-code API</label>
-                <select class="form-select" name="bbps_params_api_id" id="bbps_params_api_id">
+                <label class="form-label" for="bbps_params_api_id">Biller Params / Operator-code API</label>
+                <select class="form-select" name="bbps_params_api_id" id="bbps_params_api_id" autocomplete="off">
                     @foreach($apis as $api)
                         <option value="{{ $api->id }}" {{ (string)$paramsApi === (string)$api->id ? 'selected' : '' }}>{{ $api->api_name }} (#{{ $api->id }})</option>
                     @endforeach
@@ -31,10 +31,10 @@
     <div class="card-header bg-primary"><h6 class="mb-0 text-white">Billers</h6></div>
     <div class="card-body">
         <div class="row g-3 align-items-end mb-3">
-            <div class="col-md-3"><label class="form-label">Service</label>
-                <select class="form-select" id="service_id"><option value="0">All</option>@foreach($services as $s)<option value="{{ $s->id }}">{{ $s->service_name }}</option>@endforeach</select>
+            <div class="col-md-3"><label class="form-label" for="service_id">Service</label>
+                <select class="form-select" id="service_id" name="service_id" autocomplete="off"><option value="0">All</option>@foreach($services as $s)<option value="{{ $s->id }}">{{ $s->service_name }}</option>@endforeach</select>
             </div>
-            <div class="col-md-4"><label class="form-label">Search</label><input class="form-control" id="q" placeholder="Biller name"></div>
+            <div class="col-md-4"><label class="form-label" for="q">Search</label><input class="form-control" id="q" name="q" placeholder="Biller name" autocomplete="off"></div>
             <div class="col-md-auto"><button type="button" class="btn btn-success" id="btnSearch">Search</button></div>
         </div>
         <div class="table-responsive">
@@ -53,9 +53,9 @@
     <form id="billerForm"><div class="modal-body">
         <input type="hidden" name="provider_id" id="provider_id">
         <p id="biller_name" class="fw-semibold"></p>
-        <div class="mb-2"><label class="form-label">Biller ID / Operator code</label><input class="form-control" name="biller_id" id="biller_id" required></div>
-        <div class="mb-2"><label class="form-label">Category ID</label><input class="form-control" name="category_id" id="category_id"></div>
-        <div class="mb-2"><label class="form-label">Biller data (JSON)</label><textarea class="form-control font-monospace" name="biller_data" id="biller_data" rows="10"></textarea></div>
+        <div class="mb-2"><label class="form-label" for="biller_id">Biller ID / Operator code</label><input class="form-control" name="biller_id" id="biller_id" required autocomplete="off"></div>
+        <div class="mb-2"><label class="form-label" for="category_id">Category ID</label><input class="form-control" name="category_id" id="category_id" autocomplete="off"></div>
+        <div class="mb-2"><label class="form-label" for="biller_data">Biller data (JSON)</label><textarea class="form-control font-monospace" name="biller_data" id="biller_data" rows="10"></textarea></div>
     </div>
     <div class="modal-footer"><button class="btn btn-success" type="submit">Save</button></div></form>
 </div></div></div>

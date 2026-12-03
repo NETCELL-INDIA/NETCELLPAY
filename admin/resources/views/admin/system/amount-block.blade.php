@@ -51,7 +51,7 @@
                         <div class="row gy-4">
                             <div class="col-xxl-6 col-md-6">
                                 <div>
-                                    <label class="form-label mb-0">Services</label>
+                                    <label class="form-label mb-0" for="service_id">Services</label>
                                     <select class="form-select mb-3" name="service_id" id="service_id">
                                         <option selected value="0">All</option>
                                         <option value="1">MOBILE</option>
@@ -64,7 +64,7 @@
                             <!--end col-->
                             <div class="col-xxl-6 col-md-6">
                                 <div>
-                                    <label class="form-label mb-0">Providers</label>
+                                    <label class="form-label mb-0" for="provider_id">Providers</label>
                                     <select class="form-select mb-3 provider_id" name="provider_id" id="provider_id">
                                         <option selected value="0">All</option>
 
@@ -82,8 +82,8 @@
                             <!--end col-->
                             <div class="col-xxl-6 col-md-6">
                                 <div>
-                                    <label class="form-label">Status:</label>
-                                    <select class="form-select mb-3 status" aria-label="Default select example"
+                                    <label class="form-label" for="status">Status:</label>
+                                    <select id="status" class="form-select mb-3 status" aria-label="Default select example"
                                         name="status">
                                         <option selected="">Select Status</option>
                                         <option value="1">Active</option>

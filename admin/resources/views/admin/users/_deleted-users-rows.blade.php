@@ -9,7 +9,7 @@
 <div class="users-list-wrap">
     <div class="users-list-toolbar">
         <div class="users-list-toolbar__left">
-            <label class="users-list-toolbar__label">Show</label>
+            <label class="users-list-toolbar__label" for="page_limit">Show</label>
             <select class="form-select form-select-sm page_limit" id="page_limit">
                 @foreach([5,10,15,25,50] as $n)
                     <option value="{{ $n }}" @selected((int)$limit === $n)>{{ $n }}</option>

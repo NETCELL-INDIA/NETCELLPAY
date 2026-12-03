@@ -1,7 +1,7 @@
 <div class="ss-field">
-    <label>{{ $label }}</label>
+    <label for="{{ $name }}">{{ $label }}</label>
     <div class="ss-input">
         <i class="{{ $icon }}"></i>
-        <input type="text" class="form-control" name="{{ $name }}" value="{{ $value }}">
+        <input id="{{ $name }}" type="text" class="form-control" name="{{ $name }}" value="{{ $value }}">
     </div>
 </div>

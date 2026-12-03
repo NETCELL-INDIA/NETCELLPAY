@@ -54,15 +54,15 @@
                 </div>
                 <div class="modal-body">
                     <div class="mb-3">
-                        <label class="form-label">Page title</label>
+                        <label class="form-label" for="page_title">Page title</label>
                         <input type="text" class="form-control" name="title" id="page_title" required>
                     </div>
                     <div class="mb-3">
-                        <label class="form-label">Heading</label>
+                        <label class="form-label" for="page_heading">Heading</label>
                         <input type="text" class="form-control" name="heading" id="page_heading">
                     </div>
                     <div class="mb-3">
-                        <label class="form-label">Page content</label>
+                        <label class="form-label" for="page_body">Page content</label>
                         <textarea class="form-control" name="body" id="page_body" rows="12" placeholder="Write the page text here"></textarea>
                     </div>
                 </div>

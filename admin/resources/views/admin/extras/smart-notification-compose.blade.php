@@ -40,7 +40,7 @@
                             <div class="form-text">This is the text on the phone tray.</div>
                         </div>
                         <div class="col-12">
-                            <label class="form-label">Full message</label>
+                            <label class="form-label" for="fontName">Full message</label>
                             <div class="d-flex flex-wrap gap-1 mb-2">
                                 <select class="form-select form-select-sm" style="width:auto" id="fontName">
                                     <option value="Arial">Arial</option>

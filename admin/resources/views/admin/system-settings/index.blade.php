@@ -149,8 +149,8 @@
                     <div class="row g-3 mt-2">
                         <div class="col-md-6">
                             <div class="ss-field">
-                                <label>Admin login</label>
-                                <select class="form-select" name="admin_login_method">
+                                <label for="admin_login_method">Admin login</label>
+                                <select id="admin_login_method" class="form-select" name="admin_login_method">
                                     <option value="PASSWORD" {{ strtoupper($settings['admin_login_method'] ?? 'OTP') === 'PASSWORD' ? 'selected' : '' }}>Password</option>
                                     <option value="OTP" {{ strtoupper($settings['admin_login_method'] ?? 'OTP') !== 'PASSWORD' ? 'selected' : '' }}>OTP</option>
                                 </select>
@@ -206,8 +206,8 @@
                 @elseif($page === 'add-money-charge')
                     <div class="ss-grid">
                         <div class="ss-field">
-                            <label>Charge Type</label>
-                            <select class="form-select" name="add_money_charge_type">
+                            <label for="add_money_charge_type">Charge Type</label>
+                            <select id="add_money_charge_type" class="form-select" name="add_money_charge_type">
                                 <option value="fixed" {{ $settings['add_money_charge_type'] === 'fixed' ? 'selected' : '' }}>Fixed</option>
                                 <option value="percent" {{ $settings['add_money_charge_type'] === 'percent' ? 'selected' : '' }}>Percent</option>
                             </select>
@@ -229,8 +229,8 @@
                     </div>
                     <div class="ss-grid">
                         <div class="ss-field">
-                            <label>UPI payment</label>
-                            <select class="form-select" name="payment_gateway">
+                            <label for="payment_gateway">UPI payment</label>
+                            <select id="payment_gateway" class="form-select" name="payment_gateway">
                                 <option value="1" {{ (int)(optional($company)->payment_gateway ?? 0) === 1 ? 'selected' : '' }}>ON</option>
                                 <option value="0" {{ (int)(optional($company)->payment_gateway ?? 0) !== 1 ? 'selected' : '' }}>OFF</option>
                             </select>

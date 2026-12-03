@@ -45,38 +45,38 @@
                     <input type="hidden" name="edit_id" id="edit_id" value="0">
                     <div class="row g-3">
                         <div class="col-md-6">
-                            <label class="form-label">API Name <span class="text-danger">*</span></label>
-                            <input type="text" class="form-control" name="api_name" id="api_name" required>
+                            <label class="form-label" for="api_name">API Name <span class="text-danger">*</span></label>
+                            <input type="text" class="form-control" name="api_name" id="api_name" required autocomplete="off">
                         </div>
                         <div class="col-md-3">
-                            <label class="form-label">Method <span class="text-danger">*</span></label>
-                            <select class="form-select" name="api_method" id="api_method">
+                            <label class="form-label" for="api_method">Method <span class="text-danger">*</span></label>
+                            <select class="form-select" name="api_method" id="api_method" autocomplete="off">
                                 <option value="GET">GET</option>
                                 <option value="POST">POST</option>
                             </select>
                         </div>
                         <div class="col-md-3">
-                            <label class="form-label">Status <span class="text-danger">*</span></label>
-                            <select class="form-select" name="status" id="status">
+                            <label class="form-label" for="status">Status <span class="text-danger">*</span></label>
+                            <select class="form-select" name="status" id="status" autocomplete="off">
                                 <option value="1">Active</option>
                                 <option value="0">Inactive</option>
                             </select>
                         </div>
                         <div class="col-12">
-                            <label class="form-label">Request URL <span class="text-danger">*</span></label>
-                            <input type="text" class="form-control" name="request_url" id="request_url" placeholder="https://example.com/sms?mobile={MOB}&message={MSG}&template={TMPID}" required>
+                            <label class="form-label" for="request_url">Request URL <span class="text-danger">*</span></label>
+                            <input type="text" class="form-control" name="request_url" id="request_url" placeholder="https://example.com/sms?mobile={MOB}&message={MSG}&template={TMPID}" required autocomplete="off">
                         </div>
                         <div class="col-md-4">
-                            <label class="form-label">Username / API Key</label>
-                            <input type="text" class="form-control" name="api_username" id="api_username">
+                            <label class="form-label" for="api_username">Username / API Key</label>
+                            <input type="text" class="form-control" name="api_username" id="api_username" autocomplete="off">
                         </div>
                         <div class="col-md-4">
-                            <label class="form-label">Password</label>
-                            <input type="text" class="form-control" name="api_password" id="api_password">
+                            <label class="form-label" for="api_password">Password</label>
+                            <input type="text" class="form-control" name="api_password" id="api_password" autocomplete="off">
                         </div>
                         <div class="col-md-4">
-                            <label class="form-label">Sender ID</label>
-                            <input type="text" class="form-control" name="sender_id" id="sender_id">
+                            <label class="form-label" for="sender_id">Sender ID</label>
+                            <input type="text" class="form-control" name="sender_id" id="sender_id" autocomplete="off">
                         </div>
                     </div>
                 </form>

@@ -202,7 +202,7 @@
 
                                     <label for="self_register" class="form-label">Self Register: <a style="color: red">*</a></label>
 
-                                    <select class="form-select mb-3 self_register" aria-label="Default select example" name="self_register">
+                                    <select id="self_register" class="form-select mb-3 self_register" aria-label="Default select example" name="self_register">
 
                                         <option selected="">Select Mode</option>
 
@@ -222,7 +222,7 @@
 
                                     <label for="email_message" class="form-label">Email Message: <a style="color: red">*</a></label>
 
-                                    <select class="form-select mb-3 email_message" aria-label="Default select example" name="email_message">
+                                    <select id="email_message" class="form-select mb-3 email_message" aria-label="Default select example" name="email_message">
 
                                         <option selected="">Select Mode</option>
 
@@ -266,7 +266,7 @@
 
                                     <label for="sms_api_method" class="form-label">API Method (SMS): <a style="color: red">*</a></label>
 
-                                    <select class="form-select mb-3 sms_api_method" aria-label="Default select example" name="sms_api_method">
+                                    <select id="sms_api_method" class="form-select mb-3 sms_api_method" aria-label="Default select example" name="sms_api_method">
 
                                         <option selected="">Select Type</option>
 
@@ -302,7 +302,7 @@
 
                                     <label for="whatsapp_api_method" class="form-label">API Method (Whatsapp): <a style="color: red">*</a></label>
 
-                                    <select class="form-select mb-3 whatsapp_api_method" aria-label="Default select example" name="whatsapp_api_method">
+                                    <select id="whatsapp_api_method" class="form-select mb-3 whatsapp_api_method" aria-label="Default select example" name="whatsapp_api_method">
 
                                         <option selected="">Select Type</option>
 
@@ -425,9 +425,9 @@
 
                                 <div>
 
-                                    <label class="form-label">Status:</label>
+                                    <label class="form-label" for="status">Status:</label>
 
-                                    <select class="form-select mb-3 status" aria-label="Default select example" name="status">
+                                    <select id="status" class="form-select mb-3 status" aria-label="Default select example" name="status">
 
                                         <option selected="">Select Status</option>
 

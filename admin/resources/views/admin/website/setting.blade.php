@@ -18,32 +18,32 @@
                     @csrf
                     <div class="row gy-3">
                         <div class="col-md-6">
-                            <label class="form-label">Company / Website Name</label>
-                            <input type="text" class="form-control" name="company_name" value="{{ $company->company_name ?? '' }}">
+                            <label class="form-label" for="company_name">Company / Website Name</label>
+                            <input type="text" class="form-control" id="company_name" name="company_name" value="{{ $company->company_name ?? '' }}" autocomplete="organization">
                         </div>
                         <div class="col-md-6">
-                            <label class="form-label">Support Number</label>
-                            <input type="text" class="form-control" name="support_number" value="{{ $company->support_number ?? '' }}">
+                            <label class="form-label" for="support_number">Support Number</label>
+                            <input type="text" class="form-control" id="support_number" name="support_number" value="{{ $company->support_number ?? '' }}" autocomplete="tel">
                         </div>
                         <div class="col-md-6">
-                            <label class="form-label">Support Email</label>
-                            <input type="email" class="form-control" name="support_email" value="{{ $company->support_email ?? '' }}">
+                            <label class="form-label" for="support_email">Support Email</label>
+                            <input type="email" class="form-control" id="support_email" name="support_email" value="{{ $company->support_email ?? '' }}" autocomplete="email">
                         </div>
                         <div class="col-md-6">
-                            <label class="form-label">Address</label>
-                            <input type="text" class="form-control" name="company_address" value="{{ $company->company_address ?? '' }}">
+                            <label class="form-label" for="company_address">Address</label>
+                            <input type="text" class="form-control" id="company_address" name="company_address" value="{{ $company->company_address ?? '' }}" autocomplete="street-address">
                         </div>
                         <div class="col-12">
-                            <label class="form-label">Meta Keywords</label>
-                            <textarea class="form-control" name="meta_kewords" rows="2">{{ $company->meta_kewords ?? '' }}</textarea>
+                            <label class="form-label" for="meta_kewords">Meta Keywords</label>
+                            <textarea class="form-control" id="meta_kewords" name="meta_kewords" rows="2">{{ $company->meta_kewords ?? '' }}</textarea>
                         </div>
                         <div class="col-md-6">
-                            <label class="form-label">Header Text</label>
-                            <textarea class="form-control" name="header_value" rows="3">{{ $company->header_value ?? '' }}</textarea>
+                            <label class="form-label" for="header_value">Header Text</label>
+                            <textarea class="form-control" id="header_value" name="header_value" rows="3">{{ $company->header_value ?? '' }}</textarea>
                         </div>
                         <div class="col-md-6">
-                            <label class="form-label">Footer Text</label>
-                            <textarea class="form-control" name="footer_value" rows="3">{{ $company->footer_value ?? '' }}</textarea>
+                            <label class="form-label" for="footer_value">Footer Text</label>
+                            <textarea class="form-control" id="footer_value" name="footer_value" rows="3">{{ $company->footer_value ?? '' }}</textarea>
                         </div>
                     </div>
                 </form>

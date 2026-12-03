@@ -30,16 +30,16 @@
     <div class="card-body py-3">
         <form method="get" action="{{ $historyRoute ?? route('usersLoginHistory') }}" class="row g-3 align-items-end">
             <div class="col-md-3">
-                <label class="form-label mb-0">Mobile Number</label>
-                <input type="text" name="mobile" class="form-control" maxlength="10" placeholder="Enter Mobile" value="{{ $mobile }}">
+                <label class="form-label mb-0" for="mobile">Mobile Number</label>
+                <input id="mobile" type="text" name="mobile" class="form-control" maxlength="10" placeholder="Enter Mobile" value="{{ $mobile }}">
             </div>
             <div class="col-md-2">
-                <label class="form-label mb-0">From Date</label>
-                <input type="date" name="from_date" class="form-control" value="{{ $fromDate }}">
+                <label class="form-label mb-0" for="from_date">From Date</label>
+                <input id="from_date" type="date" name="from_date" class="form-control" value="{{ $fromDate }}">
             </div>
             <div class="col-md-2">
-                <label class="form-label mb-0">To Date</label>
-                <input type="date" name="to_date" class="form-control" value="{{ $toDate }}">
+                <label class="form-label mb-0" for="to_date">To Date</label>
+                <input id="to_date" type="date" name="to_date" class="form-control" value="{{ $toDate }}">
             </div>
             <div class="col-md-auto">
                 <button type="submit" class="btn btn-outline-success lh-search-btn">

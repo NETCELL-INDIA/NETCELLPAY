@@ -82,7 +82,7 @@
                         </div>
                     </div>
                     <div class="col-md-4">
-                        <label class="form-label">OTP*</label>
+                        <label class="form-label" for="pr_otp">OTP*</label>
                         <div class="input-group">
                             <input type="password" class="form-control" id="pr_otp" maxlength="6" inputmode="numeric" placeholder="Enter 6-digit OTP" autocomplete="off" oninput="this.value=this.value.replace(/\D/g,'').slice(0,6)">
                             <button type="button" class="btn btn-primary" id="send_otp_btn">Send OTP</button>

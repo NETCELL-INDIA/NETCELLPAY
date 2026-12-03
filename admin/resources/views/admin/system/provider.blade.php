@@ -114,11 +114,11 @@
 
                                 <div>
 
-                                    <label class="form-label">Select Service: <a style="color: red">*</a></label>
+                                    <label class="form-label" for="service_name">Select Service: <a style="color: red">*</a></label>
 
                                     <!-- <input type="text" class="form-control" name="service_name" id="service_name" required="required"> -->
 
-                                    <select class="form-select mb-3 service_name" aria-label="Default select example" name="service_name">
+                                    <select class="form-select mb-3 service_name" id="service_name" aria-label="Select Service" name="service_name" autocomplete="off">
 
                                     </select>
 
@@ -132,11 +132,11 @@
 
                                 <div>
 
-                                    <label class="form-label">Select Api: <a style="color: red">*</a></label>
+                                    <label class="form-label" for="api_name">Select Api: <a style="color: red">*</a></label>
 
                                     <!-- <input type="text" class="form-control" name="api_name" id="api_name" required="required"> -->
 
-                                    <select class="form-select mb-3 api_name" aria-label="Default select example" name="api_name">
+                                    <select class="form-select mb-3 api_name" id="api_name" aria-label="Select Api" name="api_name" autocomplete="off">
 
                                     </select>
 
@@ -150,11 +150,11 @@
 
                                 <div>
 
-                                    <label class="form-label">Select Backup 1 Api: <a style="color: red">*</a></label>
+                                    <label class="form-label" for="backup_api_name">Select Backup 1 Api: <a style="color: red">*</a></label>
 
                                     <!-- <input type="text" class="form-control" name="backup_api_name" id="backup_api_name" required="required"> -->
 
-                                    <select class="form-select mb-3 backup_api_name" aria-label="Default select example" name="backup_api_name">
+                                    <select class="form-select mb-3 backup_api_name" id="backup_api_name" aria-label="Select Backup 1 Api" name="backup_api_name" autocomplete="off">
 
                                     </select>
 
@@ -169,11 +169,11 @@
 
                                 <div>
 
-                                    <label class="form-label">Select Backup 2 Api: <a style="color: red">*</a></label>
+                                    <label class="form-label" for="backup_api2_name">Select Backup 2 Api: <a style="color: red">*</a></label>
 
                                     <!-- <input type="text" class="form-control" name="backup_api_name" id="backup_api_name" required="required"> -->
 
-                                    <select class="form-select mb-3 backup_api2_name" aria-label="Default select example" name="backup_api2_name">
+                                    <select class="form-select mb-3 backup_api2_name" id="backup_api2_name" aria-label="Select Backup 2 Api" name="backup_api2_name" autocomplete="off">
 
                                     </select>
 
@@ -186,11 +186,11 @@
 
                                 <div>
 
-                                    <label class="form-label">Select Backup 3 Api: <a style="color: red">*</a></label>
+                                    <label class="form-label" for="backup_api3_name">Select Backup 3 Api: <a style="color: red">*</a></label>
 
                                     <!-- <input type="text" class="form-control" name="backup_api_name" id="backup_api_name" required="required"> -->
 
-                                    <select class="form-select mb-3 backup_api3_name" aria-label="Default select example" name="backup_api3_name">
+                                    <select class="form-select mb-3 backup_api3_name" id="backup_api3_name" aria-label="Select Backup 3 Api" name="backup_api3_name" autocomplete="off">
 
                                     </select>
 
@@ -228,11 +228,11 @@
 
                                 <div>
 
-                                    <label  class="form-label">Offline/Online: <a style="color: red">*</a></label>
+                                    <label  class="form-label" for="provider_down">Offline/Online: <a style="color: red">*</a></label>
 
                                     <!-- <input type="text" class="form-control" name="provider_down" id="provider_down" required="required"> -->
 
-                                    <select class="form-select mb-3 provider_down" aria-label="Default select example" name="provider_down">
+                                    <select class="form-select mb-3 provider_down" id="provider_down" aria-label="Offline/Online" name="provider_down" autocomplete="off">
 
                                         <option selected="">Select </option>
 
@@ -250,11 +250,11 @@
 
                                 <div>
 
-                                    <label class="form-label">Commission Type: <a style="color: red">*</a></label>
+                                    <label class="form-label" for="amount_type">Commission Type: <a style="color: red">*</a></label>
 
                                     <!-- <input type="text" class="form-control" name="amount_type" id="amount_type" required="required"> -->
 
-                                    <select class="form-select mb-3 amount_type" aria-label="Default select example" name="amount_type">
+                                    <select class="form-select mb-3 amount_type" id="amount_type" aria-label="Commission Type" name="amount_type" autocomplete="off">
 
                                         <option selected="">Select Commission Type</option>
 
@@ -276,9 +276,9 @@
 
                                 <div>
 
-                                    <label  class="form-label">Commission Value: <a style="color: red">*</a></label>
+                                    <label  class="form-label" for="amount_value">Commission Value: <a style="color: red">*</a></label>
 
-                                    <input type="text" class="form-control" name="amount_value" id="amount_value" required="required">
+                                    <input type="text" class="form-control" name="amount_value" id="amount_value" required="required" autocomplete="off">
 
                                 </div>
 
@@ -292,7 +292,7 @@
 
                                 <div>
 
-                                    <label  class="form-label">Provider Logo: <a style="color: red">*</a></label>
+                                    <label  class="form-label" for="provider_logo">Provider Logo: <a style="color: red">*</a></label>
 
                                     <input type="file" class="form-control" name="provider_logo" id="provider_logo" accept="image/png, image/gif, image/jpeg">
 
@@ -308,9 +308,9 @@
 
                                 <div>
 
-                                    <label class="form-label">Status:</label>
+                                    <label class="form-label" for="provider_status">Status:</label>
 
-                                    <select class="form-select mb-3 status" aria-label="Default select example" name="status">
+                                    <select class="form-select mb-3 status" id="provider_status" aria-label="Status" name="status" autocomplete="off">
 
                                         <option selected="">Select Status</option>
 

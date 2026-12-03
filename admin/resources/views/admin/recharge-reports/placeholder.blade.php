@@ -29,16 +29,16 @@
             <div class="card-body">
                 <div class="row g-3 align-items-end">
                     <div class="col-md-3">
-                        <label class="form-label">From Date</label>
-                        <input type="date" class="form-control" value="{{ date('Y-m-d') }}" disabled>
+                        <label class="form-label" for="placeholder_from_date">From Date</label>
+                        <input type="date" class="form-control" id="placeholder_from_date" value="{{ date('Y-m-d') }}" disabled>
                     </div>
                     <div class="col-md-3">
-                        <label class="form-label">To Date</label>
-                        <input type="date" class="form-control" value="{{ date('Y-m-d') }}" disabled>
+                        <label class="form-label" for="placeholder_to_date">To Date</label>
+                        <input type="date" class="form-control" id="placeholder_to_date" value="{{ date('Y-m-d') }}" disabled>
                     </div>
                     <div class="col-md-3">
-                        <label class="form-label">Search</label>
-                        <input type="text" class="form-control" placeholder="Keyword..." disabled>
+                        <label class="form-label" for="placeholder_search">Search</label>
+                        <input type="text" class="form-control" id="placeholder_search" placeholder="Keyword..." disabled>
                     </div>
                     <div class="col-md-3">
                         <button type="button" class="btn btn-success me-1" disabled>

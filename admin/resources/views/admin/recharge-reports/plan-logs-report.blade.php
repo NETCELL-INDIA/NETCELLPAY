@@ -5,11 +5,11 @@
 <div class="card">
     <div class="card-body">
         <div class="np-filter-row">
-            <div class="col-md-2"><label class="form-label mb-0">Select Date</label><input type="date" class="form-control" id="from_date" value="{{ $defaultDate }}"></div>
-            <div class="col-md-2"><label class="form-label mb-0">Type</label>
+            <div class="col-md-2"><label class="form-label mb-0" for="from_date">Select Date</label><input type="date" class="form-control" id="from_date" value="{{ $defaultDate }}"></div>
+            <div class="col-md-2"><label class="form-label mb-0" for="type">Type</label>
                 <select class="form-select" id="type"><option value="All">All Types</option><option value="Plans">Plans</option><option value="Roffer">Roffer</option><option value="CHECK_MOBILE">HLR / Mobile</option><option value="DTH">DTH</option></select>
             </div>
-            <div class="col-md-3"><label class="form-label mb-0">Recharge Number</label><input type="text" class="form-control" id="number"></div>
+            <div class="col-md-3"><label class="form-label mb-0" for="number">Recharge Number</label><input type="text" class="form-control" id="number"></div>
             <div class="col-md-auto"><button type="button" class="btn btn-success" id="btnSearch" style="width:38px;height:38px;padding:0"><i class="ri-search-line"></i></button></div>
         </div>
     </div>

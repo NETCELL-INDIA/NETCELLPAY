@@ -17,7 +17,7 @@
     <div class="card-body py-2 px-3">
         <div class="sms-filter-grid">
             <div class="sms-filter-field">
-                <label class="form-label">Mobile No.</label>
+                <label class="form-label" for="mobile">Mobile No.</label>
                 <input type="text" class="form-control form-control-sm" id="mobile" maxlength="10" placeholder="Enter mobile no.">
             </div>
             <div class="sms-filter-field sms-filter-field--btn">
@@ -36,7 +36,7 @@
     <div class="card-body py-2 px-3">
         <div class="sms-list-toolbar">
             <div class="sms-list-toolbar__left">
-                <label class="sms-list-toolbar__label">Show</label>
+                <label class="sms-list-toolbar__label" for="show">Show</label>
                 <select class="form-select form-select-sm" id="show">
                     <option value="10" selected>10</option>
                     <option value="25">25</option>

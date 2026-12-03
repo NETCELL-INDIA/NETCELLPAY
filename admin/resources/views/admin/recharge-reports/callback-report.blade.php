@@ -52,7 +52,7 @@
                 <input type="text" class="form-control form-control-sm" id="search" placeholder="Order / Number / User / Log ID">
             </div>
             <div class="recharge-filter-field recharge-filter-field--actions">
-                <label class="form-label">&nbsp;</label>
+                <label class="form-label" for="show">&nbsp;</label>
                 <div class="recharge-filter-actions">
                     <button type="button" class="btn btn-sm btn-success btn-icon" id="btnSearch" title="Search"><i class="ri-search-line"></i></button>
                 </div>

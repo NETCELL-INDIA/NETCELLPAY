@@ -17,16 +17,16 @@
                 <form id="policy_form">
                     @csrf
                     <div class="mb-3">
-                        <label class="form-label">Privacy Policy</label>
-                        <textarea class="form-control" name="privacy_policy" rows="8">{{ $company->privacy_policy ?? '' }}</textarea>
+                        <label class="form-label" for="privacy_policy">Privacy Policy</label>
+                        <textarea id="privacy_policy" class="form-control" name="privacy_policy" rows="8">{{ $company->privacy_policy ?? '' }}</textarea>
                     </div>
                     <div class="mb-3">
-                        <label class="form-label">Terms &amp; Conditions</label>
-                        <textarea class="form-control" name="terms_and_conditions" rows="8">{{ $company->terms_and_conditions ?? '' }}</textarea>
+                        <label class="form-label" for="terms_and_conditions">Terms &amp; Conditions</label>
+                        <textarea id="terms_and_conditions" class="form-control" name="terms_and_conditions" rows="8">{{ $company->terms_and_conditions ?? '' }}</textarea>
                     </div>
                     <div class="mb-3">
-                        <label class="form-label">Refund Policy</label>
-                        <textarea class="form-control" name="refund_policy" rows="8">{{ $company->refund_policy ?? '' }}</textarea>
+                        <label class="form-label" for="refund_policy">Refund Policy</label>
+                        <textarea id="refund_policy" class="form-control" name="refund_policy" rows="8">{{ $company->refund_policy ?? '' }}</textarea>
                     </div>
                 </form>
             </div>
