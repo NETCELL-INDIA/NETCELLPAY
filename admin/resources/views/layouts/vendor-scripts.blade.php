@@ -164,3 +164,44 @@ document.addEventListener('DOMContentLoaded', function () {
     });
 })();
 </script>
+<script>
+/* Edge Issues: Select2 search inputs ship without id/name — tag them when created/opened */
+(function () {
+    var seq = 0;
+    function tagSelect2Search(root) {
+        (root || document).querySelectorAll('.select2-search__field').forEach(function (el) {
+            if (el.getAttribute('id') || el.getAttribute('name')) return;
+            seq += 1;
+            var id = 'select2_search_' + seq;
+            el.setAttribute('id', id);
+            el.setAttribute('name', id);
+            if (!el.getAttribute('aria-label')) el.setAttribute('aria-label', 'Search');
+            if (!el.getAttribute('autocomplete')) el.setAttribute('autocomplete', 'off');
+        });
+    }
+    function bind() {
+        tagSelect2Search();
+        if (window.jQuery) {
+            jQuery(document).on('select2:open select2:opening', function () {
+                setTimeout(function () { tagSelect2Search(); }, 0);
+            });
+        }
+        if (window.MutationObserver && document.body) {
+            var mo = new MutationObserver(function (mutations) {
+                for (var i = 0; i < mutations.length; i++) {
+                    if (mutations[i].addedNodes && mutations[i].addedNodes.length) {
+                        tagSelect2Search();
+                        break;
+                    }
+                }
+            });
+            mo.observe(document.body, { childList: true, subtree: true });
+        }
+    }
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', bind);
+    } else {
+        bind();
+    }
+})();
+</script>

@@ -41,7 +41,7 @@ function loadUser(id){
         $('#lock_user_id').val(res.user.id); $('#lockUser').text(res.user.label); $('#lockBox').show();
         var html='';
         (res.services||[]).forEach(function(s){
-            html+='<div class="col-md-4"><label class="border rounded p-2 w-100"><input type="checkbox" class="form-check-input me-2 svc-lock" value="'+s.id+'" '+(s.locked?'checked':'')+'> '+s.name+' <small class="text-muted">(lock)</small></label></div>';
+            html+='<div class="col-md-4"><label class="border rounded p-2 w-100" for="svc_lock_'+s.id+'"><input type="checkbox" class="form-check-input me-2 svc-lock" id="svc_lock_'+s.id+'" name="svc_lock_'+s.id+'" value="'+s.id+'" '+(s.locked?'checked':'')+'> '+s.name+' <small class="text-muted">(lock)</small></label></div>';
         });
         $('#svcList').html(html); $('#user_results').empty();
     }, 'json');

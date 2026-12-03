@@ -187,7 +187,7 @@
             $.each(data.catalog || [], function(_, group) {
                 html += '<div class="mb-3 border rounded p-2">';
                 if (group.children && group.children.length) {
-                    html += '<label class="fw-semibold"><input type="checkbox" class="form-check-input me-1 group-check"> ' + group.label + '</label>';
+                    html += '<label class="fw-semibold"><input type="checkbox" class="form-check-input me-1 group-check" id="perm_group_' + String(group.label || '').replace(/[^a-zA-Z0-9_-]/g, '_') + '" name="perm_group_' + String(group.label || '').replace(/[^a-zA-Z0-9_-]/g, '_') + '"> ' + group.label + '</label>';
                     html += '<div class="ms-3 mt-2">';
                     $.each(group.children, function(_, child) {
                         var checked = keys.indexOf(child.key) !== -1 ? 'checked' : '';

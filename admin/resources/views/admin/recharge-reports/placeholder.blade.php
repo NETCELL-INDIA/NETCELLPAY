@@ -66,7 +66,7 @@
                 <div class="rb-list-toolbar">
                     <div>
                         Show
-                        <select class="form-select form-select-sm d-inline-block mx-1" style="width:70px" disabled>
+                        <select class="form-select form-select-sm d-inline-block mx-1" id="placeholder_show" name="placeholder_show" style="width:70px" disabled>
                             <option>100</option>
                             <option>50</option>
                             <option>25</option>
