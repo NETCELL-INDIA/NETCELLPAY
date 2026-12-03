@@ -177,7 +177,42 @@ document.addEventListener('DOMContentLoaded', function () {
         }
         return id;
     }
+    function isLabelable(el) {
+        if (!el || !el.tagName) return false;
+        var tag = el.tagName.toLowerCase();
+        if (tag === 'input') {
+            var t = (el.getAttribute('type') || 'text').toLowerCase();
+            return t !== 'hidden';
+        }
+        return tag === 'select' || tag === 'textarea' || tag === 'button' || tag === 'meter' || tag === 'output' || tag === 'progress';
+    }
+    function demoteLabel(lab) {
+        if (!lab || !lab.parentNode) return;
+        var text = (lab.textContent || '').replace(/\u00a0/g, ' ').trim();
+        var div = document.createElement(text ? 'div' : 'span');
+        div.className = lab.className || 'form-label';
+        if (!text) {
+            div.className = lab.className || 'form-label mb-0 d-block';
+            div.innerHTML = '&nbsp;';
+        } else {
+            while (lab.firstChild) div.appendChild(lab.firstChild);
+        }
+        lab.replaceWith(div);
+    }
+    function cleanupStaleSelect2Labels() {
+        // Dropdown close leaves <label for="select2_search_*"> pointing at removed inputs
+        document.querySelectorAll('label[for^="select2_search_"], label[id$="_label"]').forEach(function (lab) {
+            var fid = (lab.getAttribute('for') || '').trim();
+            var target = fid ? document.getElementById(fid) : null;
+            if (!target || !target.classList || !target.classList.contains('select2-search__field')) {
+                if (!fid || fid.indexOf('select2_search_') === 0 || (lab.id && lab.id.indexOf('select2_search_') === 0)) {
+                    lab.remove();
+                }
+            }
+        });
+    }
     function tagSelect2Search() {
+        cleanupStaleSelect2Labels();
         document.querySelectorAll('.select2-search__field').forEach(function (el) {
             if (!el.getAttribute('id')) {
                 seq += 1;
@@ -190,20 +225,11 @@ document.addEventListener('DOMContentLoaded', function () {
                 }
                 el.setAttribute('id', uniqueId(base, el));
             }
+            // aria-label only — extra <label for> goes stale when Select2 destroys the search box
             if (!el.getAttribute('aria-label')) el.setAttribute('aria-label', 'Search');
             if (!el.getAttribute('autocomplete')) el.setAttribute('autocomplete', 'off');
-            // Dedicated label so Edge stops "field has no label" / orphan warnings
-            var lid = el.id + '_label';
-            if (!document.getElementById(lid)) {
-                var lab = document.createElement('label');
-                lab.id = lid;
-                lab.className = 'visually-hidden';
-                lab.htmlFor = el.id;
-                lab.textContent = 'Search';
-                el.insertAdjacentElement('beforebegin', lab);
-            } else {
-                document.getElementById(lid).htmlFor = el.id;
-            }
+            var stale = document.getElementById(el.id + '_label');
+            if (stale && stale.tagName === 'LABEL') stale.remove();
         });
     }
     function fillMissingIdName() {
@@ -221,21 +247,28 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     }
     function fixOrphanLabels() {
+        cleanupStaleSelect2Labels();
         document.querySelectorAll('label[for]').forEach(function (lab) {
             var fid = (lab.getAttribute('for') || '').trim();
-            if (!fid || !document.getElementById(fid)) {
-                // Try nearby control before dropping for=
-                var near = lab.parentElement && lab.parentElement.querySelector('input:not([type="hidden"]), select, textarea');
-                if (near) {
-                    if (!near.id) {
-                        seq += 1;
-                        near.id = uniqueId('np_field_' + seq, near);
-                    }
-                    lab.htmlFor = near.id;
-                    return;
+            var target = fid ? document.getElementById(fid) : null;
+            if (fid && isLabelable(target)) return;
+            // Try nearby control before dropping for=
+            var near = lab.parentElement && lab.parentElement.querySelector('input:not([type="hidden"]), select, textarea');
+            if (near) {
+                if (!near.id) {
+                    seq += 1;
+                    near.id = uniqueId('np_field_' + seq, near);
                 }
-                lab.removeAttribute('for');
+                lab.htmlFor = near.id;
+                return;
             }
+            if (!fid || !target) {
+                demoteLabel(lab);
+                return;
+            }
+            // for= points at non-labelable node (div/span) — Edge flags this
+            lab.removeAttribute('for');
+            demoteLabel(lab);
         });
         document.querySelectorAll('label:not([for])').forEach(function (lab) {
             if (lab.querySelector('input, select, textarea')) return;
@@ -257,16 +290,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 lab.htmlFor = prev.id;
                 return;
             }
-            var text = (lab.textContent || '').replace(/\u00a0/g, ' ').trim();
-            var div = document.createElement(text ? 'div' : 'span');
-            div.className = lab.className || 'form-label';
-            if (!text) {
-                div.className = lab.className || 'form-label mb-0 d-block';
-                div.innerHTML = '&nbsp;';
-            } else {
-                while (lab.firstChild) div.appendChild(lab.firstChild);
-            }
-            lab.replaceWith(div);
+            demoteLabel(lab);
         });
     }
     function ensureAutocomplete() {
@@ -300,7 +324,7 @@ document.addEventListener('DOMContentLoaded', function () {
         setTimeout(runA11yPass, 300);
         setTimeout(runA11yPass, 1200);
         if (window.jQuery) {
-            jQuery(document).on('select2:open select2:opening shown.bs.modal', function () {
+            jQuery(document).on('select2:open select2:opening select2:close select2:closing shown.bs.modal hidden.bs.modal', function () {
                 setTimeout(runA11yPass, 0);
             });
         }
