@@ -17,9 +17,11 @@ class AuthController extends Controller
 {
 
     function homeData(Request $post){
-       
-
-
+        $json = json_decode($post->getContent(), true);
+        if (is_array($json)) {
+            $post->merge($json);
+        }
+        $this->normalizeAppLoginFields($post);
 
         // if($post->from_date){
         //     $from_date = $post->from_date." 00:00:00";
@@ -34,6 +36,9 @@ class AuthController extends Controller
             $userId = (int) DB::table('users')->where('login_key', $post->login_key)->value('id');
         }
         $this->syncPushTokenFromRequest($post, $userId);
+        if ($userId > 0) {
+            \helpers::backfillLatestLoginLocation($userId, $post);
+        }
         $agg = DB::table('reports')
             ->where('user_id', $userId)
             ->whereBetween('created_at', [$from_date, $to_date])
@@ -125,6 +130,10 @@ class AuthController extends Controller
             'email' =>  $user->email_address,
             'profile' =>  env('ADMIN_HOST')."/profile_pic/".$user->profile_pic,
             'announcement' => \helpers::activeAnnouncementText((int) ($user->role_id ?? 0)),
+            'khata_enabled' => ParentController::userIsMasterDistributor(
+                (int) ($user->role_id ?? 0),
+                Schema::hasTable('roles') ? (string) DB::table('roles')->where('id', (int) ($user->role_id ?? 0))->value('role_name') : ''
+            ) ? 1 : 0,
             'notifications' => \helpers::fetchUserNotifications((int) $post->user_id, 20)->values()->all(),
             'unread_notifications' => \helpers::countUnreadNotifications((int) $post->user_id),
             'sliders' =>   DB::table('sliders')->where('status',1)->where('deleted_at',0)->get(),
@@ -290,7 +299,7 @@ class AuthController extends Controller
                         // $post->session()->put('user_id', $user->id);
                         // $post->session()->put('login_key', $user->login_key);
                         // $post->session()->put('role_id', $user->role_id);
-                        \helpers::recordLoginHistory((int) $user->id, 'APP');
+                        \helpers::recordLoginHistory((int) $user->id, 'APP', $post);
                     }
                     //$post->session()->flush();
                     //return  session('login_key');
@@ -587,7 +596,7 @@ class AuthController extends Controller
                         $data['type'] = 'success';
                         $data['message'] = "Login Sucessfuly";
                         // 
-                        \helpers::recordLoginHistory((int) $user->id, 'APP');
+                        \helpers::recordLoginHistory((int) $user->id, 'APP', $post);
                     }else{
                         $data['type'] = 'error';
                         $data['message'] = "Wrong otp.";
@@ -788,7 +797,7 @@ class AuthController extends Controller
                         'payment' => \helpers::appPaymentIds(),
                     ];
                     // 
-                    \helpers::recordLoginHistory((int) $user->id, 'APP');
+                    \helpers::recordLoginHistory((int) $user->id, 'APP', $post);
                     ////Send Whatsapp Message Start
                     $slug = 'create_user';
                     $sms_tmp = DB::table('sms_templates')->where('slug', $slug)->first(['template_id','content','status']);
@@ -1129,6 +1138,7 @@ class AuthController extends Controller
         if (is_array($json)) {
             $post->merge($json);
         }
+        $this->normalizeAppLoginFields($post);
         $userId = (int) $post->user_id;
         if ($userId <= 0 && $post->filled('login_key')) {
             $userId = (int) DB::table('users')->where('login_key', $post->login_key)->value('id');
@@ -1137,11 +1147,119 @@ class AuthController extends Controller
         if ($token && $userId > 0) {
             \helpers::saveUserPushToken($userId, $token);
         }
+        if ($userId > 0) {
+            \helpers::backfillLatestLoginLocation($userId, $post);
+        }
 
         return response()->json([
             'type' => $token && $userId > 0 ? 'success' : 'error',
             'message' => $token && $userId > 0 ? 'FCM token saved' : 'FCM token missing',
         ]);
+    }
+
+    public function updateLoginLocation(Request $post)
+    {
+        $json = json_decode($post->getContent(), true);
+        if (is_array($json)) {
+            $post->merge($json);
+        }
+        $this->normalizeAppLoginFields($post);
+
+        $userId = (int) $post->input('user_id');
+        if ($userId <= 0 && $post->filled('login_key')) {
+            $userId = (int) DB::table('users')->where('login_key', $post->login_key)->value('id');
+        }
+        if ($userId <= 0) {
+            return response()->json(['type' => 'error', 'message' => 'user_id or login_key is required.'], 200);
+        }
+
+        $ok = \helpers::backfillLatestLoginLocation($userId, $post);
+
+        return response()->json([
+            'type' => $ok ? 'success' : 'error',
+            'message' => $ok ? 'Login location saved' : 'Location missing or already saved',
+        ], 200);
+    }
+
+    public function loginHistoryReports(Request $post)
+    {
+        $json = json_decode($post->getContent(), true);
+        if (is_array($json)) {
+            $post->merge($json);
+        }
+
+        $userId = (int) $post->input('user_id');
+        if ($userId <= 0 && $post->filled('login_key')) {
+            $userId = (int) DB::table('users')->where('login_key', $post->login_key)->value('id');
+        }
+        if ($userId <= 0) {
+            return response()->json([
+                'type' => 'error',
+                'message' => 'user_id or login_key is required.',
+            ], 200);
+        }
+
+        if (! Schema::hasTable('login_histories')) {
+            return response()->json([
+                'type' => 'success',
+                'message' => 'No login history found.',
+                'data' => [],
+            ], 200);
+        }
+
+        $from = trim((string) $post->input('from_date', ''));
+        $to = trim((string) $post->input('to_date', ''));
+        $limit = (int) $post->input('limit', 100);
+        if ($limit <= 0 || $limit > 200) {
+            $limit = 100;
+        }
+
+        $query = DB::table('login_histories')->where('user_id', $userId);
+        if ($from !== '') {
+            $query->where('created_at', '>=', $from.' 00:00:00');
+        }
+        if ($to !== '') {
+            $query->where('created_at', '<=', $to.' 23:59:59');
+        }
+
+        $columns = ['id', 'user_id', 'ip_address', 'login_path', 'created_at', 'updated_at'];
+        foreach (['latitude', 'longitude', 'user_agent', 'device_info'] as $col) {
+            if (Schema::hasColumn('login_histories', $col)) {
+                $columns[] = $col;
+            }
+        }
+
+        $rows = $query->orderByDesc('id')->limit($limit)->get($columns)->map(function ($row) {
+            $device = trim((string) ($row->device_info ?? ''));
+            if ($device === '') {
+                $device = trim((string) ($row->user_agent ?? ''));
+            }
+            if ($device === '') {
+                $device = 'Android App';
+            }
+
+            return [
+                'id' => $row->id,
+                'ip_address' => $row->ip_address ?? '',
+                'ip' => $row->ip_address ?? '',
+                'device_name' => $device,
+                'device' => $device,
+                'device_info' => $row->device_info ?? null,
+                'user_agent' => $row->user_agent ?? null,
+                'login_path' => $row->login_path ?? 'APP',
+                'status' => 'Success',
+                'remark' => $device,
+                'description' => ($row->login_path ?? 'APP').' login',
+                'created_at' => $row->created_at,
+                'date' => $row->created_at,
+            ];
+        })->values()->all();
+
+        return response()->json([
+            'type' => 'success',
+            'message' => 'Login history fetched successfully',
+            'data' => $rows,
+        ], 200);
     }
 
     public function notificationList(Request $post)
@@ -1176,6 +1294,52 @@ class AuthController extends Controller
         ]);
     }
 
+    public function notificationClear(Request $post)
+    {
+        $userId = (int) $post->user_id;
+        $ids = $post->input('notification_ids');
+        if (is_string($ids)) {
+            $ids = array_filter(array_map('intval', explode(',', $ids)));
+        } elseif (is_array($ids)) {
+            $ids = array_filter(array_map('intval', $ids));
+        } else {
+            $ids = [];
+        }
+
+        $deleted = \helpers::clearUserPushNotifications($userId, $ids ?: null);
+
+        return response()->json([
+            'type' => 'success',
+            'message' => 'Notifications cleared.',
+            'deleted' => $deleted,
+            'notifications' => \helpers::fetchUserNotifications($userId, 50)->values()->all(),
+            'unread_notifications' => \helpers::countUnreadNotifications($userId),
+        ]);
+    }
+
+    public function notificationDelete(Request $post)
+    {
+        $userId = (int) $post->user_id;
+        $ids = $post->input('notification_ids');
+        if (is_string($ids)) {
+            $ids = array_filter(array_map('intval', explode(',', $ids)));
+        } elseif (is_array($ids)) {
+            $ids = array_filter(array_map('intval', $ids));
+        } else {
+            $ids = [];
+        }
+
+        $deleted = \helpers::clearUserPushNotifications($userId, $ids ?: []);
+
+        return response()->json([
+            'type' => 'success',
+            'message' => 'Notification deleted.',
+            'deleted' => $deleted,
+            'notifications' => \helpers::fetchUserNotifications($userId, 50)->values()->all(),
+            'unread_notifications' => \helpers::countUnreadNotifications($userId),
+        ]);
+    }
+
     private function syncPushTokenFromRequest(Request $post, int $userId): void
     {
         try {
@@ -1202,6 +1366,15 @@ class AuthController extends Controller
             if ($mobile !== '') {
                 $post->merge(['mobile_number' => $mobile]);
             }
+        }
+
+        // Normalize GPS aliases used by Android app into latitude/longitude
+        [$lat, $lng] = \helpers::loginCoordinatesFromRequest($post);
+        if ($lat !== null && $lng !== null) {
+            $post->merge([
+                'latitude' => $lat,
+                'longitude' => $lng,
+            ]);
         }
     }
 

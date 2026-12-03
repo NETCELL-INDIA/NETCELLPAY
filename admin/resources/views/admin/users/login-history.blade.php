@@ -142,19 +142,19 @@
                             <td>{{ $row->display_time }}</td>
                             <td class="small text-muted" style="max-width:180px;white-space:normal">{{ $row->device_label ?? '-' }}</td>
                             <td class="small">
-                                @if(!empty($row->latitude) || !empty($row->longitude))
-                                    {{ $row->latitude ?: '-' }}<br>{{ $row->longitude ?: '-' }}
+                                @if(!empty($row->maps_url))
+                                    {{ $row->latitude }}<br>{{ $row->longitude }}
                                 @else
                                     -
                                 @endif
                             </td>
                             <td class="text-center">
                                 @if(!empty($row->maps_url))
-                                    <a class="lh-map-pin" href="{{ $row->maps_url }}" target="_blank" rel="noopener noreferrer" title="Open map">
+                                    <a class="lh-map-pin" href="{{ $row->maps_url }}" target="_blank" rel="noopener noreferrer" title="Open in Google Maps">
                                         <i class="ri-map-pin-2-fill"></i>
                                     </a>
                                 @else
-                                    <span class="lh-map-pin is-disabled" title="Location not available">
+                                    <span class="lh-map-pin is-disabled" title="{{ strtoupper((string)($row->login_by ?? '')) === 'APP' ? 'App did not send GPS on login' : 'Location not available' }}">
                                         <i class="ri-map-pin-2-fill"></i>
                                     </span>
                                 @endif

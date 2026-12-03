@@ -1347,8 +1347,73 @@ class helpers
     public static function loginCoordinatesFromRequest($request = null): array
     {
         $req = $request ?: request();
-        $latRaw = $req->input('latitude', $req->input('lat'));
-        $lngRaw = $req->input('longitude', $req->input('lng', $req->input('long')));
+        $bag = $req->all();
+
+        // App payloads often nest coords: location/gps/coords
+        foreach (['location', 'gps', 'coords', 'coordinate', 'coordinates', 'geo', 'position'] as $nestKey) {
+            $block = $req->input($nestKey);
+            if (is_array($block)) {
+                $bag = array_merge($bag, $block);
+                if (isset($block['coords']) && is_array($block['coords'])) {
+                    $bag = array_merge($bag, $block['coords']);
+                }
+            } elseif (is_string($block) && str_contains($block, ',')) {
+                [$a, $b] = array_pad(array_map('trim', explode(',', $block, 2)), 2, null);
+                $bag['latitude'] = $bag['latitude'] ?? $a;
+                $bag['longitude'] = $bag['longitude'] ?? $b;
+            }
+        }
+
+        $latKeys = [
+            'latitude', 'lat', 'Latitude', 'Lat', 'LAT', 'lattitude', 'latitute',
+            'gps_lat', 'gpsLatitude', 'current_latitude', 'user_lat', 'userLat',
+        ];
+        $lngKeys = [
+            'longitude', 'lng', 'long', 'Longitude', 'Lng', 'Long', 'LONG',
+            'gps_lng', 'gps_long', 'gpsLongitude', 'current_longitude', 'user_lng', 'user_long', 'userLng',
+        ];
+
+        $latRaw = null;
+        $lngRaw = null;
+        foreach ($latKeys as $key) {
+            if (array_key_exists($key, $bag) && $bag[$key] !== '' && $bag[$key] !== null) {
+                $latRaw = $bag[$key];
+                break;
+            }
+        }
+        foreach ($lngKeys as $key) {
+            if (array_key_exists($key, $bag) && $bag[$key] !== '' && $bag[$key] !== null) {
+                $lngRaw = $bag[$key];
+                break;
+            }
+        }
+
+        if ($latRaw === null) {
+            $latRaw = $req->header('X-Latitude', $req->header('X-Lat'));
+        }
+        if ($lngRaw === null) {
+            $lngRaw = $req->header('X-Longitude', $req->header('X-Lng', $req->header('X-Long')));
+        }
+
+        // "12.97,77.59" single field
+        if (($latRaw === null || $lngRaw === null)) {
+            foreach (['latlong', 'lat_lng', 'latlng', 'geo_point'] as $comboKey) {
+                $combo = $req->input($comboKey, $bag[$comboKey] ?? null);
+                if (is_string($combo) && str_contains($combo, ',')) {
+                    [$a, $b] = array_pad(array_map('trim', explode(',', $combo, 2)), 2, null);
+                    $latRaw = $latRaw ?? $a;
+                    $lngRaw = $lngRaw ?? $b;
+                    break;
+                }
+            }
+        }
+
+        if (is_string($latRaw)) {
+            $latRaw = str_replace(',', '.', trim($latRaw));
+        }
+        if (is_string($lngRaw)) {
+            $lngRaw = str_replace(',', '.', trim($lngRaw));
+        }
 
         if (! is_numeric($latRaw) || ! is_numeric($lngRaw)) {
             return [null, null];
@@ -1376,6 +1441,48 @@ class helpers
         }
 
         return 'https://www.google.com/maps?q='.rawurlencode($lat.','.$lng);
+    }
+
+    /**
+     * Backfill lat/lng onto the newest login_histories row for a user (APP GPS often arrives after login).
+     */
+    public static function backfillLatestLoginLocation(int $userId, $request = null): bool
+    {
+        if ($userId <= 0 || ! Schema::hasTable('login_histories')) {
+            return false;
+        }
+        if (! Schema::hasColumn('login_histories', 'latitude') || ! Schema::hasColumn('login_histories', 'longitude')) {
+            return false;
+        }
+
+        [$lat, $lng] = self::loginCoordinatesFromRequest($request);
+        if ($lat === null || $lng === null) {
+            return false;
+        }
+
+        try {
+            $row = DB::table('login_histories')
+                ->where('user_id', $userId)
+                ->orderByDesc('id')
+                ->first(['id', 'latitude', 'longitude']);
+            if (! $row) {
+                return false;
+            }
+
+            $hasLat = is_numeric($row->latitude ?? null) && (float) $row->latitude != 0.0;
+            $hasLng = is_numeric($row->longitude ?? null) && (float) $row->longitude != 0.0;
+            if ($hasLat && $hasLng) {
+                return false;
+            }
+
+            return (bool) DB::table('login_histories')->where('id', $row->id)->update([
+                'latitude' => $lat,
+                'longitude' => $lng,
+                'updated_at' => Carbon::now(),
+            ]);
+        } catch (\Throwable $e) {
+            return false;
+        }
     }
 
     public static function ensureLoginHistoryGeoColumns(): void
@@ -1470,11 +1577,12 @@ class helpers
         return trim($device.' · '.$os.' · '.$browser);
     }
 
-    public static function recordLoginHistory(int $userId, string $loginPath = 'WEB'): void
+    public static function recordLoginHistory(int $userId, string $loginPath = 'WEB', $request = null): void
     {
-        $ip = (string) (request()->ip() ?: '');
-        $ua = mb_substr((string) (request()->userAgent() ?: ''), 0, 500);
-        $device = self::describeLoginDevice($ua);
+        $req = $request ?: request();
+        $ip = (string) ($req->ip() ?: request()->ip() ?: '');
+        $ua = mb_substr((string) ($req->userAgent() ?: request()->userAgent() ?: ''), 0, 500);
+        $device = self::describeLoginDevice($ua, $req);
 
         try {
             if (Schema::hasTable('login_histories')) {
@@ -1488,7 +1596,7 @@ class helpers
                     'updated_at' => Carbon::now(),
                 ];
 
-                [$lat, $lng] = self::loginCoordinatesFromRequest();
+                [$lat, $lng] = self::loginCoordinatesFromRequest($req);
                 if (Schema::hasColumn('login_histories', 'latitude')) {
                     $row['latitude'] = $lat;
                 }
@@ -1500,6 +1608,20 @@ class helpers
                 }
                 if (Schema::hasColumn('login_histories', 'device_info')) {
                     $row['device_info'] = $device;
+                }
+                foreach (['browser', 'platform', 'device_type', 'device'] as $col) {
+                    if (! Schema::hasColumn('login_histories', $col)) {
+                        continue;
+                    }
+                    if ($col === 'device_type') {
+                        $row[$col] = strtoupper($loginPath) === 'APP' ? 'Mobile' : 'Desktop';
+                    } elseif ($col === 'platform') {
+                        $row[$col] = strtoupper($loginPath) === 'APP' ? 'Android App' : 'Web';
+                    } elseif ($col === 'browser') {
+                        $row[$col] = strtoupper($loginPath) === 'APP' ? 'App' : 'Browser';
+                    } elseif ($col === 'device') {
+                        $row[$col] = $device;
+                    }
                 }
 
                 try {
@@ -3193,7 +3315,7 @@ class helpers
             return DB::table('messages')
                 ->where('to_user_id', $userId)
                 ->where('msg_source', 'PUSH')
-                ->where('status', '<>', 4)
+                ->whereNotIn('status', [4, 9])
                 ->orderByDesc('id')
                 ->take($limit)
                 ->get($columns)
@@ -3222,7 +3344,7 @@ class helpers
             $query = DB::table('messages')
                 ->where('to_user_id', $userId)
                 ->where('msg_source', 'PUSH')
-                ->where('status', '<>', 4);
+                ->whereNotIn('status', [4, 9]);
             if (Schema::hasColumn('messages', 'campaign_id') && Schema::hasColumn('messages', 'read_at')) {
                 $query->where(function ($inner) {
                     $inner->where(function ($legacy) {
@@ -3322,6 +3444,8 @@ class helpers
             }
             $upiKey = trim((string) ($company->payment_gateway_key ?? ''));
             $vpa = str_contains($upiKey, '@') ? $upiKey : '';
+            // Instant UPI intent only when gateway flag is ON; QR is offered whenever a VPA exists
+            // so Add Money still works when Instant is off.
             $upiOn = $vpa !== '' && (int) ($company->payment_gateway ?? 0) === 1 ? 1 : 0;
             $qrOn = $vpa !== '' ? 1 : 0;
 
@@ -3418,6 +3542,38 @@ class helpers
                 'updated_at' => $now,
             ]);
         } catch (\Throwable $e) {
+        }
+    }
+
+    /**
+     * Soft-hide push inbox rows for a retailer (status=9 = user cleared/deleted).
+     * fetchUserNotifications already excludes status=4; also exclude 9.
+     *
+     * @param  array<int,int>|null  $ids  null = clear all for user; [] = nothing; non-empty = those ids
+     */
+    public static function clearUserPushNotifications(int $userId, ?array $ids = null): int
+    {
+        if ($userId <= 0 || ! Schema::hasTable('messages')) {
+            return 0;
+        }
+        if (is_array($ids) && count($ids) === 0) {
+            return 0;
+        }
+
+        try {
+            $query = DB::table('messages')
+                ->where('to_user_id', $userId)
+                ->whereIn('msg_source', ['PUSH', 'NOTIFICATION']);
+            if (is_array($ids)) {
+                $query->whereIn('id', array_values(array_unique(array_map('intval', $ids))));
+            }
+
+            return (int) $query->update([
+                'status' => 9,
+                'updated_at' => Carbon::now(),
+            ]);
+        } catch (\Throwable $e) {
+            return 0;
         }
     }
 

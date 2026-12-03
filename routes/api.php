@@ -54,6 +54,7 @@ Route::post('/v1/create-account',[AuthController::class,'sendOtpUserRegister']);
 Route::post('/v1/create-account-otp',[AuthController::class,'verifyOtpUserRegister']);
 ///Reset Password Apis
 Route::post('/v1/reset-password',[AuthController::class,'resetPassword']);
+Route::post('/v1/forgot-password',[AuthController::class,'resetPassword']);
 Route::post('/v1/reset-password-otp',[AuthController::class,'resetPasswordOtp']);
 
 Route::group(['middleware' => AppUserCheck::class], function () {
@@ -71,8 +72,13 @@ Route::group(['middleware' => AppUserCheck::class], function () {
     Route::post('/v1/device-token',[AuthController::class,'updateFcmToken']);
     Route::post('/v1/notifications',[AuthController::class,'notificationList']);
     Route::post('/v1/notifications/read',[AuthController::class,'notificationMarkRead']);
+    Route::post('/v1/notifications/clear',[AuthController::class,'notificationClear']);
+    Route::post('/v1/notifications/delete',[AuthController::class,'notificationDelete']);
     Route::get('/user/notification-preferences',[\App\Http\Controllers\AppV1\NotificationPreferenceController::class,'show']);
     Route::post('/user/notification-preferences',[\App\Http\Controllers\AppV1\NotificationPreferenceController::class,'update']);
+    // Android app baseUrl is /api/v1/ — relative aliases keep Retrofit paths consistent
+    Route::get('/v1/notification-preferences',[\App\Http\Controllers\AppV1\NotificationPreferenceController::class,'show']);
+    Route::post('/v1/notification-preferences',[\App\Http\Controllers\AppV1\NotificationPreferenceController::class,'update']);
     Route::post('/v1/my-profile',[AuthController::class,'myProfile']);
     Route::post('/v1/profile',[AuthController::class,'myProfile']);
     Route::post('/v1/update-profile',[AuthController::class,'myProfile']);
@@ -98,6 +104,7 @@ Route::group(['middleware' => AppUserCheck::class], function () {
     Route::post('/v1/bill-pay',[ServicesController::class,'billPay']);
     Route::post('/v1/instant-add-money',[addMoneyController::class,'addMoneyRequestSubmit']);
     Route::post('/v1/instant-add-money-qr-code',[allUpiMoneyController::class,'addMoneyRequestSubmit']);
+    // Manual UTR / payment request (Android Add Money → Submit Payment Request)
     Route::post('/v1/save-payment-request',[\App\Http\Controllers\AppV1\PaymentRequestController::class,'store']);
     Route::post('/v1/payment-request',[\App\Http\Controllers\AppV1\PaymentRequestController::class,'store']);
     Route::post('/v1/add-fund-request',[\App\Http\Controllers\AppV1\PaymentRequestController::class,'store']);
@@ -109,16 +116,29 @@ Route::group(['middleware' => AppUserCheck::class], function () {
     Route::post('/v1/account-reports',[ReportsController::class,'fetchAllAccount']);
     Route::post('/v1/ledger-reports',[ReportsController::class,'fetchAllAccount']);
     Route::post('/v1/fund-reports',[ReportsController::class,'fetchAllFund']);
+    Route::post('/v1/fund-receive-reports',[ReportsController::class,'fetchAllFund']);
     Route::post('/v1/payment-receipts',[AppBillingController::class,'receipts']);
     Route::post('/v1/payment-receipts/{id}/download',[AppBillingController::class,'receiptDownload'])->whereNumber('id');
     Route::post('/v1/gst-invoices/{id}/download',[AppBillingController::class,'invoiceDownload'])->whereNumber('id');
     Route::post('/v1/complaint-reports',[ReportsController::class,'fetchAllComplaints']);
     Route::post('/v1/complaint-thread',[\App\Http\Controllers\AppV1\ComplaintThreadController::class,'thread']);
     Route::post('/v1/complaint-reply',[\App\Http\Controllers\AppV1\ComplaintThreadController::class,'reply']);
+    Route::post('/v1/complain-reports',[ReportsController::class,'fetchAllComplaints']);
     Route::post('/v1/fund-request-reports',[ReportsController::class,'fetchAllFundRequest']);
+    Route::post('/v1/payment-request-reports',[ReportsController::class,'fetchAllFundRequest']);
     Route::post('/v1/bill-payment-reports',[ReportsController::class,'fetchAllBillPayment']);
     Route::post('/v1/money-transfer-reports',[ReportsController::class,'fetchAllMoneyTransfer']);
+    Route::post('/v1/banking-reports',[ReportsController::class,'fetchAllBanking']);
     Route::post('/v1/daybook-reports',[ReportsController::class,'daybookReports']);
+    Route::post('/v1/day-book-reports',[ReportsController::class,'daybookReports']);
+    Route::post('/v1/summary-reports',[ReportsController::class,'daybookReports']);
+    Route::post('/v1/profit-reports',[ReportsController::class,'daybookReports']);
+    Route::post('/v1/login-history-reports',[AuthController::class,'loginHistoryReports']);
+    Route::post('/v1/login-history',[AuthController::class,'loginHistoryReports']);
+    Route::post('/v1/update-login-location',[AuthController::class,'updateLoginLocation']);
+    Route::post('/v1/save-login-location',[AuthController::class,'updateLoginLocation']);
+    Route::post('/v1/commission-slab',[AuthController::class,'myCommission']);
+    Route::post('/v1/commission-slabs',[AuthController::class,'myCommission']);
 
 
     //////
@@ -133,6 +153,10 @@ Route::group(['middleware' => AppUserCheck::class], function () {
     //////
 });
 
+// Khata is not inside the shared app group so a retailer cannot pass the
+// general login check and then open another role's book. This route checks
+// the Master Distributor role itself and answers 403 otherwise.
+Route::post('/v1/khata',[ParentController::class,'khata']);
 //Route::get('/ApiPartner/V1/Recharge',[RechargeController::class,'mobileIndex'])->middleware('api_partner_check');
 
 

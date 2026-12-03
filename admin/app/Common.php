@@ -867,8 +867,59 @@ use Illuminate\Http\Request;
     public static function loginCoordinatesFromRequest($request = null): array
     {
         $req = $request ?: request();
-        $latRaw = $req->input('latitude', $req->input('lat'));
-        $lngRaw = $req->input('longitude', $req->input('lng', $req->input('long')));
+        $bag = $req->all();
+
+        foreach (['location', 'gps', 'coords', 'coordinate', 'coordinates', 'geo', 'position'] as $nestKey) {
+            $block = $req->input($nestKey);
+            if (is_array($block)) {
+                $bag = array_merge($bag, $block);
+                if (isset($block['coords']) && is_array($block['coords'])) {
+                    $bag = array_merge($bag, $block['coords']);
+                }
+            } elseif (is_string($block) && str_contains($block, ',')) {
+                [$a, $b] = array_pad(array_map('trim', explode(',', $block, 2)), 2, null);
+                $bag['latitude'] = $bag['latitude'] ?? $a;
+                $bag['longitude'] = $bag['longitude'] ?? $b;
+            }
+        }
+
+        $latKeys = [
+            'latitude', 'lat', 'Latitude', 'Lat', 'LAT', 'lattitude', 'latitute',
+            'gps_lat', 'gpsLatitude', 'current_latitude', 'user_lat', 'userLat',
+        ];
+        $lngKeys = [
+            'longitude', 'lng', 'long', 'Longitude', 'Lng', 'Long', 'LONG',
+            'gps_lng', 'gps_long', 'gpsLongitude', 'current_longitude', 'user_lng', 'user_long', 'userLng',
+        ];
+
+        $latRaw = null;
+        $lngRaw = null;
+        foreach ($latKeys as $key) {
+            if (array_key_exists($key, $bag) && $bag[$key] !== '' && $bag[$key] !== null) {
+                $latRaw = $bag[$key];
+                break;
+            }
+        }
+        foreach ($lngKeys as $key) {
+            if (array_key_exists($key, $bag) && $bag[$key] !== '' && $bag[$key] !== null) {
+                $lngRaw = $bag[$key];
+                break;
+            }
+        }
+
+        if ($latRaw === null) {
+            $latRaw = $req->header('X-Latitude', $req->header('X-Lat'));
+        }
+        if ($lngRaw === null) {
+            $lngRaw = $req->header('X-Longitude', $req->header('X-Lng', $req->header('X-Long')));
+        }
+
+        if (is_string($latRaw)) {
+            $latRaw = str_replace(',', '.', trim($latRaw));
+        }
+        if (is_string($lngRaw)) {
+            $lngRaw = str_replace(',', '.', trim($lngRaw));
+        }
 
         if (! is_numeric($latRaw) || ! is_numeric($lngRaw)) {
             return [null, null];
@@ -933,7 +984,7 @@ use Illuminate\Http\Request;
         return false;
     }
 
-    public static function recordLoginHistory(int $userId, string $loginPath = 'WEB'): void
+    public static function recordLoginHistory(int $userId, string $loginPath = 'WEB', $request = null): void
     {
         try {
             self::ensureLoginHistoriesTable();
@@ -941,10 +992,11 @@ use Illuminate\Http\Request;
             return;
         }
 
+        $req = $request ?: request();
         $parsed = self::parseUserAgent();
         $row = [
             'user_id' => $userId,
-            'ip_address' => request()->ip(),
+            'ip_address' => $req->ip() ?: request()->ip(),
             'login_path' => $loginPath,
             'created_at' => Carbon::now(),
             'updated_at' => Carbon::now(),
@@ -956,7 +1008,7 @@ use Illuminate\Http\Request;
             }
         }
 
-        [$lat, $lng] = self::loginCoordinatesFromRequest();
+        [$lat, $lng] = self::loginCoordinatesFromRequest($req);
         if (\Illuminate\Support\Facades\Schema::hasColumn('login_histories', 'latitude')) {
             $row['latitude'] = $lat;
         }

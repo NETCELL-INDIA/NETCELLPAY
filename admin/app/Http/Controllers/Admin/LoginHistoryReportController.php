@@ -122,7 +122,7 @@ class LoginHistoryReportController extends Controller
             'r.role_name',
         ];
 
-        foreach (['latitude', 'longitude', 'browser', 'platform', 'device_type'] as $column) {
+        foreach (['latitude', 'longitude', 'browser', 'platform', 'device_type', 'device', 'device_info'] as $column) {
             if (Schema::hasColumn('login_histories', $column)) {
                 $select[] = 'lh.'.$column;
             }
@@ -204,11 +204,14 @@ class LoginHistoryReportController extends Controller
         $row->display_time = $row->created_at
             ? Carbon::parse($row->created_at)->format('d-m-Y h:i:s A')
             : '-';
-        $row->device_label = trim(implode(' · ', array_filter([
-            $row->device_type ?? null,
-            $row->platform ?? null,
-            $row->browser ?? null,
-        ]))) ?: '-';
+        $row->device_label = trim((string) ($row->device_info ?? ''))
+            ?: trim(implode(' · ', array_filter([
+                $row->device_type ?? null,
+                $row->platform ?? null,
+                $row->browser ?? null,
+                $row->device ?? null,
+            ])))
+            ?: '-';
 
         return $row;
     }
