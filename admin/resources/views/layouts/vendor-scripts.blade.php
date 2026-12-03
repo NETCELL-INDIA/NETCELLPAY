@@ -165,7 +165,7 @@ document.addEventListener('DOMContentLoaded', function () {
 })();
 </script>
 <script>
-/* Edge Issues: tag Select2 search fields + fill missing id/name; dedupe form field ids once */
+/* Edge Issues: keep form labels/ids/autocomplete valid even after Select2/modals */
 (function () {
     var seq = 0;
     function uniqueId(base, el) {
@@ -192,6 +192,18 @@ document.addEventListener('DOMContentLoaded', function () {
             }
             if (!el.getAttribute('aria-label')) el.setAttribute('aria-label', 'Search');
             if (!el.getAttribute('autocomplete')) el.setAttribute('autocomplete', 'off');
+            // Dedicated label so Edge stops "field has no label" / orphan warnings
+            var lid = el.id + '_label';
+            if (!document.getElementById(lid)) {
+                var lab = document.createElement('label');
+                lab.id = lid;
+                lab.className = 'visually-hidden';
+                lab.htmlFor = el.id;
+                lab.textContent = 'Search';
+                el.insertAdjacentElement('beforebegin', lab);
+            } else {
+                document.getElementById(lid).htmlFor = el.id;
+            }
         });
     }
     function fillMissingIdName() {
@@ -199,27 +211,52 @@ document.addEventListener('DOMContentLoaded', function () {
         document.querySelectorAll('input, select, textarea').forEach(function (el) {
             var type = (el.getAttribute('type') || '').toLowerCase();
             if (skip[type]) return;
-            if (el.getAttribute('id') || el.getAttribute('name')) return;
-            seq += 1;
-            var id = uniqueId('np_field_' + seq, el);
-            el.setAttribute('id', id);
-            el.setAttribute('name', id);
-            if (!el.getAttribute('autocomplete')) el.setAttribute('autocomplete', 'off');
+            if (!el.getAttribute('id')) {
+                seq += 1;
+                var base = el.getAttribute('name') ? String(el.getAttribute('name')).replace(/[^a-zA-Z0-9_-]/g, '_') : ('np_field_' + seq);
+                if (!base) base = 'np_field_' + seq;
+                el.setAttribute('id', uniqueId(base, el));
+            }
+            if (!el.getAttribute('name') && el.id) el.setAttribute('name', el.id);
         });
     }
     function fixOrphanLabels() {
         document.querySelectorAll('label[for]').forEach(function (lab) {
-            var fid = lab.getAttribute('for');
-            if (!fid) {
-                lab.removeAttribute('for');
-                return;
-            }
-            if (!document.getElementById(fid)) {
+            var fid = (lab.getAttribute('for') || '').trim();
+            if (!fid || !document.getElementById(fid)) {
+                // Try nearby control before dropping for=
+                var near = lab.parentElement && lab.parentElement.querySelector('input:not([type="hidden"]), select, textarea');
+                if (near) {
+                    if (!near.id) {
+                        seq += 1;
+                        near.id = uniqueId('np_field_' + seq, near);
+                    }
+                    lab.htmlFor = near.id;
+                    return;
+                }
                 lab.removeAttribute('for');
             }
         });
         document.querySelectorAll('label:not([for])').forEach(function (lab) {
             if (lab.querySelector('input, select, textarea')) return;
+            var near = lab.parentElement && lab.parentElement.querySelector('input:not([type="hidden"]), select, textarea');
+            if (near) {
+                if (!near.id) {
+                    seq += 1;
+                    near.id = uniqueId('np_field_' + seq, near);
+                }
+                lab.htmlFor = near.id;
+                return;
+            }
+            var prev = lab.previousElementSibling;
+            if (prev && /^(INPUT|SELECT|TEXTAREA)$/.test(prev.tagName) && prev.type !== 'hidden') {
+                if (!prev.id) {
+                    seq += 1;
+                    prev.id = uniqueId('np_field_' + seq, prev);
+                }
+                lab.htmlFor = prev.id;
+                return;
+            }
             var text = (lab.textContent || '').replace(/\u00a0/g, ' ').trim();
             var div = document.createElement(text ? 'div' : 'span');
             div.className = lab.className || 'form-label';
@@ -235,29 +272,51 @@ document.addEventListener('DOMContentLoaded', function () {
     function ensureAutocomplete() {
         document.querySelectorAll('input, select, textarea').forEach(function (el) {
             if (el.getAttribute('autocomplete')) return;
-            var key = ((el.getAttribute('name') || '') + ' ' + (el.id || '') + ' ' + (el.getAttribute('type') || '')).toLowerCase();
+            var type = (el.getAttribute('type') || '').toLowerCase();
+            var key = ((el.getAttribute('name') || '') + ' ' + (el.id || '') + ' ' + type).toLowerCase();
             var val = 'off';
-            if (key.indexOf('email') !== -1) val = 'email';
-            else if (key.indexOf('current') !== -1 && key.indexOf('password') !== -1) val = 'current-password';
-            else if (key.indexOf('password') !== -1 || key.indexOf('pin') !== -1) val = 'new-password';
-            else if (key.indexOf('mobile') !== -1 || key.indexOf('phone') !== -1 || key.indexOf('tel') !== -1) val = 'tel';
+            if (type === 'email' || key.indexOf('email') !== -1) val = 'email';
+            else if (type === 'password' && key.indexOf('current') !== -1) val = 'current-password';
+            else if (type === 'password' || key.indexOf('password') !== -1 || /(^|_)pin($|_)/.test(key.replace(/\s+/g, '_'))) val = 'new-password';
+            else if (type === 'tel' || key.indexOf('mobile') !== -1 || key.indexOf('phone') !== -1 || key.indexOf('tel') !== -1) val = 'tel';
             else if (key.indexOf('first_name') !== -1 || key.indexOf('firstname') !== -1) val = 'given-name';
             else if (key.indexOf('last_name') !== -1 || key.indexOf('lastname') !== -1) val = 'family-name';
             else if (key.indexOf('username') !== -1) val = 'username';
             else if (key.indexOf('otp') !== -1) val = 'one-time-code';
-            else if (!/(email|password|pin|mobile|phone|tel|name|username|otp|city|state|address)/.test(key)) return;
+            else if (key.indexOf('city') !== -1) val = 'address-level2';
+            else if (key.indexOf('state') !== -1) val = 'address-level1';
+            else if (/\bname\b/.test(key) || key.indexOf('outlet') !== -1) val = 'organization';
             el.setAttribute('autocomplete', val);
         });
     }
-    function onReady() {
+    function runA11yPass() {
         fillMissingIdName();
         ensureAutocomplete();
         fixOrphanLabels();
         tagSelect2Search();
+    }
+    function onReady() {
+        runA11yPass();
+        setTimeout(runA11yPass, 300);
+        setTimeout(runA11yPass, 1200);
         if (window.jQuery) {
-            jQuery(document).on('select2:open select2:opening', function () {
-                setTimeout(tagSelect2Search, 0);
+            jQuery(document).on('select2:open select2:opening shown.bs.modal', function () {
+                setTimeout(runA11yPass, 0);
             });
+        }
+        document.addEventListener('shown.bs.modal', function () {
+            setTimeout(runA11yPass, 0);
+        });
+        if (window.MutationObserver && document.body) {
+            var scheduled = null;
+            var mo = new MutationObserver(function () {
+                if (scheduled) return;
+                scheduled = setTimeout(function () {
+                    scheduled = null;
+                    runA11yPass();
+                }, 100);
+            });
+            mo.observe(document.body, { childList: true, subtree: true });
         }
     }
     if (document.readyState === 'loading') {
