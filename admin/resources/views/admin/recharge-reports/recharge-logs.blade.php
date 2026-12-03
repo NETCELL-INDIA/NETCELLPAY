@@ -9,16 +9,16 @@
 <div class="card">
     <div class="card-body">
         <div class="np-filter-row">
-            <div class="col-md-2"><label class="form-label mb-0">Select Date</label><input type="date" class="form-control" id="from_date" value="{{ $defaultDate }}"></div>
-            <div class="col-md-3"><label class="form-label mb-0">User / Client</label><select class="form-select" id="user_id"><option value=""></option></select></div>
-            <div class="col-md-2"><label class="form-label mb-0">API</label>
-                <select class="form-select" id="api_id"><option value="">ALL APIS</option>@foreach($apis as $a)<option value="{{ $a->id }}">{{ $a->api_name }}</option>@endforeach</select>
+            <div class="col-md-2"><label class="form-label mb-0" for="from_date">Select Date</label><input type="date" class="form-control" id="from_date" name="from_date" value="{{ $defaultDate }}" autocomplete="off"></div>
+            <div class="col-md-3"><label class="form-label mb-0" for="user_id">User / Client</label><select class="form-select" id="user_id" name="user_id" autocomplete="off"><option value=""></option></select></div>
+            <div class="col-md-2"><label class="form-label mb-0" for="api_id">API</label>
+                <select class="form-select" id="api_id" name="api_id" autocomplete="off"><option value="">ALL APIS</option>@foreach($apis as $a)<option value="{{ $a->id }}">{{ $a->api_name }}</option>@endforeach</select>
             </div>
-            <div class="col-md-2"><label class="form-label mb-0">Type</label>
-                <select class="form-select" id="type"><option value="All">All Types</option><option value="Recharge">Recharge</option><option value="Bill">Bill</option><option value="Status">Status</option></select>
+            <div class="col-md-2"><label class="form-label mb-0" for="type">Type</label>
+                <select class="form-select" id="type" name="type" autocomplete="off"><option value="All">All Types</option><option value="Recharge">Recharge</option><option value="Bill">Bill</option><option value="Status">Status</option></select>
             </div>
-            <div class="col-md-2"><label class="form-label mb-0">Recharge ID</label><input type="text" class="form-control" id="recharge_id"></div>
-            <div class="col-md-2"><label class="form-label mb-0">Client ID/Number</label><input type="text" class="form-control" id="client_number"></div>
+            <div class="col-md-2"><label class="form-label mb-0" for="recharge_id">Recharge ID</label><input type="text" class="form-control" id="recharge_id" name="recharge_id" autocomplete="off"></div>
+            <div class="col-md-2"><label class="form-label mb-0" for="client_number">Client ID/Number</label><input type="text" class="form-control" id="client_number" name="client_number" autocomplete="off"></div>
             <div class="col-md-auto"><button type="button" class="btn btn-success btn-icon" id="btnSearch"><i class="ri-search-line"></i></button></div>
         </div>
     </div>

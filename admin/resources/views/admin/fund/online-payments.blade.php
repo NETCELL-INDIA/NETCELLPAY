@@ -17,31 +17,31 @@
                 <form method="get" action="{{ url('admin/fund/online-payments') }}">
                     <div class="row gy-3">
                         <div class="col-lg-2">
-                            <label class="form-label mb-0">From</label>
-                            <input type="date" class="form-control" name="from_date" value="{{ $from }}">
+                            <label class="form-label mb-0" for="from_date">From</label>
+                            <input type="date" class="form-control" id="from_date" name="from_date" value="{{ $from }}" autocomplete="off">
                         </div>
                         <div class="col-lg-2">
-                            <label class="form-label mb-0">To</label>
-                            <input type="date" class="form-control" name="to_date" value="{{ $to }}">
+                            <label class="form-label mb-0" for="to_date">To</label>
+                            <input type="date" class="form-control" id="to_date" name="to_date" value="{{ $to }}" autocomplete="off">
                         </div>
                         <div class="col-lg-2">
-                            <label class="form-label mb-0">Status</label>
-                            <select class="form-select" name="status">
+                            <label class="form-label mb-0" for="status">Status</label>
+                            <select class="form-select" id="status" name="status" autocomplete="off">
                                 @foreach(['All','Pending','Success','Failed'] as $item)
                                     <option value="{{ $item }}" {{ $status === $item ? 'selected' : '' }}>{{ $item }}</option>
                                 @endforeach
                             </select>
                         </div>
                         <div class="col-lg-2">
-                            <label class="form-label mb-0">Order id</label>
-                            <input type="text" class="form-control" name="order_id" value="{{ $orderId }}" maxlength="80">
+                            <label class="form-label mb-0" for="order_id">Order id</label>
+                            <input type="text" class="form-control" id="order_id" name="order_id" value="{{ $orderId }}" maxlength="80" autocomplete="off">
                         </div>
                         <div class="col-lg-2">
-                            <label class="form-label mb-0">Mobile</label>
-                            <input type="text" class="form-control" name="mobile" value="{{ $mobile }}" maxlength="15">
+                            <label class="form-label mb-0" for="mobile">Mobile</label>
+                            <input type="text" class="form-control" id="mobile" name="mobile" value="{{ $mobile }}" maxlength="15" autocomplete="off">
                         </div>
                         <div class="col-lg-2">
-                            <label class="form-label mb-0">&nbsp;</label>
+                            <span class="form-label mb-0 d-block">&nbsp;</span>
                             <button type="submit" class="btn btn-primary w-100">Search</button>
                         </div>
                     </div>

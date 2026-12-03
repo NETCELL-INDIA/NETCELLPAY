@@ -107,9 +107,9 @@
 
                             <div>
 
-                                <label class="form-label mb-0">User Search</label>
+                                <label class="form-label mb-0" for="user_id">User Search</label>
 
-                                <input type="text" class="form-control" name="user_id" value="" id="user_id">
+                                <input type="text" class="form-control" name="user_id" value="" id="user_id" autocomplete="off">
 
                                 <div id="user_list">
 
@@ -125,9 +125,9 @@
 
                                 <div>
 
-                                    <label class="form-label mb-0">Services</label>
+                                    <label class="form-label mb-0" for="service_id">Services</label>
 
-                                    <select class="form-select mb-3 service_name" name="service_id" id="service_id">
+                                    <select class="form-select mb-3 service_name" name="service_id" id="service_id" autocomplete="off">
 
                                     </select>
 
@@ -143,9 +143,9 @@
 
                                 <div>
 
-                                    <label class="form-label mb-0">Providers</label>
+                                    <label class="form-label mb-0" for="provider_id">Providers</label>
                                     <div id="p_edit_div">
-                                    <select class="form-select mb-3 provider_id" name="provider_id" id="provider_id">
+                                    <select class="form-select mb-3 provider_id" name="provider_id" id="provider_id" autocomplete="off">
                                         <option selected >Select Provider</option>
                                     </select>
                                     </div>
@@ -163,9 +163,9 @@
 
                                 <div>
 
-                                    <label class="form-label mb-0">States</label>
+                                    <label class="form-label mb-0" for="state_id">States</label>
 
-                                    <select class="form-select mb-3 state_name" name="state_id" id="state_id">
+                                    <select class="form-select mb-3 state_name" name="state_id" id="state_id" autocomplete="off">
 
                                     </select>
 
@@ -198,9 +198,9 @@
 
                                 <div>
 
-                                    <label class="form-label">Apis</label>
+                                    <label class="form-label" for="api_id">Apis</label>
 
-                                    <select class="form-select mb-3 api_name" name="api_id" id="api_id">
+                                    <select class="form-select mb-3 api_name" name="api_id" id="api_id" autocomplete="off">
 
                                     </select>
 
@@ -214,11 +214,11 @@
 
                                 <div>
 
-                                    <label class="form-label">Status:</label>
+                                    <label class="form-label" for="user_wize_status">Status:</label>
 
-                                    <select class="form-select mb-3 status" aria-label="Default select example"
+                                    <select class="form-select mb-3 status" id="user_wize_status" aria-label="Status"
 
-                                        name="status">
+                                        name="status" autocomplete="off">
 
                                         <option selected="">Select Status</option>
 

@@ -44,8 +44,8 @@
                 <div class="modal-body">
                     <input type="hidden" name="edit_id" id="edit_id" value="0">
                     <div class="mb-3">
-                        <label>Category <span class="text-danger">*</span></label>
-                        <select class="form-control" name="slug" id="slug" required>
+                        <label for="slug">Category <span class="text-danger">*</span></label>
+                        <select class="form-control" name="slug" id="slug" required autocomplete="off">
                             <option value="">Select Category</option>
                             @forelse($categories as $item)
                                 <option value="{{ $item->slug }}">{{ $item->category_name }}</option>
@@ -59,11 +59,11 @@
                         </select>
                     </div>
                     <div class="mb-3">
-                        <label>Template ID <span class="text-danger">*</span></label>
-                        <input type="text" name="template_id" id="template_id" class="form-control" required>
+                        <label for="template_id">Template ID <span class="text-danger">*</span></label>
+                        <input type="text" name="template_id" id="template_id" class="form-control" required autocomplete="off">
                     </div>
                     <div class="mb-3">
-                        <label>Content <span class="text-danger">*</span></label>
+                        <label for="msg_content">Content <span class="text-danger">*</span></label>
                         <textarea name="content" id="msg_content" class="form-control" rows="5" required></textarea>
                     </div>
                     <div class="mb-3 form-check form-switch">
@@ -75,7 +75,7 @@
                         <label class="form-check-label" for="attach_image">Send with template image</label>
                     </div>
                     <div class="mb-3">
-                        <label class="form-label">Template image (manual)</label>
+                        <label class="form-label" for="image">Template image (manual)</label>
                         <input type="file" class="form-control" name="image" id="image" accept="image/png,image/jpeg,image/webp,image/gif">
                         <div class="mt-2 d-none" id="imagePreviewWrap">
                             <img src="" alt="" id="imagePreview" style="max-height:72px;max-width:160px;object-fit:contain;border:1px solid #e9ebec;border-radius:8px;background:#fff;padding:4px;">
@@ -86,8 +86,8 @@
                         </div>
                     </div>
                     <div class="mb-3">
-                        <label>Status</label>
-                        <select class="form-select status" name="status" id="status">
+                        <label for="status">Status</label>
+                        <select class="form-select status" name="status" id="status" autocomplete="off">
                             <option value="1">Active</option>
                             <option value="0">Deactive</option>
                         </select>
@@ -112,8 +112,8 @@
             <div class="modal-body">
                 <input type="hidden" id="send_id">
                 <div class="mb-3">
-                    <label class="form-label">Mobile Number <span class="text-danger">*</span></label>
-                    <input type="text" class="form-control" id="send_mobile" maxlength="12" placeholder="10-digit mobile">
+                    <label class="form-label" for="send_mobile">Mobile Number <span class="text-danger">*</span></label>
+                    <input type="text" class="form-control" id="send_mobile" name="send_mobile" maxlength="12" placeholder="10-digit mobile" autocomplete="off">
                 </div>
                 <div class="form-check form-switch">
                     <input class="form-check-input" type="checkbox" role="switch" id="send_attach_logo" value="1">

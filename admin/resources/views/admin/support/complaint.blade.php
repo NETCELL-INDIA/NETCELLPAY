@@ -29,31 +29,31 @@
                         
                         <div class="col-lg-3">
                             <div>
-                                <label class="form-label mb-0">From Date</label>
-                                <input type="date" class="form-control" name="from_date" value="" id="from_date" placeholder="All days">
+                                <label class="form-label mb-0" for="from_date">From Date</label>
+                                <input type="date" class="form-control" name="from_date" value="" id="from_date" placeholder="All days" autocomplete="off">
                             </div>
                         </div>
                         <div class="col-lg-3">
                             <div>
-                                <label class="form-label mb-0">To Date </label>
-                                <input type="date" class="form-control" name="to_date" value="" id="to_date" placeholder="All days">
+                                <label class="form-label mb-0" for="to_date">To Date </label>
+                                <input type="date" class="form-control" name="to_date" value="" id="to_date" placeholder="All days" autocomplete="off">
                             </div>  
                         </div>
                         <div class="col-lg-2">
                             <div>
-                                <label class="form-label mb-0">Request Id</label>
-                                <input type="text" class="form-control" placeholder="Enter Request Id" name="request_id" value="" id="request_id">
+                                <label class="form-label mb-0" for="request_id">Request Id</label>
+                                <input type="text" class="form-control" placeholder="Enter Request Id" name="request_id" value="" id="request_id" autocomplete="off">
                             </div>
                         </div>
                         <div class="col-lg-2">
                             <div>
-                                <label class="form-label mb-0">Retailer</label>
-                                <input type="text" class="form-control" placeholder="Name / Mobile / ID" name="retailer" value="" id="retailer">
+                                <label class="form-label mb-0" for="retailer">Retailer</label>
+                                <input type="text" class="form-control" placeholder="Name / Mobile / ID" name="retailer" value="" id="retailer" autocomplete="off">
                             </div>
                         </div>
                         <div class="col-lg-2">
-                            <label class="form-label mb-0">Status </label>
-                            <select class="form-select mb-3" name="status_type" id="status_type">
+                            <label class="form-label mb-0" for="status_type">Status </label>
+                            <select class="form-select mb-3" name="status_type" id="status_type" autocomplete="off">
                                 <option selected value="Pending" style="color:#b78103;font-weight:700">PENDING</option>
                                 <option value="All">ALL</option>
                                 <option value="Success" style="color:#157347;font-weight:700">SUCCESS</option>
@@ -63,7 +63,7 @@
                         </div>
                         <div class="col-lg-2">
                             <div>
-                                <label class="form-label mb-0"></label>
+                                <span class="form-label mb-0 d-block">&nbsp;</span>
                                 <button type="button" id="search_btn" class="form-control btn btn-secondary bg-gradient waves-effect waves-light" onclick="fetchAllSearch()">Search Records</button>
                             </div>  
                         </div>

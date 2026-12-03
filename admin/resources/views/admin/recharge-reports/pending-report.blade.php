@@ -23,16 +23,16 @@
     <div class="card-body">
         <div class="np-filter-row">
             <div class="col-md-2">
-                <label class="form-label mb-0">From Date</label>
-                <input type="date" class="form-control" id="from_date" value="" placeholder="All days">
+                <label class="form-label mb-0" for="from_date">From Date</label>
+                <input type="date" class="form-control" id="from_date" name="from_date" value="" placeholder="All days" autocomplete="off">
             </div>
             <div class="col-md-2">
-                <label class="form-label mb-0">To Date</label>
-                <input type="date" class="form-control" id="to_date" value="" placeholder="All days">
+                <label class="form-label mb-0" for="to_date">To Date</label>
+                <input type="date" class="form-control" id="to_date" name="to_date" value="" placeholder="All days" autocomplete="off">
             </div>
             <div class="col-md-2">
-                <label class="form-label mb-0">API</label>
-                <select class="form-select" id="api_id">
+                <label class="form-label mb-0" for="api_id">API</label>
+                <select class="form-select" id="api_id" name="api_id" autocomplete="off">
                     <option value="">ALL APIS</option>
                     @foreach($apis as $a)
                         <option value="{{ $a->id }}">{{ $a->api_name }}</option>
@@ -40,14 +40,14 @@
                 </select>
             </div>
             <div class="col-md-3">
-                <label class="form-label mb-0">User / Client</label>
-                <select class="form-select" id="user_id">
+                <label class="form-label mb-0" for="user_id">User / Client</label>
+                <select class="form-select" id="user_id" name="user_id" autocomplete="off">
                     <option value=""></option>
                 </select>
             </div>
             <div class="col-md-2">
-                <label class="form-label mb-0">Operator</label>
-                <select class="form-select" id="provider_id">
+                <label class="form-label mb-0" for="provider_id">Operator</label>
+                <select class="form-select" id="provider_id" name="provider_id" autocomplete="off">
                     <option value="">Select Operator</option>
                     @foreach($providers as $p)
                         <option value="{{ $p->id }}">{{ $p->provider_name }}</option>
@@ -55,8 +55,8 @@
                 </select>
             </div>
             <div class="col-md-2">
-                <label class="form-label mb-0">Number / Ref No</label>
-                <input type="text" class="form-control" id="search_text" placeholder="Number / Ref No">
+                <label class="form-label mb-0" for="search_text">Number / Ref No</label>
+                <input type="text" class="form-control" id="search_text" name="search_text" placeholder="Number / Ref No" autocomplete="off">
             </div>
             <div class="col-md-auto">
                 <button type="button" class="btn btn-success btn-icon" id="btnSearch" title="Search">

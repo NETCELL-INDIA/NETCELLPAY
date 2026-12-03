@@ -34,30 +34,30 @@
                 <div class="modal-body">
                     <div class="row gy-3">
                         <div class="col-md-6">
-                            <label class="form-label">Title</label>
-                            <input type="text" class="form-control" name="title" id="title" required>
+                            <label class="form-label" for="title">Title</label>
+                            <input type="text" class="form-control" name="title" id="title" required autocomplete="off">
                         </div>
                         <div class="col-md-6">
-                            <label class="form-label">Image / Photo</label>
+                            <label class="form-label" for="image">Image / Photo</label>
                             <input type="file" class="form-control" name="image" id="image" accept="image/*">
                         </div>
                         <div class="col-md-6">
-                            <label class="form-label">Link URL</label>
-                            <input type="text" class="form-control" name="link_url" id="link_url" placeholder="https://">
+                            <label class="form-label" for="link_url">Link URL</label>
+                            <input type="text" class="form-control" name="link_url" id="link_url" placeholder="https://" autocomplete="off">
                         </div>
                         <div class="col-md-3">
-                            <label class="form-label">Sort</label>
-                            <input type="number" class="form-control" name="sort_order" id="sort_order" value="0">
+                            <label class="form-label" for="sort_order">Sort</label>
+                            <input type="number" class="form-control" name="sort_order" id="sort_order" value="0" autocomplete="off">
                         </div>
                         <div class="col-md-3">
-                            <label class="form-label">Status</label>
-                            <select class="form-select" name="status" id="status">
+                            <label class="form-label" for="status">Status</label>
+                            <select class="form-select" name="status" id="status" autocomplete="off">
                                 <option value="1">Active</option>
                                 <option value="0">Inactive</option>
                             </select>
                         </div>
                         <div class="col-12">
-                            <label class="form-label">Message / Caption</label>
+                            <label class="form-label" for="body">Message / Caption</label>
                             <textarea class="form-control" name="body" id="body" rows="3"></textarea>
                         </div>
                     </div>
