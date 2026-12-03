@@ -61,14 +61,14 @@
                 <p class="text-muted">Choose one. The wallet is not refunded and the recharge status stays the same.</p>
                 <form method="post" action="{{ route('complaintDeskResolve', $complaint->id) }}" class="mb-4">
                     @csrf
-                    <label class="form-label">Resolved</label>
-                    <textarea class="form-control mb-2" name="remarks" rows="2" placeholder="What was done? Optional."></textarea>
+                    <label class="form-label" for="resolved_remarks">Resolved</label>
+                    <textarea class="form-control mb-2" id="resolved_remarks" name="remarks" rows="2" placeholder="What was done? Optional."></textarea>
                     <button class="btn btn-success" type="submit">Mark Resolved</button>
                 </form>
                 <form method="post" action="{{ route('complaintDeskReject', $complaint->id) }}">
                     @csrf
-                    <label class="form-label">Rejected</label>
-                    <textarea class="form-control mb-2" name="remarks" rows="2" placeholder="Why is this rejected?" required></textarea>
+                    <label class="form-label" for="rejected_remarks">Rejected</label>
+                    <textarea class="form-control mb-2" id="rejected_remarks" name="remarks" rows="2" placeholder="Why is this rejected?" required></textarea>
                     <button class="btn btn-danger" type="submit">Reject</button>
                 </form>
             </div>

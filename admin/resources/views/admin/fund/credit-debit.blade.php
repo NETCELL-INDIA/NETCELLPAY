@@ -9,8 +9,8 @@
             <div class="card-body">
                 <p class="text-muted small">Same PIN-protected wallet move used on Users list. Transfer = credit user. Reverse = debit user.</p>
                 <div class="mb-3">
-                    <label class="form-label">Search user (mobile / name / ID)</label>
-                    <input type="text" class="form-control" id="user_q" placeholder="Type at least 3 characters">
+                    <label class="form-label" for="user_q">Search user (mobile / name / ID)</label>
+                    <input type="text" class="form-control" id="user_q" name="user_q" placeholder="Type at least 3 characters" autocomplete="off">
                     <div id="user_results" class="list-group mt-2"></div>
                 </div>
                 <form id="fundForm">
@@ -23,22 +23,22 @@
                     </div>
                     <div class="row g-3">
                         <div class="col-md-4">
-                            <label class="form-label">Type</label>
-                            <select class="form-select" name="type" id="type">
+                            <label class="form-label" for="type">Type</label>
+                            <select class="form-select" name="type" id="type" autocomplete="off">
                                 <option value="Transfer">Credit (Transfer)</option>
                                 <option value="Reverse">Debit (Reverse)</option>
                             </select>
                         </div>
                         <div class="col-md-4">
-                            <label class="form-label">Amount</label>
-                            <input type="number" step="0.01" min="0.01" class="form-control" name="amount" id="amount" required>
+                            <label class="form-label" for="amount">Amount</label>
+                            <input type="number" step="0.01" min="0.01" class="form-control" name="amount" id="amount" required autocomplete="off">
                         </div>
                         <div class="col-md-4">
-                            <label class="form-label">PIN</label>
+                            <label class="form-label" for="t_pin">PIN</label>
                             <input type="password" class="form-control" name="t_pin" id="t_pin" maxlength="4" inputmode="numeric" required autocomplete="off" oninput="this.value=this.value.replace(/\D/g,'').slice(0,4)">
                         </div>
                         <div class="col-12">
-                            <label class="form-label">Remark</label>
+                            <label class="form-label" for="remark">Remark</label>
                             <textarea class="form-control" name="remark" id="remark" required maxlength="50"></textarea>
                         </div>
                     </div>

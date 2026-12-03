@@ -23,15 +23,15 @@
                     @csrf
                     <div class="row g-3">
                         <div class="col-md-4">
-                            <label class="form-label">API Method <span class="text-danger">*</span></label>
-                            <select class="form-select" name="whatsapp_api_method" id="whatsapp_api_method">
+                            <label class="form-label" for="whatsapp_api_method">API Method <span class="text-danger">*</span></label>
+                            <select class="form-select" name="whatsapp_api_method" id="whatsapp_api_method" autocomplete="off">
                                 <option value="GET" @selected(($method ?? '') === 'GET')>GET</option>
                                 <option value="POST" @selected(($method ?? '') === 'POST')>POST</option>
                             </select>
                         </div>
                         <div class="col-md-8">
-                            <label class="form-label">Request URL <span class="text-danger">*</span></label>
-                            <input type="text" class="form-control" name="whatsapp_request_url" id="whatsapp_request_url" value="{{ $url }}" placeholder="https://example.com/wa?mobile={MOB}&message={MSG}">
+                            <label class="form-label" for="whatsapp_request_url">Request URL <span class="text-danger">*</span></label>
+                            <input type="text" class="form-control" name="whatsapp_request_url" id="whatsapp_request_url" value="{{ $url }}" placeholder="https://example.com/wa?mobile={MOB}&message={MSG}" autocomplete="off">
                         </div>
                     </div>
                     <div class="mt-3">
@@ -48,16 +48,16 @@
             </div>
             <div class="card-body">
                 <div class="mb-3">
-                    <label class="form-label">Mobile Number <span class="text-danger">*</span></label>
-                    <input type="text" class="form-control" id="test_mobile" maxlength="12" placeholder="10-digit mobile">
+                    <label class="form-label" for="test_mobile">Mobile Number <span class="text-danger">*</span></label>
+                    <input type="text" class="form-control" id="test_mobile" name="test_mobile" maxlength="12" placeholder="10-digit mobile" autocomplete="off">
                 </div>
                 <div class="mb-3">
-                    <label class="form-label">Template ID</label>
-                    <input type="text" class="form-control" id="test_tmp_id" placeholder="Optional">
+                    <label class="form-label" for="test_tmp_id">Template ID</label>
+                    <input type="text" class="form-control" id="test_tmp_id" name="test_tmp_id" placeholder="Optional" autocomplete="off">
                 </div>
                 <div class="mb-3">
-                    <label class="form-label">Message</label>
-                    <textarea class="form-control" id="test_message" rows="3" placeholder="Netcell Pay WhatsApp API test message"></textarea>
+                    <label class="form-label" for="test_message">Message</label>
+                    <textarea class="form-control" id="test_message" name="test_message" rows="3" placeholder="Netcell Pay WhatsApp API test message"></textarea>
                 </div>
                 <div class="mb-3 form-check form-switch">
                     <input class="form-check-input" type="checkbox" role="switch" id="test_attach_logo" value="1">

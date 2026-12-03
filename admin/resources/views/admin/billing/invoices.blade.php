@@ -7,11 +7,11 @@
 @endcomponent
 <div class="card"><div class="card-body">
 <form method="get" class="row g-2 align-items-end">
-    <div class="col-md-2"><label class="form-label">From</label><input type="date" name="from_date" class="form-control" value="{{ $from }}"></div>
-    <div class="col-md-2"><label class="form-label">To</label><input type="date" name="to_date" class="form-control" value="{{ $to }}"></div>
-    <div class="col-md-2"><label class="form-label">Name</label><input name="name" class="form-control" value="{{ request('name') }}"></div>
-    <div class="col-md-2"><label class="form-label">Mobile</label><input name="mobile" class="form-control" value="{{ request('mobile') }}"></div>
-    <div class="col-md-2"><label class="form-label">Invoice no</label><input name="number" class="form-control" value="{{ request('number') }}"></div>
+    <div class="col-md-2"><label class="form-label" for="from_date">From</label><input type="date" id="from_date" name="from_date" class="form-control" value="{{ $from }}" autocomplete="off"></div>
+    <div class="col-md-2"><label class="form-label" for="to_date">To</label><input type="date" id="to_date" name="to_date" class="form-control" value="{{ $to }}" autocomplete="off"></div>
+    <div class="col-md-2"><label class="form-label" for="name">Name</label><input id="name" name="name" class="form-control" value="{{ request('name') }}" autocomplete="off"></div>
+    <div class="col-md-2"><label class="form-label" for="mobile">Mobile</label><input id="mobile" name="mobile" class="form-control" value="{{ request('mobile') }}" autocomplete="off"></div>
+    <div class="col-md-2"><label class="form-label" for="number">Invoice no</label><input id="number" name="number" class="form-control" value="{{ request('number') }}" autocomplete="off"></div>
     <div class="col-md-2"><button class="btn btn-primary">Search</button></div>
 </form>
 <div class="table-responsive mt-3"><table class="table table-sm table-bordered">

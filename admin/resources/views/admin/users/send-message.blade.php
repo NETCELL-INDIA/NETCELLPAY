@@ -35,16 +35,16 @@
                         <div class="col-lg-3">
                             <input type="hidden" name="id_value" id="id_value" value="0">
                             <div>
-                                <label class="form-label mb-0">User Search</label>
-                                <input type="text" class="form-control" name="user_id" value="" id="user_id">
+                                <label class="form-label mb-0" for="user_id">User Search</label>
+                                <input type="text" class="form-control" name="user_id" value="" id="user_id" autocomplete="off">
                                 <div id="user_list">
                                     
                                 </div>
                             </div>
                         </div>
                         <div class="col-lg-3">
-                            <label class="form-label mb-0">Role</label>
-                            <select class="form-select mb-3 role_name" aria-label="Default select example" id="role_name">
+                            <label class="form-label mb-0" for="role_name">Role</label>
+                            <select class="form-select mb-3 role_name" aria-label="Role" id="role_name" name="role_name" autocomplete="off">
                                 <option selected value="0">All</option>
                                 @foreach ($role as $v)
                                 <option value="{{$v->id}}">{{$v->role_name}}</option>
@@ -52,8 +52,8 @@
                             </select>
                         </div>
                         <div class="col-lg-2">
-                            <label class="form-label mb-0">Message Source</label>
-                            <select class="form-select mb-3 msg_source" aria-label="Default select example" id="msg_source">
+                            <label class="form-label mb-0" for="msg_source">Message Source</label>
+                            <select class="form-select mb-3 msg_source" aria-label="Message Source" id="msg_source" name="msg_source" autocomplete="off">
                                 <option selected value="">Select Message Source</option>
                                     <option value="SMS">SMS</option>
                                     <option value="WHATSAPP">WHATSAPP</option>          
@@ -63,14 +63,14 @@
                         </div>
                         <div class="col-lg-2">
                             <div>
-                                <label class="form-label mb-0">Subject</label>
-                                <input type="text" class="form-control" name="subject" value="" id="subject">
+                                <label class="form-label mb-0" for="subject">Subject</label>
+                                <input type="text" class="form-control" name="subject" value="" id="subject" autocomplete="off">
                             </div>
                         </div>
                         <div class="col-lg-2">
                             <div>
-                                <label class="form-label mb-0">Template Id</label>
-                                <input type="text" class="form-control" name="tmp_id" value="" id="tmp_id">
+                                <label class="form-label mb-0" for="tmp_id">Template Id</label>
+                                <input type="text" class="form-control" name="tmp_id" value="" id="tmp_id" autocomplete="off">
                             </div>
                         </div>
                     </div>

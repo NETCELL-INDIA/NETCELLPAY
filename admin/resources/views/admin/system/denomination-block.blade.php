@@ -11,13 +11,13 @@
             <input type="hidden" name="edit_id" id="edit_id" value="0">
             @if($mode === 'user')
             <div class="col-md-3">
-                <label class="form-label">Retailer mobile</label>
-                <input type="text" class="form-control" name="mobile_number" id="mobile_number" maxlength="10" inputmode="numeric" required>
+                <label class="form-label" for="mobile_number">Retailer mobile</label>
+                <input type="text" class="form-control" name="mobile_number" id="mobile_number" maxlength="10" inputmode="numeric" required autocomplete="off">
             </div>
             @endif
             <div class="col-md-3">
-                <label class="form-label">Service</label>
-                <select class="form-select" id="service_id">
+                <label class="form-label" for="service_id">Service</label>
+                <select class="form-select" id="service_id" name="service_id" autocomplete="off">
                     <option value="">Select</option>
                     @foreach($services as $service)
                         <option value="{{ $service->id }}">{{ $service->service_name }}</option>
@@ -25,18 +25,18 @@
                 </select>
             </div>
             <div class="col-md-3">
-                <label class="form-label">Operator</label>
-                <select class="form-select" name="provider_id" id="provider_id" required>
+                <label class="form-label" for="provider_id">Operator</label>
+                <select class="form-select" name="provider_id" id="provider_id" required autocomplete="off">
                     <option value="">Select</option>
                 </select>
             </div>
             <div class="col-md-3">
-                <label class="form-label">Amounts</label>
-                <input type="text" class="form-control" name="amounts" id="amounts" placeholder="10,20,239" required>
+                <label class="form-label" for="amounts">Amounts</label>
+                <input type="text" class="form-control" name="amounts" id="amounts" placeholder="10,20,239" required autocomplete="off">
             </div>
             <div class="col-md-2">
-                <label class="form-label">Status</label>
-                <select class="form-select" name="status" id="status">
+                <label class="form-label" for="status">Status</label>
+                <select class="form-select" name="status" id="status" autocomplete="off">
                     <option value="1">Active</option>
                     <option value="0">Inactive</option>
                 </select>

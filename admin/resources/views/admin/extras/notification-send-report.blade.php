@@ -17,20 +17,20 @@
     <div class="card-body py-2 px-3">
         <div class="sms-filter-grid">
             <div class="sms-filter-field">
-                <label class="form-label">From Date</label>
-                <input type="date" class="form-control form-control-sm" id="from_date">
+                <label class="form-label" for="from_date">From Date</label>
+                <input type="date" class="form-control form-control-sm" id="from_date" name="from_date" autocomplete="off">
             </div>
             <div class="sms-filter-field">
-                <label class="form-label">To Date</label>
-                <input type="date" class="form-control form-control-sm" id="to_date">
+                <label class="form-label" for="to_date">To Date</label>
+                <input type="date" class="form-control form-control-sm" id="to_date" name="to_date" autocomplete="off">
             </div>
             <div class="sms-filter-field">
-                <label class="form-label">Mobile / User</label>
-                <input type="text" class="form-control form-control-sm" id="mobile" placeholder="Mobile or name">
+                <label class="form-label" for="mobile">Mobile / User</label>
+                <input type="text" class="form-control form-control-sm" id="mobile" name="mobile" placeholder="Mobile or name" autocomplete="off">
             </div>
             <div class="sms-filter-field">
-                <label class="form-label">Status</label>
-                <select class="form-select form-select-sm" id="status">
+                <label class="form-label" for="status">Status</label>
+                <select class="form-select form-select-sm" id="status" name="status" autocomplete="off">
                     <option value="all" selected>All</option>
                     <option value="1">Push sent</option>
                     <option value="2">No app token</option>
@@ -60,8 +60,8 @@
         <div class="sms-list-toolbar">
             <div class="sms-list-toolbar__left">
                 <button type="button" class="btn btn-danger btn-sm" id="btnDeleteSelected">Delete selected</button>
-                <label class="sms-list-toolbar__label">Show</label>
-                <select class="form-select form-select-sm" id="show">
+                <label class="sms-list-toolbar__label" for="show">Show</label>
+                <select class="form-select form-select-sm" id="show" name="show" autocomplete="off">
                     <option value="10" selected>10</option>
                     <option value="25">25</option>
                     <option value="50">50</option>

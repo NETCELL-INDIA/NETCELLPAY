@@ -32,12 +32,12 @@
                 </div>
                 <div class="modal-body">
                     <div class="mb-3">
-                        <label class="form-label">Role Name</label>
-                        <input type="text" class="form-control" name="role_name" id="role_name" required>
+                        <label class="form-label" for="role_name">Role Name</label>
+                        <input type="text" class="form-control" name="role_name" id="role_name" required autocomplete="off">
                     </div>
                     <div class="mb-3">
-                        <label class="form-label">Status</label>
-                        <select class="form-select" name="status" id="status">
+                        <label class="form-label" for="status">Status</label>
+                        <select class="form-select" name="status" id="status" autocomplete="off">
                             <option value="1">Active</option>
                             <option value="0">Deactive</option>
                         </select>
@@ -191,12 +191,14 @@
                     html += '<div class="ms-3 mt-2">';
                     $.each(group.children, function(_, child) {
                         var checked = keys.indexOf(child.key) !== -1 ? 'checked' : '';
-                        html += '<div class="form-check"><input class="form-check-input menu-key" type="checkbox" name="keys[]" value="' + child.key + '" ' + checked + '> <label class="form-check-label">' + child.label + '</label></div>';
+                        var cid = 'perm_' + String(child.key).replace(/[^a-zA-Z0-9_-]/g, '_');
+                        html += '<div class="form-check"><input class="form-check-input menu-key" type="checkbox" name="keys[]" id="' + cid + '" value="' + child.key + '" ' + checked + '> <label class="form-check-label" for="' + cid + '">' + child.label + '</label></div>';
                     });
                     html += '</div>';
                 } else {
                     var checked = keys.indexOf(group.key) !== -1 ? 'checked' : '';
-                    html += '<div class="form-check"><input class="form-check-input menu-key" type="checkbox" name="keys[]" value="' + group.key + '" ' + checked + '> <label class="form-check-label">' + group.label + '</label></div>';
+                    var gid = 'perm_' + String(group.key).replace(/[^a-zA-Z0-9_-]/g, '_');
+                    html += '<div class="form-check"><input class="form-check-input menu-key" type="checkbox" name="keys[]" id="' + gid + '" value="' + group.key + '" ' + checked + '> <label class="form-check-label" for="' + gid + '">' + group.label + '</label></div>';
                 }
                 html += '</div>';
             });

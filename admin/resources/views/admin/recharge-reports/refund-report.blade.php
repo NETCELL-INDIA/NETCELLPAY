@@ -14,14 +14,14 @@
 <div class="card">
     <div class="card-body">
         <div class="np-filter-row">
-            <div class="col-md-2"><label class="form-label mb-0">From Date</label><input type="date" class="form-control" id="from_date" value="{{ \Carbon\Carbon::today()->format('Y-m-d') }}"></div>
-            <div class="col-md-2"><label class="form-label mb-0">To Date</label><input type="date" class="form-control" id="to_date" value="{{ \Carbon\Carbon::today()->format('Y-m-d') }}"></div>
-            <div class="col-md-2"><label class="form-label mb-0">API</label>
-                <select class="form-select" id="api_id"><option value="">ALL APIS</option>@foreach($apis as $a)<option value="{{ $a->id }}">{{ $a->api_name }}</option>@endforeach</select>
+            <div class="col-md-2"><label class="form-label mb-0" for="from_date">From Date</label><input type="date" class="form-control" id="from_date" name="from_date" value="{{ \Carbon\Carbon::today()->format('Y-m-d') }}" autocomplete="off"></div>
+            <div class="col-md-2"><label class="form-label mb-0" for="to_date">To Date</label><input type="date" class="form-control" id="to_date" name="to_date" value="{{ \Carbon\Carbon::today()->format('Y-m-d') }}" autocomplete="off"></div>
+            <div class="col-md-2"><label class="form-label mb-0" for="api_id">API</label>
+                <select class="form-select" id="api_id" name="api_id" autocomplete="off"><option value="">ALL APIS</option>@foreach($apis as $a)<option value="{{ $a->id }}">{{ $a->api_name }}</option>@endforeach</select>
             </div>
-            <div class="col-md-3"><label class="form-label mb-0">User / Client</label><select class="form-select" id="user_id"><option value=""></option></select></div>
-            <div class="col-md-2"><label class="form-label mb-0">Operator</label>
-                <select class="form-select" id="provider_id"><option value="">Select Operator</option>@foreach($providers as $p)<option value="{{ $p->id }}">{{ $p->provider_name }}</option>@endforeach</select>
+            <div class="col-md-3"><label class="form-label mb-0" for="user_id">User / Client</label><select class="form-select" id="user_id" name="user_id" autocomplete="off"><option value=""></option></select></div>
+            <div class="col-md-2"><label class="form-label mb-0" for="provider_id">Operator</label>
+                <select class="form-select" id="provider_id" name="provider_id" autocomplete="off"><option value="">Select Operator</option>@foreach($providers as $p)<option value="{{ $p->id }}">{{ $p->provider_name }}</option>@endforeach</select>
             </div>
             <div class="col-md-auto d-flex gap-2">
                 <button type="button" class="btn btn-success" id="btnSearch">Search Transactions</button>

@@ -47,8 +47,8 @@
                     <div class="row g-4">
                         <div class="col-lg-5">
                             <div class="mb-3">
-                                <label>Category<span class="text-danger">*</span></label>
-                                <select class="form-control" name="slug" id="slug">
+                                <label for="slug">Category<span class="text-danger">*</span></label>
+                                <select class="form-control" name="slug" id="slug" autocomplete="off">
                                     <option selected>Select Category</option>
                                     @foreach($categories as $item)
                                     <option value="{{$item->slug}}">{{$item->category_name}}</option>
@@ -56,17 +56,17 @@
                                 </select>
                             </div>
                             <div class="mb-3">
-                                <label>Subject <span class="text-danger">*</span></label>
-                                <input type="text" name="subject" id="subject" class="form-control" required="">
+                                <label for="subject">Subject <span class="text-danger">*</span></label>
+                                <input type="text" name="subject" id="subject" class="form-control" required="" autocomplete="off">
                             </div>
                             <div class="mb-3">
-                                <label>Content <span class="text-danger">*</span></label>
+                                <label for="msg_content">Content <span class="text-danger">*</span></label>
                                 <textarea name="content" id="msg_content" class="form-control" rows="8" required="" placeholder="Dear {NAME}, your OTP is {OTP}"></textarea>
                                 <div class="form-text">Use placeholders like {NAME}, {OTP}, {AMOUNT}. Recipients will see this text inside the modern email card.</div>
                             </div>
                             <div class="mb-0">
-                                <label class="col-form-label">Status:</label>
-                                <select class="form-select status" aria-label="Default select example" name="status">
+                                <label class="col-form-label" for="email_status">Status:</label>
+                                <select class="form-select status" id="email_status" aria-label="Status" name="status" autocomplete="off">
                                     <option selected="">Select Status</option>
                                     <option value="1">Active</option>
                                     <option value="0">Deactive</option>
@@ -74,7 +74,7 @@
                             </div>
                         </div>
                         <div class="col-lg-7">
-                            <label class="form-label">Live preview (how the recipient sees it)</label>
+                            <div class="form-label">Live preview (how the recipient sees it)</div>
                             <div id="email_live_preview" style="background:#eef2ff;border-radius:16px;padding:18px;min-height:420px;"></div>
                         </div>
                     </div>
