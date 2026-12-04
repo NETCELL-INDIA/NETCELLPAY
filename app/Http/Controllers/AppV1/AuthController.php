@@ -144,10 +144,7 @@ class AuthController extends Controller
             'email' =>  $user->email_address,
             'profile' =>  env('ADMIN_HOST')."/profile_pic/".$user->profile_pic,
             'announcement' => \helpers::activeAnnouncementText((int) ($user->role_id ?? 0)),
-            'khata_enabled' => ParentController::userIsMasterDistributor(
-                (int) ($user->role_id ?? 0),
-                Schema::hasTable('roles') ? (string) DB::table('roles')->where('id', (int) ($user->role_id ?? 0))->value('role_name') : ''
-            ) ? 1 : 0,
+            'khata_enabled' => $this->isMasterDistributorRole((int) ($user->role_id ?? 0)) ? 1 : 0,
             'notifications' => \helpers::fetchUserNotifications($userId, 20)->values()->all(),
             'unread_notifications' => \helpers::countUnreadNotifications($userId),
             'sliders' =>   DB::table('sliders')->where('status',1)->where('deleted_at',0)->get(),
@@ -888,8 +885,11 @@ class AuthController extends Controller
     }
 
     public function myProfile(Request $post) {
-        $this->syncPushTokenFromRequest($post, (int) $post->user_id);
-        $user = DB::table('users')->where("id",$post->user_id)->first();
+        $userId = $this->resolveLoggedInAppUserId($post);
+        $this->syncPushTokenFromRequest($post, $userId);
+        // syncPushToken may merge body — re-resolve so stale user_id cannot win.
+        $userId = $this->resolveLoggedInAppUserId($post);
+        $user = DB::table('users')->where("id", $userId)->first();
         if($user){
             $walletBal = round((float) ($user->wallet_balance ?? 0), 2);
             return response()->json(array(
@@ -1168,13 +1168,11 @@ class AuthController extends Controller
     {
         $json = json_decode($post->getContent(), true);
         if (is_array($json)) {
+            unset($json['user_id'], $json['id'], $json['login_key']);
             $post->merge($json);
         }
         $this->normalizeAppLoginFields($post);
-        $userId = (int) $post->user_id;
-        if ($userId <= 0 && $post->filled('login_key')) {
-            $userId = (int) DB::table('users')->where('login_key', $post->login_key)->value('id');
-        }
+        $userId = $this->resolveLoggedInAppUserId($post);
         $token = \helpers::extractPushTokenFromRequest($post);
         if ($token && $userId > 0) {
             \helpers::saveUserPushToken($userId, $token);
@@ -1193,14 +1191,12 @@ class AuthController extends Controller
     {
         $json = json_decode($post->getContent(), true);
         if (is_array($json)) {
+            unset($json['user_id'], $json['id'], $json['login_key']);
             $post->merge($json);
         }
         $this->normalizeAppLoginFields($post);
 
-        $userId = (int) $post->input('user_id');
-        if ($userId <= 0 && $post->filled('login_key')) {
-            $userId = (int) DB::table('users')->where('login_key', $post->login_key)->value('id');
-        }
+        $userId = $this->resolveLoggedInAppUserId($post);
         if ($userId <= 0) {
             return response()->json(['type' => 'error', 'message' => 'user_id or login_key is required.'], 200);
         }
@@ -1217,13 +1213,11 @@ class AuthController extends Controller
     {
         $json = json_decode($post->getContent(), true);
         if (is_array($json)) {
+            unset($json['user_id'], $json['id'], $json['login_key']);
             $post->merge($json);
         }
 
-        $userId = (int) $post->input('user_id');
-        if ($userId <= 0 && $post->filled('login_key')) {
-            $userId = (int) DB::table('users')->where('login_key', $post->login_key)->value('id');
-        }
+        $userId = $this->resolveLoggedInAppUserId($post);
         if ($userId <= 0) {
             return response()->json([
                 'type' => 'error',
@@ -1380,11 +1374,52 @@ class AuthController extends Controller
             }
             $json = json_decode($post->getContent(), true);
             if (is_array($json)) {
+                // Never let request body overwrite middleware auth identity.
+                unset($json['user_id'], $json['id'], $json['login_key']);
                 $post->merge($json);
             }
             \helpers::saveUserPushToken($userId, \helpers::extractPushTokenFromRequest($post));
         } catch (\Throwable $e) {
         }
+    }
+
+    /**
+     * Always prefer login_key over client user_id (stale id caused wrong wallet).
+     */
+    private function resolveLoggedInAppUserId(Request $post): int
+    {
+        $userId = 0;
+        if ($post->filled('login_key')) {
+            $userId = (int) DB::table('users')
+                ->where('login_key', $post->login_key)
+                ->whereNotIn('role_id', [1, 2])
+                ->value('id');
+        }
+        if ($userId <= 0) {
+            $userId = (int) $post->input('user_id');
+        }
+        if ($userId > 0) {
+            $post->merge(['user_id' => $userId]);
+        }
+
+        return $userId;
+    }
+
+    private function isMasterDistributorRole(int $roleId): bool
+    {
+        $roleName = '';
+        try {
+            if (Schema::hasTable('roles')) {
+                $roleName = trim((string) DB::table('roles')->where('id', $roleId)->value('role_name'));
+            }
+        } catch (\Throwable $e) {
+            $roleName = '';
+        }
+        if ($roleName !== '') {
+            return strcasecmp($roleName, 'Master Distributor') === 0;
+        }
+
+        return $roleId === 4;
     }
 
     private function normalizeAppLoginFields(Request $post): void
