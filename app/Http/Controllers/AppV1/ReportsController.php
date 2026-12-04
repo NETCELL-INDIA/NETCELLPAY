@@ -73,6 +73,22 @@ class ReportsController extends Controller
             if ($post->filled('req_order_id')) {
                 $query->where('reports.request_order_id', $post->req_order_id);
             }
+            $statusRaw = strtolower(trim((string) $post->input('status', '')));
+            if ($statusRaw !== '' && $statusRaw !== 'all') {
+                $statusMap = [
+                    'success' => 'Success',
+                    'pending' => 'Pending',
+                    'failed' => 'Failed',
+                    'fail' => 'Failed',
+                    'refund' => 'Success',
+                    'refunded' => 'Success',
+                ];
+                if (isset($statusMap[$statusRaw])) {
+                    $query->where('reports.status', $statusMap[$statusRaw]);
+                } elseif (in_array(ucfirst($statusRaw), ['Success', 'Pending', 'Failed'], true)) {
+                    $query->where('reports.status', ucfirst($statusRaw));
+                }
+            }
 
             $start = ($page - 1) * $limit;
             $list = $query->orderBy('reports.id', 'DESC')->offset($start)->limit($limit)->get();
@@ -360,6 +376,18 @@ class ReportsController extends Controller
             if ($post->filled('req_order_id')) {
                 $query->where('reports.request_order_id', $post->req_order_id);
             }
+            $txnType = strtolower(trim((string) $post->input('transaction_type', $post->input('txn_type', ''))));
+            if ($txnType !== '' && $txnType !== 'all') {
+                if (in_array($txnType, ['refund', 'refunded'], true)) {
+                    $query->where('reports.transaction_type', 'Refund');
+                } elseif (in_array($txnType, ['commission', 'profit'], true)) {
+                    $query->whereIn('reports.transaction_type', ['Commission', 'Reverse Commission']);
+                } elseif (in_array($txnType, ['receive', 'received', 'money received', 'receive money'], true)) {
+                    $query->whereIn('reports.transaction_type', ['Receive Money', 'Upi Add Money']);
+                } else {
+                    $query->where('reports.transaction_type', 'like', '%'.$post->input('transaction_type').'%');
+                }
+            }
 
             $start = ($page - 1) * $limit;
             $list = $query->orderBy('reports.id', 'DESC')->offset($start)->limit($limit)->get();
@@ -540,31 +568,21 @@ class ReportsController extends Controller
 
     public function fetchAllFundRequest(Request $post)
     {
-
-        $rules = array(
-            'page' => 'required|numeric',
-            'limit' => 'required|numeric',
-        );
-
-        $validator = \Validator::make($post->all(), array_reverse($rules));
-        if ($validator->fails()) {
-            foreach ($validator->errors()->messages() as $key => $value) {
-                $error = $value[0];
-            }
-            return response()->json(array(
-                'type' => 'error',  
-                'message' => $error
-            ));
+        $this->mergeJsonBody($post);
+        $userId = $this->resolveAppUserId($post);
+        if ($userId <= 0) {
+            return response()->json([
+                'type' => 'error',
+                'message' => 'user_id or login_key is required.',
+            ]);
         }
 
-        if($post->from_date){
-            $from_date = $post->from_date." 00:00:00";
-            $to_date = $post->to_date." 23:59:59";
-        }else{
-            $from_date = Carbon::today()->format('Y-m-d')." 00:00:00";
-            $to_date = Carbon::today()->format('Y-m-d')." 23:59:59";
-            $table = "fund_requests";
-        } 
+        [$page, $limit] = $this->resolveAppPaging($post, 50, 200);
+        [$from_date, $to_date] = $this->resolveAppDateRange(
+            $post->input('from_date'),
+            $post->input('to_date'),
+            30
+        ); 
         
         $query = DB::table('fund_requests')
         ->select(
@@ -595,29 +613,13 @@ class ReportsController extends Controller
         )
         ->leftJoin('users as d','d.id','=','fund_requests.decision_by')
         ->leftJoin('banks as b','b.id','=','fund_requests.bank_id')
-        ->where('fund_requests.user_id', $post->user_id)->whereBetween('fund_requests.created_at', [$from_date,$to_date])
+        ->where('fund_requests.user_id', $userId)->whereBetween('fund_requests.created_at', [$from_date,$to_date])
         ;
 
-        if($post->page){
-            $page = $post->page; 
-        }else{
-            $page = 1; 
-        }
-
-        if($post->limit){
-            if($post->limit <= 50){
-                $limit = $post->limit; 
-            }else{
-                $limit = 10;  
-            }
-        }else{
-            $limit = 10; 
-        }
-
-        if($post->order_id != ""){
+        if ($post->filled('order_id')) {
             $query->where('fund_requests.order_id', $post->order_id);
         }
-        $start= ($page-1) * $limit;
+        $start = ($page - 1) * $limit;
 
 
 
@@ -633,6 +635,81 @@ class ReportsController extends Controller
     }
 
 
+
+    public function fetchAllBanking(Request $post)
+    {
+        try {
+            $this->mergeJsonBody($post);
+
+            $userId = $this->resolveAppUserId($post);
+            if ($userId <= 0) {
+                return response()->json([
+                    'type' => 'error',
+                    'message' => 'user_id or login_key is required.',
+                ], 200);
+            }
+
+            [$page, $limit] = $this->resolveAppPaging($post, 50, 200);
+            [$from_date, $to_date] = $this->resolveAppDateRange(
+                $post->input('from_date'),
+                $post->input('to_date'),
+                30
+            );
+
+            $types = [
+                'Bill Payment', 'Bill Pay', 'Money Transfer', 'DMT', 'AEPS',
+                'Banking', 'Upi Add Money', 'Add Money', 'MATM', 'CMS',
+            ];
+
+            $query = DB::table('reports')
+                ->select(
+                    'reports.id',
+                    'reports.number',
+                    'reports.amount',
+                    'reports.status',
+                    'reports.closing_balance',
+                    'reports.provider_id',
+                    'reports.total_amount',
+                    'reports.order_id',
+                    'reports.operator_id',
+                    'reports.opening_balance',
+                    'reports.commission',
+                    'reports.transaction_type',
+                    'reports.remark',
+                    'reports.created_at',
+                    'reports.transaction_date'
+                )
+                ->where('reports.user_id', $userId)
+                ->whereBetween('reports.created_at', [$from_date, $to_date])
+                ->where(function ($q) use ($types) {
+                    $q->whereIn('reports.transaction_type', $types);
+                    foreach (['bill', 'dmt', 'aeps', 'banking', 'upi', 'money transfer'] as $like) {
+                        $q->orWhere('reports.transaction_type', 'like', '%'.$like.'%');
+                    }
+                });
+
+            if ($post->filled('number')) {
+                $query->where('reports.number', $post->number);
+            }
+            if ($post->filled('order_id')) {
+                $query->where('reports.order_id', $post->order_id);
+            }
+
+            $start = ($page - 1) * $limit;
+            $list = $query->orderBy('reports.id', 'DESC')->offset($start)->limit($limit)->get();
+
+            return response()->json([
+                'type' => 'success',
+                'message' => 'Banking reports fetched successfully',
+                'data' => $list,
+            ], 200);
+        } catch (\Throwable $e) {
+            return response()->json([
+                'type' => 'error',
+                'message' => 'Unable to fetch banking reports. Please try again.',
+            ], 200);
+        }
+    }
 
     function daybookReports(Request $post)
     {
@@ -700,12 +777,15 @@ class ReportsController extends Controller
                     + (float) $Report_Parent_Commission->sum('amount')
                     - (float) $Report_Parent_Reverse_Commission->sum('amount'),
                 'rc_complaint_hit' => (int) $Total_Complaints_Count,
-                'wallet_balance' => (float) ($user->wallet_balance ?? 0),
+                'balance' => round((float) ($user->wallet_balance ?? 0), 2),
+                'wallet_balance' => round((float) ($user->wallet_balance ?? 0), 2),
             ];
 
             return response()->json([
                 'type' => 'success',
                 'message' => 'Fetch Successfuly.',
+                'balance' => $data_n['balance'],
+                'wallet_balance' => $data_n['wallet_balance'],
                 'data' => $data_n,
             ], 200);
         } catch (\Throwable $e) {

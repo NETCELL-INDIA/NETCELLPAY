@@ -891,9 +891,12 @@ class AuthController extends Controller
         $this->syncPushTokenFromRequest($post, (int) $post->user_id);
         $user = DB::table('users')->where("id",$post->user_id)->first();
         if($user){
+            $walletBal = round((float) ($user->wallet_balance ?? 0), 2);
             return response()->json(array(
                 'type' => "success",  
                 'message' => "Fatch Successfuly.",
+                'balance' => $walletBal,
+                'wallet_balance' => $walletBal,
                 'data' => [
                     'user_id' => $user->id,
                     'first_name' => $user->first_name,
@@ -905,6 +908,8 @@ class AuthController extends Controller
                     'state' => $user->state,
                     'city' => $user->city,
                     'outlet_name' => $user->outlet_name,
+                    'balance' => $walletBal,
+                    'wallet_balance' => $walletBal,
                 ]
             ));
         }else{

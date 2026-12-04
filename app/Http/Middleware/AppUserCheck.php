@@ -6,6 +6,7 @@ use App\Services\SystemSettingService;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+
 class AppUserCheck
 {
     private const GUEST_PATHS = [
@@ -35,32 +36,38 @@ class AppUserCheck
         $isGuestPath = in_array(trim($post->path(), '/'), self::GUEST_PATHS, true);
         $hasLogin = $post->filled('login_key') || $post->filled('user_id');
 
-        if (SystemSettingService::isOn('app_without_login') && $isGuestPath && !$hasLogin) {
+        if (SystemSettingService::isOn('app_without_login') && $isGuestPath && ! $hasLogin) {
             return $next($post);
         }
 
-        $rules = array(
+        $validator = \Validator::make($post->all(), [
             'login_key' => 'required',
-            'user_id' => 'required',
-        );
-
-        $validator = \Validator::make($post->all(), array_reverse($rules));
+        ]);
         if ($validator->fails()) {
-            $error = $validator->errors()->first() ?: 'Validation failed';
-
             return response()->json([
                 'type' => 'error',
-                'message' => $error,
+                'message' => $validator->errors()->first() ?: 'Validation failed',
             ]);
         }
-        $user = DB::table('users')->where("login_key",$post->login_key)->where("id",$post->user_id)->whereNotIn("role_id",[1,2])->first();
-        if(!$user){
-            return response()->json(array(
-                'type' => 'error',  
-                'message' => "invaild login details"
-            )); 
+
+        // login_key is source of truth. Do NOT require matching client user_id
+        // (stale user_id was blocking /home and showing old/zero wallet).
+        $user = DB::table('users')
+            ->where('login_key', $post->login_key)
+            ->whereNotIn('role_id', [1, 2])
+            ->first();
+        if (! $user) {
+            return response()->json([
+                'type' => 'error',
+                'message' => 'invaild login details',
+            ]);
         }
-        // //return "shiba";
+
+        // Fix user_id only. Never overwrite `id` — fund-transfer uses `id` as recipient.
+        $post->merge([
+            'user_id' => (int) $user->id,
+        ]);
+
         return $next($post);
     }
 }

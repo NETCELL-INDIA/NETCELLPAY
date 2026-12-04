@@ -2928,7 +2928,10 @@ class helpers
             'type' => 'success',
             'message' => 'Fund Transfer Successfully',
             'order_id' => $orderId,
+            'balance' => $fromClosing,
             'wallet_balance' => $fromClosing,
+            'receiver_wallet_balance' => $toClosing,
+            'receiver_balance' => $toClosing,
         ];
     }
 
