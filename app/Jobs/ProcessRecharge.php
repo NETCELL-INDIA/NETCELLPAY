@@ -311,6 +311,11 @@ class ProcessRecharge implements ShouldQueue
                             }
                         }
                         if ($mapped) {
+                            $msg = $data['remark'] ?? $data['Message'] ?? $data['message'] ?? '';
+                            // Resend / unsettled previous txn: keep Pending, never Failed+refund.
+                            if (\helpers::supplierSaysCheckHistoryBeforeRetry((string) $msg.' '.(string) $actual)) {
+                                $mapped = 'Pending';
+                            }
                             $update['status'] = $mapped;
                             $opId = \helpers::sanitizeOperatorId(\helpers::apiArrayGet($data, $api_details->operator_id_value) ?? '');
                             $apiOpId = \helpers::sanitizeOperatorId(\helpers::apiArrayGet($data, $api_details->order_id_value) ?? '');
@@ -324,7 +329,6 @@ class ProcessRecharge implements ShouldQueue
                             }
                             $update['operator_id'] = $opId;
                             $update['api_operator_id'] = $apiOpId;
-                            $msg = $data['remark'] ?? $data['Message'] ?? $data['message'] ?? '';
                             $ec = trim((string) ($data['ec'] ?? $data['EC'] ?? ''));
                             if ($ec !== '' && $mapped === 'Failed') {
                                 $msg = trim($msg.' EC '.$ec);
@@ -357,6 +361,8 @@ class ProcessRecharge implements ShouldQueue
                                 if (\helpers::isApiPartnerPath($report->path ?? '')) {
                                     $update['callback_status'] = 0;
                                 }
+                            } elseif ($mapped === 'Pending' && \helpers::supplierSaysCheckHistoryBeforeRetry((string) $msg)) {
+                                $update['remark'] = $this->service.' Pending For Rs. '.$report->total_amount.' Number '.$report->number.'. Check history before retrying.';
                             }
                         }
                     }

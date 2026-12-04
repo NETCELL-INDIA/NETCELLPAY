@@ -1064,20 +1064,51 @@ class helpers
         return (int) $api->{$column} === 1;
     }
 
+    /**
+     * Supplier blocked a resend because an earlier txn for this number is still unsettled.
+     * Must stay Pending — never Failed/refund — until status API/callback confirms.
+     */
+    public static function supplierSaysCheckHistoryBeforeRetry($text): bool
+    {
+        $text = strtolower(trim((string) $text));
+        if ($text === '') {
+            return false;
+        }
+        if (str_contains($text, 'previous transaction status could not be verified')) {
+            return true;
+        }
+        if (str_contains($text, 'could not be verified') && str_contains($text, 'history')) {
+            return true;
+        }
+        if (str_contains($text, 'check history') && (str_contains($text, 'retry') || str_contains($text, 'retra'))) {
+            return true;
+        }
+
+        return false;
+    }
+
+    public static function supplierPayloadMessageBlob($payload): string
+    {
+        if (! is_array($payload)) {
+            return is_string($payload) ? $payload : '';
+        }
+        $responseText = $payload['response'] ?? '';
+        if (is_array($responseText)) {
+            $responseText = '';
+        }
+
+        return trim((string) $responseText.' '.($payload['message'] ?? $payload['Message'] ?? $payload['msg'] ?? $payload['remark'] ?? $payload['error'] ?? ''));
+    }
+
     public static function isHardApiReject($actual, $payload = null): bool
     {
         $status = strtolower(trim((string) $actual));
-        $msg = '';
-        if (is_array($payload)) {
-            $responseText = $payload['response'] ?? '';
-            if (is_array($responseText)) {
-                $responseText = '';
-            }
-            $msg = strtolower(trim((string) $responseText.' '.($payload['message'] ?? $payload['Message'] ?? $payload['msg'] ?? $payload['error'] ?? '')));
-        } elseif (is_string($payload)) {
-            $msg = strtolower($payload);
-        }
+        $msg = strtolower(self::supplierPayloadMessageBlob($payload));
         if (self::mroboticsSessionMessage($msg.' '.$status)) {
+            return false;
+        }
+        // Unsettled previous txn — not a hard reject / refund signal.
+        if (self::supplierSaysCheckHistoryBeforeRetry($msg.' '.$status)) {
             return false;
         }
         if ($msg !== '') {
@@ -1106,7 +1137,11 @@ class helpers
             if (! is_string($responseText)) {
                 $responseText = '';
             }
-            if (self::mroboticsSessionMessage($responseText.' '.(string) $actual)) {
+            $blob = self::supplierPayloadMessageBlob($payload).' '.(string) $actual;
+            if (self::mroboticsSessionMessage($blob)) {
+                return 'Pending';
+            }
+            if (self::supplierSaysCheckHistoryBeforeRetry($blob)) {
                 return 'Pending';
             }
             if (self::isMroboticsApi($api) && ($robo = self::mroboticsOutcome($payload))) {

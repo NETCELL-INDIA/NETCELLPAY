@@ -599,35 +599,34 @@ class RechargeController extends Controller
             ->first();
 
         if ($inProgress) {
-            $ageSeconds = Carbon::now()->diffInSeconds(Carbon::parse($inProgress->created_at));
-
-            // Stuck Pending/Processing (>45s): reset and re-trigger on the same report.
-            if ($ageSeconds >= 45 && !empty($inProgress->api_id)) {
-                if (in_array($inProgress->status, ['Pending', 'Under Process', 'Under Proces', 'Processing'], true)) {
-                    DB::table('reports')->where('id', $inProgress->id)->update([
-                        'status' => 'Pending',
-                        'updated_at' => Carbon::now(),
-                    ]);
+            // Never resend recharge API on retailer retry — that triggers supplier
+            // "previous transaction status could not be verified". Status-check only.
+            if (! empty($inProgress->api_id)) {
+                try {
+                    \App\Services\PendingRechargeStatusService::checkOne((int) $inProgress->id);
+                } catch (\Throwable $e) {
                 }
-                \helpers::RunApi($inProgress->api_id, $inProgress->provider_id, $inProgress->id, 'Recharge');
             }
+
+            $fresh = DB::table('reports')->where('id', $inProgress->id)->first() ?: $inProgress;
+            $status = (string) ($fresh->status ?? 'Pending');
+            $pendingStill = in_array($status, ['Pending', 'Under Process', 'Under Proces', 'Processing'], true);
+            $msg = $pendingStill
+                ? 'Previous transaction is still pending. Please check history before retrying.'
+                : \helpers::retailerRechargeMessage($status, $fresh->total_amount, $fresh->number, $fresh->transaction_type ?? 'Recharge');
 
             return response()->json([
                 'type' => 'success',
-                'status' => $inProgress->status,
-                'id' => $inProgress->id,
-                'order_id' => $inProgress->order_id,
-                'amount' => $inProgress->total_amount,
-                'number' => $inProgress->number,
-                'operator_id' => $inProgress->operator_id ?? '',
-                'remark' => $ageSeconds >= 45 && $inProgress->status === 'Pending'
-                    ? 'Retrying recharge. Check report for final status.'
-                    : 'Transaction already in progress. Check report for final status.',
-                'message' => $ageSeconds >= 45 && $inProgress->status === 'Pending'
-                    ? 'Retrying recharge. Check report for final status.'
-                    : 'Transaction already in progress. Check report for final status.',
-                'commission' => $inProgress->commission ?? 0,
-                'date_time' => $inProgress->created_at,
+                'status' => $status,
+                'id' => $fresh->id,
+                'order_id' => $fresh->order_id,
+                'amount' => $fresh->total_amount,
+                'number' => $fresh->number,
+                'operator_id' => $fresh->operator_id ?? '',
+                'remark' => $msg,
+                'message' => $msg,
+                'commission' => $fresh->commission ?? 0,
+                'date_time' => $fresh->created_at,
             ]);
         }
 
