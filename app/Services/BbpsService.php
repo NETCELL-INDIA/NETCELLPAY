@@ -146,29 +146,39 @@ class BbpsService
         $out = ['recharge' => [], 'bbps' => []];
 
         foreach ($catalog['recharge'] ?? [] as $svc) {
-            $providers = DB::table('providers')
-                ->where('service_id', $svc['id'])
+            $providers = \helpers::providersForApp((int) $svc['id'])
                 ->where('status', 1)
-                ->where('deleted_at', 0)
-                ->orderBy('provider_name')
-                ->get(['id', 'provider_name', 'provider_logo', 'service_id']);
+                ->values()
+                ->map(function ($row) {
+                    return (object) [
+                        'id' => $row->id,
+                        'provider_name' => $row->provider_name,
+                        'provider_logo' => $row->provider_logo ?? null,
+                        'service_id' => $row->service_id,
+                    ];
+                });
 
             $out['recharge'][] = array_merge($svc, [
-                'providers' => \helpers::decorateProviderLogos($providers),
+                'providers' => $providers,
                 'provider_count' => $providers->count(),
             ]);
         }
 
         foreach ($catalog['bbps'] ?? [] as $svc) {
-            $providers = DB::table('providers')
-                ->where('service_id', $svc['id'])
+            $providers = \helpers::providersForApp((int) $svc['id'])
                 ->where('status', 1)
-                ->where('deleted_at', 0)
-                ->orderBy('provider_name')
-                ->get(['id', 'provider_name', 'provider_logo', 'service_id']);
+                ->values()
+                ->map(function ($row) {
+                    return (object) [
+                        'id' => $row->id,
+                        'provider_name' => $row->provider_name,
+                        'provider_logo' => $row->provider_logo ?? null,
+                        'service_id' => $row->service_id,
+                    ];
+                });
 
             $out['bbps'][] = array_merge($svc, [
-                'providers' => \helpers::decorateProviderLogos($providers),
+                'providers' => $providers,
                 'provider_count' => $providers->count(),
             ]);
         }

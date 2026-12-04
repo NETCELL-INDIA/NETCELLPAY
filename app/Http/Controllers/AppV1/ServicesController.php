@@ -33,32 +33,53 @@ class ServicesController extends Controller
             return response()->json(['type' => 'error', 'message' => $validator->errors()->first()]);
         }
 
-        $providers = DB::table('providers')
-            ->where('service_id', (int) $post->service_id)
+        // Use providersForApp so deleted_at NULL rows are included (deleted_at=0 hid DTH).
+        $providers = \helpers::providersForApp((int) $post->service_id)
             ->where('status', 1)
-            ->where('deleted_at', 0)
-            ->orderBy('provider_name')
-            ->get(['id', 'provider_name', 'provider_logo', 'service_id']);
+            ->values()
+            ->map(function ($row) {
+                return (object) [
+                    'id' => $row->id,
+                    'provider_name' => $row->provider_name,
+                    'provider_logo' => $row->provider_logo ?? null,
+                    'service_id' => $row->service_id,
+                ];
+            });
 
         return response()->json([
             'type' => 'success',
             'message' => 'Providers loaded.',
-            'data' => \helpers::decorateProviderLogos($providers),
+            'data' => $providers,
         ]);
     }
 
     public function billParams(Request $post)
     {
+        // App sends login_key/user_id (no web session). Align with website controller.
+        if ($post->filled('user_id')) {
+            \Session::put('user_id', (int) $post->user_id);
+        }
+        if (!$post->filled('id') && $post->filled('provider_id')) {
+            $post->merge(['id' => $post->provider_id]);
+        }
+
         return app(BillPaymentsController::class)->fetchProviderParams($post);
     }
 
     public function billFetch(Request $post)
     {
+        if ($post->filled('user_id')) {
+            \Session::put('user_id', (int) $post->user_id);
+        }
+
         return app(BillPaymentsController::class)->fetchBill($post);
     }
 
     public function billPay(Request $post)
     {
+        if ($post->filled('user_id')) {
+            \Session::put('user_id', (int) $post->user_id);
+        }
         $post->merge([
             'transaction_type' => 'Bill Pay',
         ]);
