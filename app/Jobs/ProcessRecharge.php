@@ -311,9 +311,10 @@ class ProcessRecharge implements ShouldQueue
                             }
                         }
                         if ($mapped) {
-                            $msg = $data['remark'] ?? $data['Message'] ?? $data['message'] ?? '';
+                            $msg = $data['remark'] ?? $data['Message'] ?? $data['message'] ?? $data['response'] ?? '';
+                            $blob = \helpers::supplierPayloadMessageBlob($data).' '.(string) $actual.' '.($robo['reason'] ?? '');
                             // Resend / unsettled previous txn: keep Pending, never Failed+refund.
-                            if (\helpers::supplierSaysCheckHistoryBeforeRetry((string) $msg.' '.(string) $actual)) {
+                            if (\helpers::supplierSaysCheckHistoryBeforeRetry($blob)) {
                                 $mapped = 'Pending';
                             }
                             $update['status'] = $mapped;
@@ -333,6 +334,7 @@ class ProcessRecharge implements ShouldQueue
                             if ($ec !== '' && $mapped === 'Failed') {
                                 $msg = trim($msg.' EC '.$ec);
                             }
+                            $checkHistory = \helpers::supplierSaysCheckHistoryBeforeRetry($blob);
                             if ($robo) {
                                 if ($robo['provider_txn'] !== '') {
                                     $update['operator_id'] = \helpers::sanitizeOperatorId($robo['provider_txn']);
@@ -340,14 +342,18 @@ class ProcessRecharge implements ShouldQueue
                                 if ($robo['tnx_id'] !== '') {
                                     $update['api_operator_id'] = \helpers::sanitizeOperatorId($robo['tnx_id']);
                                 }
-                                $prefix = $robo['session']
-                                    ? 'MRobotics session expired. Contact MRobotics to login again.'
-                                    : ($mapped === 'Success'
-                                        ? $this->service.' Successful For Rs. '.$report->total_amount.' Number '.$report->number
-                                        : ($mapped === 'Failed'
-                                            ? $this->service.' Failed For Rs. '.$report->total_amount.' Number '.$report->number
-                                            : $this->service.' Pending For Rs. '.$report->total_amount.' Number '.$report->number));
-                                $update['remark'] = \helpers::mroboticsRemark($prefix, $robo);
+                                if ($checkHistory) {
+                                    $update['remark'] = $this->service.' Pending For Rs. '.$report->total_amount.' Number '.$report->number.'. Waiting for previous confirmation.';
+                                } else {
+                                    $prefix = $robo['session']
+                                        ? 'MRobotics session expired. Contact MRobotics to login again.'
+                                        : ($mapped === 'Success'
+                                            ? $this->service.' Successful For Rs. '.$report->total_amount.' Number '.$report->number
+                                            : ($mapped === 'Failed'
+                                                ? $this->service.' Failed For Rs. '.$report->total_amount.' Number '.$report->number
+                                                : $this->service.' Pending For Rs. '.$report->total_amount.' Number '.$report->number));
+                                    $update['remark'] = \helpers::mroboticsRemark($prefix, $robo);
+                                }
                                 if ($robo['session']) {
                                     \helpers::alertMroboticsSession($report, $robo['reason']);
                                 }
@@ -355,14 +361,14 @@ class ProcessRecharge implements ShouldQueue
                                     $update['callback_status'] = 0;
                                 }
                             } elseif ($mapped === 'Success') {
-                                $update['remark'] = trim($this->service . ' Successful For Rs. ' . $report->total_amount . ' Number ' . $report->number . ($msg ? ' - ' . $msg : ''));
+                                $update['remark'] = trim($this->service . ' Successful For Rs. ' . $report->total_amount . ' Number ' . $report->number . ($msg && ! $checkHistory ? ' - ' . $msg : ''));
                             } elseif ($mapped === 'Failed') {
-                                $update['remark'] = trim($this->service . ' Failed For Rs. ' . $report->total_amount . ' Number ' . $report->number . ($msg ? ' - ' . $msg : ''));
+                                $update['remark'] = trim($this->service . ' Failed For Rs. ' . $report->total_amount . ' Number ' . $report->number . ($msg && ! $checkHistory ? ' - ' . $msg : ''));
                                 if (\helpers::isApiPartnerPath($report->path ?? '')) {
                                     $update['callback_status'] = 0;
                                 }
-                            } elseif ($mapped === 'Pending' && \helpers::supplierSaysCheckHistoryBeforeRetry((string) $msg)) {
-                                $update['remark'] = $this->service.' Pending For Rs. '.$report->total_amount.' Number '.$report->number.'. Check history before retrying.';
+                            } elseif ($mapped === 'Pending' && $checkHistory) {
+                                $update['remark'] = $this->service.' Pending For Rs. '.$report->total_amount.' Number '.$report->number.'. Waiting for previous confirmation.';
                             }
                         }
                     }

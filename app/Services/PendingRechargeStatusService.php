@@ -134,6 +134,17 @@ class PendingRechargeStatusService
         $robo = (\helpers::isMroboticsApi($api, $url) || \helpers::isMroboticsPayload($data))
             ? \helpers::mroboticsOutcome($data)
             : null;
+        $blob = \helpers::supplierPayloadMessageBlob($data).' '.(string) $actual.' '.($robo['reason'] ?? '');
+        if (\helpers::supplierSaysCheckHistoryBeforeRetry($blob)) {
+            DB::table('reports')->where('id', $id)->update([
+                'status' => 'Pending',
+                'remark' => 'Waiting for previous confirmation. Check history. Do not retry.',
+                'updated_at' => Carbon::now(),
+                'status_checked_at' => Carbon::now(),
+            ]);
+
+            return ['ok' => true, 'id' => $id, 'status' => 'Pending', 'message' => 'Supplier still shows pending'];
+        }
         if ($robo) {
             if ($robo['session']) {
                 \helpers::alertMroboticsSession($report, $robo['reason']);

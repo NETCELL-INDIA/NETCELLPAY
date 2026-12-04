@@ -305,14 +305,52 @@ class SystemSettingService
         return null;
     }
 
+    /**
+     * Recent Pending (any amount) or Failed "check history" hold on this number.
+     * A new order_id still hits the same supplier lock.
+     */
+    public static function rechargeHoldReport($userId, $number, $providerId): ?object
+    {
+        $minutes = max(0, (int) self::get('interval_recharge_minute', 30));
+        $holdMinutes = max($minutes > 0 ? $minutes : 30, 30);
+        $number = trim((string) $number);
+        if ($number === '' || (int) $userId <= 0) {
+            return null;
+        }
+
+        return DB::table('reports')
+            ->where('user_id', $userId)
+            ->where('number', $number)
+            ->where('provider_id', $providerId)
+            ->where('created_at', '>=', Carbon::now()->subMinutes($holdMinutes))
+            ->where(function ($q) {
+                $q->whereIn('status', ['Pending', 'Under Process', 'Under Proces', 'Processing'])
+                    ->orWhere(function ($q2) {
+                        $q2->whereIn('status', ['Failed', 'Failure', 'Refund', 'Refunded', 'Refund Reverse'])
+                            ->where(function ($q3) {
+                                $q3->where('remark', 'like', '%could not be verified%')
+                                    ->orWhere('remark', 'like', '%check history%')
+                                    ->orWhere('remark', 'like', '%Check history before retrying%');
+                            });
+                    });
+            })
+            ->orderByDesc('id')
+            ->first();
+    }
+
     public static function rechargeRepeatMessage($userId, $number, $amount, $providerId): ?string
     {
         $minutes = max(0, (int) self::get('interval_recharge_minute', 30));
+        $amount = (float) $amount;
+
+        if (self::rechargeHoldReport($userId, $number, $providerId)) {
+            return 'This number already has a recharge waiting for confirmation. Please check history. Do not retry until it shows Success or Failed.';
+        }
+
         if ($minutes <= 0) {
             return null;
         }
 
-        $amount = (float) $amount;
         $exists = DB::table('reports')
             ->where('user_id', $userId)
             ->where('number', $number)

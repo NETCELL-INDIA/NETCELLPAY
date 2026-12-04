@@ -678,6 +678,10 @@ class helpers
             return null;
         }
         $remark = strtolower(trim((string) ($data['remark'] ?? $data['message'] ?? $data['Message'] ?? '')));
+        $blob = self::supplierPayloadMessageBlob($data).' '.(string) $actual;
+        if (self::supplierSaysCheckHistoryBeforeRetry($blob)) {
+            return 'Pending';
+        }
         if (preg_match('/not found|invalid req|no record|no transaction|does not exist|no recharge/', $remark)) {
             return 'Pending';
         }
@@ -903,8 +907,14 @@ class helpers
         } elseif (in_array($statusWord, ['success', 'successful', 'successfull'], true)) {
             $status = 'Success';
         } elseif (in_array($statusWord, ['failure', 'failed', 'fail'], true)) {
-            $status = 'Failed';
-            $final = true;
+            // Unsettled previous txn on this number — not a real failure/refund.
+            if (self::supplierSaysCheckHistoryBeforeRetry($reason.' '.$statusWord)) {
+                $status = 'Pending';
+                $final = false;
+            } else {
+                $status = 'Failed';
+                $final = true;
+            }
         }
 
         return [
@@ -921,7 +931,8 @@ class helpers
     public static function mroboticsRemark(string $prefix, array $outcome): string
     {
         $parts = [];
-        if (($outcome['reason'] ?? '') !== '') {
+        // Never echo supplier "check history / could not be verified" text to retailers.
+        if (($outcome['reason'] ?? '') !== '' && ! self::supplierSaysCheckHistoryBeforeRetry((string) $outcome['reason'])) {
             $parts[] = $outcome['reason'];
         }
         if (($outcome['tnx_id'] ?? '') !== '') {
@@ -1170,6 +1181,9 @@ class helpers
 
     public static function mapApiCallbackStatus($api, $actual): string
     {
+        if (self::supplierSaysCheckHistoryBeforeRetry((string) $actual)) {
+            return 'Pending';
+        }
         if (self::apiValueMatches($actual, $api->callback_success_value ?? '')
             || self::apiValueMatches($actual, $api->success_value ?? '')) {
             return 'Success';

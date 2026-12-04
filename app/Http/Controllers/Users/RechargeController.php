@@ -579,6 +579,40 @@ class RechargeController extends Controller
             }
         }
 
+        // Same number may still be locked at supplier after Failed/"check history".
+        // Never create a new order_id until that hold clears — status-check only.
+        $hold = \App\Services\SystemSettingService::rechargeHoldReport($user->id, $post->number, $post->provider_id);
+        if ($hold) {
+            if (! empty($hold->api_id) && in_array((string) $hold->status, ['Pending', 'Under Process', 'Under Proces', 'Processing'], true)) {
+                try {
+                    \App\Services\PendingRechargeStatusService::checkOne((int) $hold->id);
+                } catch (\Throwable $e) {
+                }
+            }
+            $fresh = DB::table('reports')->where('id', $hold->id)->first() ?: $hold;
+            $status = (string) ($fresh->status ?? 'Pending');
+            $pendingStill = in_array($status, ['Pending', 'Under Process', 'Under Proces', 'Processing'], true);
+            $checkHistoryFailed = ! $pendingStill && \helpers::supplierSaysCheckHistoryBeforeRetry((string) ($fresh->remark ?? ''));
+            if ($pendingStill || $checkHistoryFailed) {
+                $msg = 'This number already has a recharge waiting for confirmation. Please check history. Do not retry until it shows Success or Failed.';
+
+                return response()->json([
+                    'type' => 'success',
+                    'status' => $pendingStill ? $status : 'Pending',
+                    'id' => $fresh->id,
+                    'order_id' => $fresh->order_id,
+                    'amount' => $fresh->total_amount,
+                    'number' => $fresh->number,
+                    'operator_id' => $fresh->operator_id ?? '',
+                    'remark' => $msg,
+                    'message' => $msg,
+                    'commission' => $fresh->commission ?? 0,
+                    'date_time' => $fresh->created_at,
+                ]);
+            }
+            // Hold cleared to real Success/Failed — fall through only if not same amount recent Success.
+        }
+
         $repeat = \App\Services\SystemSettingService::rechargeRepeatMessage($user->id, $post->number, $post->amount, $post->provider_id);
         if ($repeat) {
             return response()->json(array(
@@ -599,8 +633,7 @@ class RechargeController extends Controller
             ->first();
 
         if ($inProgress) {
-            // Never resend recharge API on retailer retry — that triggers supplier
-            // "previous transaction status could not be verified". Status-check only.
+            // Never resend recharge API on retailer retry.
             if (! empty($inProgress->api_id)) {
                 try {
                     \App\Services\PendingRechargeStatusService::checkOne((int) $inProgress->id);
@@ -612,7 +645,7 @@ class RechargeController extends Controller
             $status = (string) ($fresh->status ?? 'Pending');
             $pendingStill = in_array($status, ['Pending', 'Under Process', 'Under Proces', 'Processing'], true);
             $msg = $pendingStill
-                ? 'Previous transaction is still pending. Please check history before retrying.'
+                ? 'This number already has a recharge waiting for confirmation. Please check history. Do not retry until it shows Success or Failed.'
                 : \helpers::retailerRechargeMessage($status, $fresh->total_amount, $fresh->number, $fresh->transaction_type ?? 'Recharge');
 
             return response()->json([
