@@ -2537,14 +2537,30 @@ class RechargeReportsController extends Controller
             }
         }
 
+        $dupMeta = \App\Services\DuplicateRechargeBlockService::detailForReport($report);
+        $dupHtml = '<div class="border rounded p-3 mb-3" style="border-color:#0d6efd !important;">'
+            .'<h6 class="text-primary mb-3">Duplicate Recharge Check</h6>'
+            .'<div class="row g-2 small">'
+            .'<div class="col-md-6"><strong>Duplicate Check Status:</strong> '.e($dupMeta['duplicate_check_status']).'</div>'
+            .'<div class="col-md-6"><strong>Previous Transaction ID:</strong> '.e($dupMeta['previous_transaction_id']).'</div>'
+            .'<div class="col-md-6"><strong>Previous Recharge Date &amp; Time:</strong> '.e($dupMeta['previous_recharge_at']).'</div>'
+            .'<div class="col-md-6"><strong>Mobile Number:</strong> '.e(\App\Services\DuplicateRechargeBlockService::maskMobile((string) ($dupMeta['mobile_number'] ?? ''))).'</div>'
+            .'<div class="col-md-6"><strong>Recharge Amount:</strong> '.e((string) $dupMeta['recharge_amount']).'</div>'
+            .'<div class="col-md-6"><strong>Configured Interval:</strong> '.e((string) $dupMeta['configured_interval']).'</div>'
+            .'<div class="col-md-6"><strong>Remaining Block Time:</strong> '.e((string) $dupMeta['remaining_block_time']).'</div>'
+            .'</div></div>';
+
         if ($logs->isEmpty()) {
             return response()->json([
-                'type' => 'error',
-                'message' => 'API log not found for this recharge.',
+                'type' => 'success',
+                'message' => 'Duplicate check loaded. API log not found for this recharge.',
+                'data' => [],
+                'duplicate_check' => $dupMeta,
+                'html' => $dupHtml.'<div class="text-muted small">API log not found for this recharge.</div>',
             ]);
         }
 
-        $html = '';
+        $html = $dupHtml;
         $n = 1;
         foreach ($logs as $log) {
             $html .= $this->apiLogCardHtml($n++, $log);
@@ -2554,6 +2570,7 @@ class RechargeReportsController extends Controller
             'type' => 'success',
             'message' => 'Fetched successfully.',
             'data' => $logs,
+            'duplicate_check' => $dupMeta,
             'html' => $html,
         ]);
     }

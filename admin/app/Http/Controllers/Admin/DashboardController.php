@@ -275,6 +275,16 @@ class DashboardController extends Controller
         } catch (\Throwable $e) {
         }
 
+        $dupTotal = 0;
+        $dupToday = 0;
+        $dupLatest = [];
+        try {
+            $dupTotal = \App\Services\DuplicateRechargeBlockService::countBlocked();
+            $dupToday = \App\Services\DuplicateRechargeBlockService::countBlocked(\Carbon\Carbon::today());
+            $dupLatest = \App\Services\DuplicateRechargeBlockService::latest(5);
+        } catch (\Throwable $e) {
+        }
+
         return [
             'recharges' => $pendingRecharges,
             'complaints' => $pendingComplaints,
@@ -282,6 +292,9 @@ class DashboardController extends Controller
             'upi' => $pendingUpi,
             'refunds' => $pendingRefunds,
             'kyc' => $kycPending,
+            'duplicate_blocks_total' => $dupTotal,
+            'duplicate_blocks_today' => $dupToday,
+            'duplicate_blocks_latest' => $dupLatest,
         ];
     }
 
@@ -294,6 +307,9 @@ class DashboardController extends Controller
             'upi' => 0,
             'refunds' => 0,
             'kyc' => 0,
+            'duplicate_blocks_total' => 0,
+            'duplicate_blocks_today' => 0,
+            'duplicate_blocks_latest' => [],
         ];
     }
 

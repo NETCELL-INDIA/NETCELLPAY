@@ -4,4 +4,7 @@
         <i class="{{ $icon }}"></i>
         <input id="{{ $name }}" type="text" class="form-control" name="{{ $name }}" value="{{ $value }}">
     </div>
+    @if(!empty($hint))
+        <div class="small text-muted mt-1">{{ $hint }}</div>
+    @endif
 </div>

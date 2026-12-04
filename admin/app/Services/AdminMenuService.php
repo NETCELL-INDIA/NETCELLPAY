@@ -75,6 +75,7 @@ class AdminMenuService
                 ['key' => 'recharge_reports.amountwise', 'label' => 'Amountwise Report', 'paths' => ['admin/recharge-reports/amountwise-report']],
                 ['key' => 'recharge_reports.consumption', 'label' => 'Consumption Report', 'paths' => ['admin/recharge-reports/consumption-report']],
                 ['key' => 'recharge_reports.plan_logs', 'label' => 'Plan Logs Report', 'paths' => ['admin/recharge-reports/plan-logs-report']],
+                ['key' => 'recharge_reports.duplicate_blocks', 'label' => 'Duplicate Recharge Blocks', 'paths' => ['admin/recharge-reports/duplicate-recharge-blocks']],
             ]],
             ['key' => 'routings', 'label' => 'Routings', 'children' => [
                 ['key' => 'routings.general', 'label' => 'General Routings', 'paths' => ['admin/routings/general']],

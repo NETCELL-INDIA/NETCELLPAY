@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Services\AdminAudit;
 use App\Services\SystemSettingService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -65,12 +66,14 @@ class SystemSettingController extends Controller
 
         try {
             if ($page === 'system') {
+            $oldInterval = (string) SystemSettingService::get('interval_recharge_minute', '30');
+            $newInterval = (string) max(0, (int) $post->interval_recharge_minute);
             SystemSettingService::putMany([
                 'fund_interval_minute' => (int) $post->fund_interval_minute,
                 'min_fund_transfer' => (float) $post->min_fund_transfer,
                 'balance_alert_below' => (float) $post->balance_alert_below,
                 'wrong_login_attempt' => (int) $post->wrong_login_attempt,
-                'interval_recharge_minute' => (int) $post->interval_recharge_minute,
+                'interval_recharge_minute' => (int) $newInterval,
                 'recharge_api_timeout' => min(180, max(8, (int) $post->recharge_api_timeout)),
                 'max_fund_transfer' => (float) $post->max_fund_transfer,
                 'referral_amount' => (float) $post->referral_amount,
@@ -80,6 +83,15 @@ class SystemSettingController extends Controller
                 'user_login_method' => 'USER',
                 'admin_login_method' => strtoupper((string) $post->admin_login_method) === 'PASSWORD' ? 'PASSWORD' : 'OTP',
             ]);
+            if ($oldInterval !== $newInterval) {
+                AdminAudit::log('settings', 'interval_recharge_minute', [
+                    'ref_type' => 'system_settings',
+                    'ref_id' => 'interval_recharge_minute',
+                    'old' => ['interval_recharge_minute' => $oldInterval],
+                    'new' => ['interval_recharge_minute' => $newInterval],
+                    'remark' => 'Interval Recharge (Minute) updated'.($newInterval === '0' ? ' (disabled)' : ''),
+                ]);
+            }
         } elseif ($page === 'service') {
             $ids = $post->input('service_status', []);
             if (!is_array($ids)) {

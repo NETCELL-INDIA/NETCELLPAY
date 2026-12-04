@@ -136,7 +136,7 @@
                 @if($page === 'system')
                     <div class="ss-grid">
                         @include('admin.system-settings._field', ['name' => 'fund_interval_minute', 'label' => 'Fund Interval(Minute)', 'icon' => 'ri-time-line', 'value' => $settings['fund_interval_minute'] ?? '15'])
-                        @include('admin.system-settings._field', ['name' => 'interval_recharge_minute', 'label' => 'Interval Recharge(Minute)', 'icon' => 'ri-time-line', 'value' => $settings['interval_recharge_minute'] ?? '30'])
+                        @include('admin.system-settings._field', ['name' => 'interval_recharge_minute', 'label' => 'Interval Recharge(Minute)', 'icon' => 'ri-time-line', 'value' => $settings['interval_recharge_minute'] ?? '30', 'hint' => 'Blocks same number + same amount while Success/Pending/Processing. Set 0 to disable. FAILED retries allowed.'])
                         @include('admin.system-settings._field', ['name' => 'recharge_api_timeout', 'label' => 'Recharge API Timeout (Seconds)', 'icon' => 'ri-timer-flash-line', 'value' => $settings['recharge_api_timeout'] ?? '30'])
                         @include('admin.system-settings._field', ['name' => 'min_fund_transfer', 'label' => 'Minimum Fund Transfer', 'icon' => 'ri-money-rupee-circle-line', 'value' => $settings['min_fund_transfer'] ?? '500'])
                         @include('admin.system-settings._field', ['name' => 'max_fund_transfer', 'label' => 'Maximum Fund Transfer', 'icon' => 'ri-money-rupee-circle-line', 'value' => $settings['max_fund_transfer'] ?? '50000'])

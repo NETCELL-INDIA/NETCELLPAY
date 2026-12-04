@@ -213,33 +213,31 @@ class RechargeControllerV2 extends Controller
             } 
         }
 
-        $hold = \App\Services\SystemSettingService::rechargeHoldReport($user->id, $post->number, $post->provider_id);
-        if ($hold) {
-            $pendingStill = in_array((string) $hold->status, ['Pending', 'Under Process', 'Under Proces', 'Processing'], true);
-            $checkHistoryFailed = ! $pendingStill && \helpers::supplierSaysCheckHistoryBeforeRetry((string) ($hold->remark ?? ''));
-            if ($pendingStill || $checkHistoryFailed) {
-                $msg = 'This number already has a recharge waiting for confirmation. Please check history. Do not retry until it shows Success or Failed.';
-
-                return response()->json([
-                    'type' => 'success',
-                    'status' => $pendingStill ? $hold->status : 'Pending',
-                    'id' => $hold->id,
-                    'order_id' => $hold->order_id,
-                    'amount' => $hold->total_amount,
-                    'number' => $hold->number,
-                    'message' => $msg,
-                    'remark' => $msg,
-                ]);
+        $dup = \App\Services\DuplicateRechargeGuard::checkAndLog(
+            (int) $user->id,
+            $post->number,
+            $post->amount,
+            $post->provider_id,
+            'APP'
+        );
+        if ($dup) {
+            $wait = \App\Services\DuplicateRechargeGuard::formatWait((int) ($dup['remaining_seconds'] ?? 0));
+            $msg = (string) ($dup['message'] ?? 'Duplicate recharge blocked.');
+            if ($wait !== '0s') {
+                $msg .= ' Remaining wait: '.$wait.'.';
             }
-        }
 
-        $repeat = \App\Services\SystemSettingService::rechargeRepeatMessage($user->id, $post->number, $post->amount, $post->provider_id);
-        if ($repeat) {
-            return response()->json(array(
+            return response()->json([
                 'status' => 'Failed',
                 'type' => 'error',
-                'message' => $repeat
-            ));
+                'message' => $msg,
+                'duplicate_check_status' => 'BLOCKED',
+                'previous_transaction_id' => $dup['previous_order_id'] ?? null,
+                'previous_status' => $dup['previous_status'] ?? null,
+                'configured_interval' => $dup['interval_minutes'] ?? 0,
+                'remaining_block_time' => $wait,
+                'remaining_seconds' => (int) ($dup['remaining_seconds'] ?? 0),
+            ]);
         }
 
 

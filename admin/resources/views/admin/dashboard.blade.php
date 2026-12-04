@@ -183,6 +183,44 @@ Dashboard
             <div class="value" id="pending_kyc">0</div>
         </a>
     </div>
+    <div class="col-md col-6">
+        <a class="pending-card orange" href="{{ URL::asset('admin/recharge-reports/duplicate-recharge-blocks') }}">
+            <div class="label">Duplicate Blocks Today</div>
+            <div class="value" id="duplicate_blocks_today">0</div>
+        </a>
+    </div>
+    <div class="col-md col-6">
+        <a class="pending-card cyan" href="{{ URL::asset('admin/recharge-reports/duplicate-recharge-blocks') }}">
+            <div class="label">Duplicate Blocks Total</div>
+            <div class="value" id="duplicate_blocks_total">0</div>
+        </a>
+    </div>
+</div>
+
+<div class="row g-3 mb-3" id="duplicate-latest-wrap">
+    <div class="col-12">
+        <div class="dash-panel">
+            <div class="panel-head">
+                <h5>Latest Duplicate Blocks</h5>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-sm dash-table mb-0">
+                    <thead>
+                        <tr>
+                            <th>Time</th>
+                            <th>User</th>
+                            <th>Number</th>
+                            <th>Amount</th>
+                            <th>Prev Status</th>
+                        </tr>
+                    </thead>
+                    <tbody id="duplicate-latest-body">
+                        <tr><td colspan="5" class="text-center text-muted">No blocked attempts yet</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
 </div>
 
 <div class="row g-3 mb-3">
@@ -428,6 +466,28 @@ Dashboard
         $("#pending_fund").text(Number(p.fund || 0) + Number(p.upi || 0));
         $("#pending_refunds").text(Number(p.refunds || 0));
         $("#pending_kyc").text(Number(p.kyc || 0));
+        $("#duplicate_blocks_today").text(Number(p.duplicate_blocks_today || 0));
+        $("#duplicate_blocks_total").text(Number(p.duplicate_blocks_total || 0));
+        var latest = p.duplicate_blocks_latest || [];
+        var html = '';
+        if (!latest.length) {
+            html = '<tr><td colspan="5" class="text-center text-muted">No blocked attempts yet</td></tr>';
+        } else {
+            latest.forEach(function (row) {
+                var mobile = String(row.mobile_number || '');
+                if (mobile.length >= 6) {
+                    mobile = mobile.slice(0, 2) + '****' + mobile.slice(-2);
+                }
+                html += '<tr>' +
+                    '<td>' + (row.created_at || '-') + '</td>' +
+                    '<td>' + (row.user_id || '-') + ' ' + (row.user_name || '') + '</td>' +
+                    '<td>' + mobile + '</td>' +
+                    '<td>' + Number(row.amount || 0).toFixed(2) + '</td>' +
+                    '<td>' + (row.previous_status || '-') + '</td>' +
+                    '</tr>';
+            });
+        }
+        $("#duplicate-latest-body").html(html);
     }
 
     function renderTodayStats(rows) {

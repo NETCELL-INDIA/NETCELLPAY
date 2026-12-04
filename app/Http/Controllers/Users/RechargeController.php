@@ -579,87 +579,45 @@ class RechargeController extends Controller
             }
         }
 
-        // Same number may still be locked at supplier after Failed/"check history".
-        // Never create a new order_id until that hold clears — status-check only.
-        $hold = \App\Services\SystemSettingService::rechargeHoldReport($user->id, $post->number, $post->provider_id);
-        if ($hold) {
-            if (! empty($hold->api_id) && in_array((string) $hold->status, ['Pending', 'Under Process', 'Under Proces', 'Processing'], true)) {
+        $channel = (($post['path'] ?? '') === 'Api' || $post->filled('api_key')) ? 'API' : (request()->is('api/*') ? 'APP' : 'WEB');
+        $dup = \App\Services\DuplicateRechargeGuard::checkAndLog(
+            (int) $user->id,
+            $post->number,
+            $post->amount,
+            $post->provider_id,
+            $channel
+        );
+        if ($dup) {
+            $prev = $dup['previous'] ?? null;
+            if ($prev && ! empty($prev->api_id) && in_array((string) ($prev->status ?? ''), ['Pending', 'Under Process', 'Under Proces', 'Processing'], true)) {
                 try {
-                    \App\Services\PendingRechargeStatusService::checkOne((int) $hold->id);
+                    \App\Services\PendingRechargeStatusService::checkOne((int) $prev->id);
                 } catch (\Throwable $e) {
                 }
-            }
-            $fresh = DB::table('reports')->where('id', $hold->id)->first() ?: $hold;
-            $status = (string) ($fresh->status ?? 'Pending');
-            $pendingStill = in_array($status, ['Pending', 'Under Process', 'Under Proces', 'Processing'], true);
-            $checkHistoryFailed = ! $pendingStill && \helpers::supplierSaysCheckHistoryBeforeRetry((string) ($fresh->remark ?? ''));
-            if ($pendingStill || $checkHistoryFailed) {
-                $msg = 'This number already has a recharge waiting for confirmation. Please check history. Do not retry until it shows Success or Failed.';
-
-                return response()->json([
-                    'type' => 'success',
-                    'status' => $pendingStill ? $status : 'Pending',
-                    'id' => $fresh->id,
-                    'order_id' => $fresh->order_id,
-                    'amount' => $fresh->total_amount,
-                    'number' => $fresh->number,
-                    'operator_id' => $fresh->operator_id ?? '',
-                    'remark' => $msg,
-                    'message' => $msg,
-                    'commission' => $fresh->commission ?? 0,
-                    'date_time' => $fresh->created_at,
-                ]);
-            }
-            // Hold cleared to real Success/Failed — fall through only if not same amount recent Success.
-        }
-
-        $repeat = \App\Services\SystemSettingService::rechargeRepeatMessage($user->id, $post->number, $post->amount, $post->provider_id);
-        if ($repeat) {
-            return response()->json(array(
-                'status' => 'Failed',
-                'type' => 'error',
-                'message' => $repeat
-            ));
-        }
-
-        $inProgress = DB::table('reports')
-            ->where('user_id', $user->id)
-            ->where('number', $post->number)
-            ->where('total_amount', $post->amount)
-            ->where('provider_id', $post->provider_id)
-            ->whereIn('status', ['Pending', 'Under Process', 'Under Proces', 'Processing'])
-            ->where('created_at', '>=', Carbon::now()->subMinutes(3))
-            ->orderByDesc('id')
-            ->first();
-
-        if ($inProgress) {
-            // Never resend recharge API on retailer retry.
-            if (! empty($inProgress->api_id)) {
-                try {
-                    \App\Services\PendingRechargeStatusService::checkOne((int) $inProgress->id);
-                } catch (\Throwable $e) {
+                $fresh = DB::table('reports')->where('id', (int) $prev->id)->first();
+                if ($fresh) {
+                    $prev = $fresh;
                 }
             }
-
-            $fresh = DB::table('reports')->where('id', $inProgress->id)->first() ?: $inProgress;
-            $status = (string) ($fresh->status ?? 'Pending');
-            $pendingStill = in_array($status, ['Pending', 'Under Process', 'Under Proces', 'Processing'], true);
-            $msg = $pendingStill
-                ? 'This number already has a recharge waiting for confirmation. Please check history. Do not retry until it shows Success or Failed.'
-                : \helpers::retailerRechargeMessage($status, $fresh->total_amount, $fresh->number, $fresh->transaction_type ?? 'Recharge');
+            $wait = \App\Services\DuplicateRechargeGuard::formatWait((int) ($dup['remaining_seconds'] ?? 0));
+            $msg = (string) ($dup['message'] ?? 'Duplicate recharge blocked.');
+            if ($wait !== '0s') {
+                $msg .= ' Remaining wait: '.$wait.'.';
+            }
 
             return response()->json([
-                'type' => 'success',
-                'status' => $status,
-                'id' => $fresh->id,
-                'order_id' => $fresh->order_id,
-                'amount' => $fresh->total_amount,
-                'number' => $fresh->number,
-                'operator_id' => $fresh->operator_id ?? '',
-                'remark' => $msg,
+                'status' => 'Failed',
+                'type' => 'error',
                 'message' => $msg,
-                'commission' => $fresh->commission ?? 0,
-                'date_time' => $fresh->created_at,
+                'duplicate_check_status' => 'BLOCKED',
+                'previous_transaction_id' => $dup['previous_order_id'] ?? ($prev->order_id ?? null),
+                'previous_status' => $dup['previous_status'] ?? ($prev->status ?? null),
+                'previous_recharge_at' => $dup['previous_at'] ?? ($prev->created_at ?? null),
+                'configured_interval' => $dup['interval_minutes'] ?? 0,
+                'remaining_block_time' => $wait,
+                'remaining_seconds' => (int) ($dup['remaining_seconds'] ?? 0),
+                'id' => $prev->id ?? null,
+                'order_id' => $prev->order_id ?? null,
             ]);
         }
 

@@ -306,65 +306,36 @@ class SystemSettingService
     }
 
     /**
-     * Recent Pending (any amount) or Failed "check history" hold on this number.
-     * A new order_id still hits the same supplier lock.
+     * @deprecated Use DuplicateRechargeGuard::evaluate / checkAndLog
      */
     public static function rechargeHoldReport($userId, $number, $providerId): ?object
     {
-        $minutes = max(0, (int) self::get('interval_recharge_minute', 30));
-        $holdMinutes = max($minutes > 0 ? $minutes : 30, 30);
+        // Interval duplicate uses same number + same amount. Hold helper kept for callers
+        // that only pass provider; returns latest blocking txn for any recent amount.
+        $minutes = DuplicateRechargeGuard::intervalMinutes();
+        if ($minutes <= 0) {
+            return null;
+        }
         $number = trim((string) $number);
         if ($number === '' || (int) $userId <= 0) {
             return null;
         }
 
         return DB::table('reports')
-            ->where('user_id', $userId)
+            ->where('user_id', (int) $userId)
             ->where('number', $number)
-            ->where('provider_id', $providerId)
-            ->where('created_at', '>=', Carbon::now()->subMinutes($holdMinutes))
-            ->where(function ($q) {
-                $q->whereIn('status', ['Pending', 'Under Process', 'Under Proces', 'Processing'])
-                    ->orWhere(function ($q2) {
-                        $q2->whereIn('status', ['Failed', 'Failure', 'Refund', 'Refunded', 'Refund Reverse'])
-                            ->where(function ($q3) {
-                                $q3->where('remark', 'like', '%could not be verified%')
-                                    ->orWhere('remark', 'like', '%check history%')
-                                    ->orWhere('remark', 'like', '%Check history before retrying%');
-                            });
-                    });
-            })
+            ->where('provider_id', (int) $providerId)
+            ->where('created_at', '>=', Carbon::now()->subMinutes($minutes))
+            ->whereIn('status', DuplicateRechargeGuard::BLOCKED_STATUSES)
             ->orderByDesc('id')
             ->first();
     }
 
     public static function rechargeRepeatMessage($userId, $number, $amount, $providerId): ?string
     {
-        $minutes = max(0, (int) self::get('interval_recharge_minute', 30));
-        $amount = (float) $amount;
+        $block = DuplicateRechargeGuard::evaluate((int) $userId, $number, $amount, $providerId);
 
-        if (self::rechargeHoldReport($userId, $number, $providerId)) {
-            return 'This number already has a recharge waiting for confirmation. Please check history. Do not retry until it shows Success or Failed.';
-        }
-
-        if ($minutes <= 0) {
-            return null;
-        }
-
-        $exists = DB::table('reports')
-            ->where('user_id', $userId)
-            ->where('number', $number)
-            ->where('created_at', '>=', Carbon::now()->subMinutes($minutes))
-            ->where('provider_id', $providerId)
-            ->whereBetween('total_amount', [$amount - 0.01, $amount + 0.01])
-            ->whereNotIn('status', ['Failed', 'Failure', 'Refund', 'Refunded', 'Refund Reverse'])
-            ->exists();
-
-        if ($exists) {
-            return 'Same number and same amount was recharged recently. Please wait '.$minutes.' minutes.';
-        }
-
-        return null;
+        return $block['message'] ?? null;
     }
 
     public static function serviceDisabledMessage($provider): ?string

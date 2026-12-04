@@ -100,6 +100,7 @@ use App\Http\Controllers\Admin\RehitRechargeHistoryController;
 use App\Http\Controllers\Admin\AmountwiseReportController;
 use App\Http\Controllers\Admin\ConsumptionReportController;
 use App\Http\Controllers\Admin\PlanLogsReportController;
+use App\Http\Controllers\Admin\DuplicateRechargeBlockController;
 use App\Http\Controllers\Admin\MenuPlaceholderController;
 use App\Http\Controllers\Admin\BusinessToolsController;
 use App\Http\Controllers\Admin\AccountDeletionAdminController;
@@ -409,6 +410,11 @@ Route::group(['middleware' => AdminCheck::class], function () {
     // Plan Logs Report
     Route::get('admin/recharge-reports/plan-logs-report', [PlanLogsReportController::class, 'index'])->name('planLogsReport');
     Route::post('admin/recharge-reports/plan-logs-report/list', [PlanLogsReportController::class, 'list'])->name('planLogsReportList');
+
+    // Duplicate Recharge Prevention logs
+    Route::get('admin/recharge-reports/duplicate-recharge-blocks', [DuplicateRechargeBlockController::class, 'index'])->name('duplicateRechargeBlocks');
+    Route::post('admin/recharge-reports/duplicate-recharge-blocks/list', [DuplicateRechargeBlockController::class, 'list'])->name('duplicateRechargeBlocksList');
+    Route::post('admin/recharge-reports/duplicate-recharge-blocks/download', [DuplicateRechargeBlockController::class, 'download'])->name('duplicateRechargeBlocksDownload');
 
     Route::get('admin/users/account-deletions', [AccountDeletionAdminController::class, 'index']);
     Route::post('admin/users/account-deletions/update', [AccountDeletionAdminController::class, 'update'])->name('adminAccountDeletionUpdate');

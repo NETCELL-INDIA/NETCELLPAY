@@ -218,6 +218,7 @@
                             @if(admin_can('recharge_reports.amountwise'))<li class="nav-item"><a href="{{ URL::asset('admin/recharge-reports/amountwise-report') }}" class="nav-link">Amountwise Report</a></li>@endif
                             @if(admin_can('recharge_reports.consumption'))<li class="nav-item"><a href="{{ URL::asset('admin/recharge-reports/consumption-report') }}" class="nav-link">Consumption Report</a></li>@endif
                             @if(admin_can('recharge_reports.plan_logs'))<li class="nav-item"><a href="{{ URL::asset('admin/recharge-reports/plan-logs-report') }}" class="nav-link">Plan Logs Report</a></li>@endif
+                            @if(admin_can('recharge_reports.duplicate_blocks'))<li class="nav-item"><a href="{{ URL::asset('admin/recharge-reports/duplicate-recharge-blocks') }}" class="nav-link">Duplicate Recharge Blocks</a></li>@endif
                         </ul>
                     </div>
                 </li>
