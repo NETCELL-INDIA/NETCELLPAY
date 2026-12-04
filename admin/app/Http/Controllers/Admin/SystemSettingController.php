@@ -67,13 +67,27 @@ class SystemSettingController extends Controller
         try {
             if ($page === 'system') {
             $oldInterval = (string) SystemSettingService::get('interval_recharge_minute', '30');
-            $newInterval = (string) max(0, (int) $post->interval_recharge_minute);
+            $intervalRaw = trim((string) $post->input('interval_recharge_minute', ''));
+            if ($intervalRaw === '' || ! ctype_digit($intervalRaw)) {
+                return response()->json([
+                    'type' => 'error',
+                    'message' => 'Interval Recharge must be a whole number from 1 to 30 minutes.',
+                ]);
+            }
+            $intervalInt = (int) $intervalRaw;
+            if ($intervalInt < 1 || $intervalInt > 30) {
+                return response()->json([
+                    'type' => 'error',
+                    'message' => 'Interval Recharge must be a whole number from 1 to 30 minutes.',
+                ]);
+            }
+            $newInterval = (string) $intervalInt;
             SystemSettingService::putMany([
                 'fund_interval_minute' => (int) $post->fund_interval_minute,
                 'min_fund_transfer' => (float) $post->min_fund_transfer,
                 'balance_alert_below' => (float) $post->balance_alert_below,
                 'wrong_login_attempt' => (int) $post->wrong_login_attempt,
-                'interval_recharge_minute' => (int) $newInterval,
+                'interval_recharge_minute' => $intervalInt,
                 'recharge_api_timeout' => min(180, max(8, (int) $post->recharge_api_timeout)),
                 'max_fund_transfer' => (float) $post->max_fund_transfer,
                 'referral_amount' => (float) $post->referral_amount,
@@ -89,7 +103,7 @@ class SystemSettingController extends Controller
                     'ref_id' => 'interval_recharge_minute',
                     'old' => ['interval_recharge_minute' => $oldInterval],
                     'new' => ['interval_recharge_minute' => $newInterval],
-                    'remark' => 'Interval Recharge (Minute) updated'.($newInterval === '0' ? ' (disabled)' : ''),
+                    'remark' => 'Interval Recharge (Minute) updated',
                 ]);
             }
         } elseif ($page === 'service') {

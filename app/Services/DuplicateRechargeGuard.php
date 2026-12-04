@@ -49,7 +49,14 @@ class DuplicateRechargeGuard
 
     public static function intervalMinutes(): int
     {
-        return max(0, (int) SystemSettingService::get('interval_recharge_minute', 30));
+        // Admin UI allows 1–30 only. Cap oversized legacy values safely without rewriting DB.
+        // Values < 1 (legacy 0) still mean "disabled" until an admin saves 1–30.
+        $minutes = max(0, (int) SystemSettingService::get('interval_recharge_minute', 30));
+        if ($minutes > 30) {
+            return 30;
+        }
+
+        return $minutes;
     }
 
     /**

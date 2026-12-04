@@ -136,7 +136,25 @@
                 @if($page === 'system')
                     <div class="ss-grid">
                         @include('admin.system-settings._field', ['name' => 'fund_interval_minute', 'label' => 'Fund Interval(Minute)', 'icon' => 'ri-time-line', 'value' => $settings['fund_interval_minute'] ?? '15'])
-                        @include('admin.system-settings._field', ['name' => 'interval_recharge_minute', 'label' => 'Interval Recharge(Minute)', 'icon' => 'ri-time-line', 'value' => $settings['interval_recharge_minute'] ?? '30', 'hint' => 'Blocks same number + same amount while Success/Pending/Processing. Set 0 to disable. FAILED retries allowed.'])
+                        @php
+                            $intervalRechargeRaw = (int) ($settings['interval_recharge_minute'] ?? 30);
+                            $intervalRechargeInRange = $intervalRechargeRaw >= 1 && $intervalRechargeRaw <= 30;
+                        @endphp
+                        <div class="ss-field">
+                            <label for="interval_recharge_minute">Interval Recharge(Minute)</label>
+                            <div class="ss-input">
+                                <i class="ri-time-line"></i>
+                                <select id="interval_recharge_minute" class="form-select" name="interval_recharge_minute" required>
+                                    @unless($intervalRechargeInRange)
+                                        <option value="" selected disabled>Current stored: {{ $intervalRechargeRaw }} (choose 1–30)</option>
+                                    @endunless
+                                    @for($m = 1; $m <= 30; $m++)
+                                        <option value="{{ $m }}" {{ $intervalRechargeInRange && $intervalRechargeRaw === $m ? 'selected' : '' }}>{{ $m }}</option>
+                                    @endfor
+                                </select>
+                            </div>
+                            <div class="small text-muted mt-1">Whole minutes from 1 to 30. Applies to duplicate recharge checks without an app update. FAILED retries stay allowed.</div>
+                        </div>
                         @include('admin.system-settings._field', ['name' => 'recharge_api_timeout', 'label' => 'Recharge API Timeout (Seconds)', 'icon' => 'ri-timer-flash-line', 'value' => $settings['recharge_api_timeout'] ?? '30'])
                         @include('admin.system-settings._field', ['name' => 'min_fund_transfer', 'label' => 'Minimum Fund Transfer', 'icon' => 'ri-money-rupee-circle-line', 'value' => $settings['min_fund_transfer'] ?? '500'])
                         @include('admin.system-settings._field', ['name' => 'max_fund_transfer', 'label' => 'Maximum Fund Transfer', 'icon' => 'ri-money-rupee-circle-line', 'value' => $settings['max_fund_transfer'] ?? '50000'])
@@ -284,6 +302,19 @@
 <script>
 $('#ssSaveBtn').on('click', function () {
     var btn = $(this);
+    var page = $('input[name="page"]', '#ssForm').val();
+    if (page === 'system') {
+        var raw = String($('#interval_recharge_minute').val() || '').trim();
+        var interval = parseInt(raw, 10);
+        if (!/^\d+$/.test(raw) || !interval || interval < 1 || interval > 30) {
+            Swal.fire({
+                title: 'Error',
+                text: 'Interval Recharge must be a whole number from 1 to 30 minutes.',
+                icon: 'error'
+            });
+            return;
+        }
+    }
     btn.prop('disabled', true).text('Saving...');
     $.ajax({
         url: '{{ route('systemSettingSave') }}',

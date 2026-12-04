@@ -36,7 +36,12 @@ class DuplicateRechargeBlockService
 
     public static function intervalMinutes(): int
     {
-        return max(0, (int) SystemSettingService::get('interval_recharge_minute', 30));
+        $minutes = max(0, (int) SystemSettingService::get('interval_recharge_minute', 30));
+        if ($minutes > 30) {
+            return 30;
+        }
+
+        return $minutes;
     }
 
     public static function formatWait(int $seconds): string
