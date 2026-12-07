@@ -120,24 +120,36 @@ class DuplicateRechargeBlockService
             return $base;
         }
 
-        $amount = round((float) ($report->total_amount ?? 0), 2);
-        if ($minutes > 0) {
-            $prev = DB::table('reports')
+        $status = strtolower(trim((string) ($report->status ?? '')));
+        $isFailure = in_array($status, ['failed', 'failure', 'fail', 'refund', 'refunded', 'refund reverse', 'cancelled', 'canceled', 'reversed'], true);
+        $isSuccess = in_array($status, ['success', 'successful'], true);
+        $isPending = in_array($status, ['pending', 'under process', 'under proces', 'processing'], true);
+
+        if ($isFailure || $minutes <= 0) {
+            $base['duplicate_check_status'] = $minutes <= 0 ? 'DISABLED' : 'CLEAR';
+            $base['remaining_block_time'] = '0s';
+        } elseif ($isPending) {
+            $base['duplicate_check_status'] = 'PENDING_UNRESOLVED';
+            $base['remaining_block_time'] = 'until resolved';
+        } elseif ($isSuccess) {
+            $elapsed = max(0, Carbon::parse($report->created_at)->diffInSeconds(Carbon::now()));
+            $remaining = max(0, ($minutes * 60) - $elapsed);
+            $newerFailure = DB::table('reports')
                 ->where('user_id', (int) $report->user_id)
                 ->where('number', (string) ($report->number ?? ''))
                 ->where('provider_id', (int) ($report->provider_id ?? 0))
-                ->whereBetween('total_amount', [$amount - 0.01, $amount + 0.01])
-                ->where('id', '<', (int) $report->id)
-                ->where('created_at', '>=', Carbon::parse($report->created_at)->subMinutes($minutes))
-                ->whereIn('status', ['Success', 'Successful', 'Pending', 'Under Process', 'Under Proces', 'Processing'])
-                ->orderByDesc('id')
-                ->first();
-            if ($prev) {
-                $elapsed = max(0, Carbon::parse($prev->created_at)->diffInSeconds(Carbon::now()));
-                $remaining = max(0, ($minutes * 60) - $elapsed);
-                $base['duplicate_check_status'] = $remaining > 0 ? 'WITHIN_INTERVAL' : 'CLEAR';
-                $base['previous_transaction_id'] = (string) ($prev->order_id ?: $prev->id);
-                $base['previous_recharge_at'] = (string) $prev->created_at;
+                ->whereBetween('total_amount', [
+                    round((float) ($report->total_amount ?? 0), 2) - 0.01,
+                    round((float) ($report->total_amount ?? 0), 2) + 0.01,
+                ])
+                ->where('id', '>', (int) $report->id)
+                ->whereRaw("LOWER(status) IN ('failed','failure','fail','refund','refunded','cancelled','canceled','reversed')")
+                ->exists();
+            if ($newerFailure || $remaining <= 0) {
+                $base['duplicate_check_status'] = 'CLEAR';
+                $base['remaining_block_time'] = '0s';
+            } else {
+                $base['duplicate_check_status'] = 'WITHIN_INTERVAL';
                 $base['remaining_block_time'] = self::formatWait($remaining);
             }
         }

@@ -221,23 +221,7 @@ class RechargeControllerV2 extends Controller
             'APP'
         );
         if ($dup) {
-            $wait = \App\Services\DuplicateRechargeGuard::formatWait((int) ($dup['remaining_seconds'] ?? 0));
-            $msg = (string) ($dup['message'] ?? 'Duplicate recharge blocked.');
-            if ($wait !== '0s') {
-                $msg .= ' Remaining wait: '.$wait.'.';
-            }
-
-            return response()->json([
-                'status' => 'Failed',
-                'type' => 'error',
-                'message' => $msg,
-                'duplicate_check_status' => 'BLOCKED',
-                'previous_transaction_id' => $dup['previous_order_id'] ?? null,
-                'previous_status' => $dup['previous_status'] ?? null,
-                'configured_interval' => $dup['interval_minutes'] ?? 0,
-                'remaining_block_time' => $wait,
-                'remaining_seconds' => (int) ($dup['remaining_seconds'] ?? 0),
-            ]);
+            return response()->json(\App\Services\DuplicateRechargeGuard::blockResponsePayload($dup));
         }
 
 

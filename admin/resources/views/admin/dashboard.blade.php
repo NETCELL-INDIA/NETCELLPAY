@@ -183,18 +183,6 @@ Dashboard
             <div class="value" id="pending_kyc">0</div>
         </a>
     </div>
-    <div class="col-md col-6">
-        <a class="pending-card orange" href="{{ URL::asset('admin/recharge-reports/duplicate-recharge-blocks') }}">
-            <div class="label">Duplicate Blocks Today</div>
-            <div class="value" id="duplicate_blocks_today">0</div>
-        </a>
-    </div>
-    <div class="col-md col-6">
-        <a class="pending-card cyan" href="{{ URL::asset('admin/recharge-reports/duplicate-recharge-blocks') }}">
-            <div class="label">Duplicate Blocks Total</div>
-            <div class="value" id="duplicate_blocks_total">0</div>
-        </a>
-    </div>
 </div>
 
 <div class="row g-3 mb-3">
@@ -440,8 +428,6 @@ Dashboard
         $("#pending_fund").text(Number(p.fund || 0) + Number(p.upi || 0));
         $("#pending_refunds").text(Number(p.refunds || 0));
         $("#pending_kyc").text(Number(p.kyc || 0));
-        $("#duplicate_blocks_today").text(Number(p.duplicate_blocks_today || 0));
-        $("#duplicate_blocks_total").text(Number(p.duplicate_blocks_total || 0));
     }
 
     function renderTodayStats(rows) {

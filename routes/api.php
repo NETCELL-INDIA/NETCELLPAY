@@ -90,6 +90,7 @@ Route::group(['middleware' => AppUserCheck::class], function () {
     Route::post('/v1/check-number',[RechargeController::class,'RechargeCheckMobile']);
     Route::post('/v1/check-roffer',[RechargeController::class,'RechargeCheckRofferFatch']);
     Route::post('/v1/check-view-plan',[RechargeController::class,'RechargeCheckPlanFatch']);
+    Route::post('/v1/check-duplicate-recharge',[RechargeController::class,'checkDuplicateRecharge']);
     Route::post('/v1/run-recharge-api',[RechargeController::class,'rechargeCall']);
     Route::post('/v1/recharge-reciept',[RechargeController::class,'getRechargeReciept']);
     Route::post('/v1/dth-info',[RechargeController::class,'dthInfo']);

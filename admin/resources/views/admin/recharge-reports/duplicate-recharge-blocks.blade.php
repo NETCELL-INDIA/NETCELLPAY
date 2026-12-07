@@ -19,7 +19,7 @@
         <div class="page-title-box d-flex justify-content-between align-items-center flex-wrap gap-2">
             <div>
                 <h4 class="mb-1">Duplicate Recharge Prevention</h4>
-                <p class="text-muted mb-0">Blocked retries for the same number and amount within Interval Recharge (Minute).</p>
+                <p class="text-muted mb-0">FAILURE can be recharged immediately. Prevention time is shown only after SUCCESS.</p>
             </div>
             @if(admin_can('system.settings'))
                 <a class="btn btn-outline-primary btn-sm" href="{{ URL::asset('admin/system-settings/system') }}">Edit Interval Setting</a>
@@ -33,7 +33,7 @@
         <span class="badge-pill-stat stat-interval">Interval : {{ (int) $intervalMinutes }} min @if($intervalDisabled)(DISABLED)@endif</span>
         <span class="badge-pill-stat stat-total" id="sumTotal">Filtered : 0</span>
         <span class="badge-pill-stat stat-today" id="sumToday">Today : 0</span>
-        <div class="small text-muted mt-2">Set Interval Recharge to <strong>0</strong> in System Settings to disable this restriction. FAILED / CANCELLED / REVERSED retries are allowed.</div>
+        <div class="small text-muted mt-2">FAILURE, FAILED, CANCELLED, REVERSED and Refund can be recharged immediately, with no prevention countdown. The Interval Recharge timer (1–30 minutes) is shown only when the previous matching recharge is SUCCESS. PENDING / PROCESSING stay blocked until the status is verified, without a countdown.</div>
     </div>
 </div>
 

@@ -136,9 +136,13 @@ class AuthController extends Controller
                 'login_key' => (string) ($user->login_key ?? ''),
                 'balance' => $walletBal,
                 'wallet_balance' => $walletBal,
+                'interval_recharge_minute' => (int) \App\Services\DuplicateRechargeGuard::intervalMinutes(),
+                'interval_recharge_enabled' => \App\Services\DuplicateRechargeGuard::intervalMinutes() > 0 ? 1 : 0,
             ],
             'balance_alert_below' => (float) \App\Services\SystemSettingService::get('balance_alert_below', 500),
             'app_without_login' => \App\Services\SystemSettingService::isOn('app_without_login') ? 1 : 0,
+            'interval_recharge_minute' => (int) \App\Services\DuplicateRechargeGuard::intervalMinutes(),
+            'interval_recharge_enabled' => \App\Services\DuplicateRechargeGuard::intervalMinutes() > 0 ? 1 : 0,
             'shop_name' =>  $user->outlet_name,
             'mobile' =>  $user->mobile_number,
             'email' =>  $user->email_address,
@@ -309,11 +313,15 @@ class AuthController extends Controller
                             'bank_details' => \helpers::depositBankDetails(),
                             'banks' => \helpers::depositBankDetails(),
                             'payment' => \helpers::appPaymentIds(),
+                            'interval_recharge_minute' => (int) \App\Services\DuplicateRechargeGuard::intervalMinutes(),
+                            'interval_recharge_enabled' => \App\Services\DuplicateRechargeGuard::intervalMinutes() > 0 ? 1 : 0,
                         ];
                         $data['type'] = 'success';
                         $data['message'] = "Login Sucessfuly";
                         $data['balance'] = $walletBal;
                         $data['wallet_balance'] = $walletBal;
+                        $data['interval_recharge_minute'] = (int) \App\Services\DuplicateRechargeGuard::intervalMinutes();
+                        $data['interval_recharge_enabled'] = \App\Services\DuplicateRechargeGuard::intervalMinutes() > 0 ? 1 : 0;
                         // 
                         // $post->session()->put('user_id', $user->id);
                         // $post->session()->put('login_key', $user->login_key);
@@ -614,11 +622,15 @@ class AuthController extends Controller
                             'bank_details' => \helpers::depositBankDetails(),
                             'banks' => \helpers::depositBankDetails(),
                             'payment' => \helpers::appPaymentIds(),
+                            'interval_recharge_minute' => (int) \App\Services\DuplicateRechargeGuard::intervalMinutes(),
+                            'interval_recharge_enabled' => \App\Services\DuplicateRechargeGuard::intervalMinutes() > 0 ? 1 : 0,
                         ];
                         $data['type'] = 'success';
                         $data['message'] = "Login Sucessfuly";
                         $data['balance'] = $walletBal;
                         $data['wallet_balance'] = $walletBal;
+                        $data['interval_recharge_minute'] = (int) \App\Services\DuplicateRechargeGuard::intervalMinutes();
+                        $data['interval_recharge_enabled'] = \App\Services\DuplicateRechargeGuard::intervalMinutes() > 0 ? 1 : 0;
                         // 
                         \helpers::recordLoginHistory((int) $user->id, 'APP', $post);
                     }else{
@@ -822,6 +834,8 @@ class AuthController extends Controller
                         'bank_details' => \helpers::depositBankDetails(),
                         'banks' => \helpers::depositBankDetails(),
                         'payment' => \helpers::appPaymentIds(),
+                        'interval_recharge_minute' => (int) \App\Services\DuplicateRechargeGuard::intervalMinutes(),
+                        'interval_recharge_enabled' => \App\Services\DuplicateRechargeGuard::intervalMinutes() > 0 ? 1 : 0,
                     ];
                     // 
                     \helpers::recordLoginHistory((int) $user->id, 'APP', $post);

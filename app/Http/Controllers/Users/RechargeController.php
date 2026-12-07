@@ -123,9 +123,78 @@ class RechargeController extends Controller
         return (int) ($provider->api_id ?? 0);
     }
 
+    /**
+     * Android / web pre-check: same rules as rechargeCall, no wallet debit.
+     * Refresh pending status before blocking; never auto-marks Failed.
+     */
+    public function checkDuplicateRecharge(Request $post)
+    {
+        $json = json_decode($post->getContent(), true);
+        if (is_array($json)) {
+            $post->merge($json);
+        }
 
+        if ($post->filled('api_key')) {
+            $user = DB::table('users')->where('api_key', $post->api_key)->first();
+        } elseif ($post->filled('login_key')) {
+            $user = DB::table('users')->where('login_key', $post->login_key)->where('id', $post->user_id)->first();
+        } else {
+            $user = DB::table('users')->where('id', Session::get('user_id'))->where('login_key', Session::get('login_key'))->first();
+        }
 
+        if (! $user) {
+            return response()->json([
+                'status' => 'Failed',
+                'type' => 'error',
+                'message' => 'Unauthorized',
+                'duplicate_check_status' => 'ERROR',
+            ]);
+        }
 
+        $rules = [
+            'provider_id' => 'required|numeric',
+            'number' => 'required',
+            'amount' => 'required|numeric|min:1',
+        ];
+        $validator = \Validator::make($post->all(), $rules);
+        if ($validator->fails()) {
+            return response()->json([
+                'status' => 'Failed',
+                'type' => 'error',
+                'message' => $validator->errors()->first(),
+                'duplicate_check_status' => 'ERROR',
+            ]);
+        }
+
+        $channel = 'CHECK';
+        $dup = \App\Services\DuplicateRechargeGuard::checkAndLog(
+            (int) $user->id,
+            $post->number,
+            $post->amount,
+            $post->provider_id,
+            $channel,
+            true
+        );
+        if ($dup) {
+            return response()->json(\App\Services\DuplicateRechargeGuard::blockResponsePayload($dup));
+        }
+
+        $minutes = \App\Services\DuplicateRechargeGuard::intervalMinutes();
+
+        return response()->json([
+            'status' => 'Success',
+            'type' => 'success',
+            'message' => 'Clear to recharge',
+            'duplicate_check_status' => $minutes <= 0 ? 'DISABLED' : 'CLEAR',
+            'configured_interval' => $minutes,
+            'show_prevention_time' => false,
+            'remaining_block_time' => '0s',
+            'remaining_seconds' => 0,
+            'previous_transaction_id' => null,
+            'previous_status' => null,
+            'previous_recharge_at' => null,
+        ]);
+    }
 
     public function rechargeCall(Request $post)
 
@@ -580,45 +649,35 @@ class RechargeController extends Controller
         }
 
         $channel = (($post['path'] ?? '') === 'Api' || $post->filled('api_key')) ? 'API' : (request()->is('api/*') ? 'APP' : 'WEB');
+        $dupLock = \App\Services\DuplicateRechargeGuard::acquireSubmitLock(
+            (int) $user->id,
+            $post->number,
+            $post->amount,
+            $post->provider_id
+        );
+        if ($dupLock === null) {
+            return response()->json(\App\Services\DuplicateRechargeGuard::lockUnavailablePayload());
+        }
+        $dupLockOpen = true;
+        $releaseDupLock = function () use (&$dupLock, &$dupLockOpen) {
+            if ($dupLockOpen) {
+                \App\Services\DuplicateRechargeGuard::releaseSubmitLock($dupLock);
+                $dupLockOpen = false;
+            }
+        };
+        // Refresh-before-block lives inside checkAndLog/evaluate (never auto-FAIL).
         $dup = \App\Services\DuplicateRechargeGuard::checkAndLog(
             (int) $user->id,
             $post->number,
             $post->amount,
             $post->provider_id,
-            $channel
+            $channel,
+            true
         );
         if ($dup) {
-            $prev = $dup['previous'] ?? null;
-            if ($prev && ! empty($prev->api_id) && in_array((string) ($prev->status ?? ''), ['Pending', 'Under Process', 'Under Proces', 'Processing'], true)) {
-                try {
-                    \App\Services\PendingRechargeStatusService::checkOne((int) $prev->id);
-                } catch (\Throwable $e) {
-                }
-                $fresh = DB::table('reports')->where('id', (int) $prev->id)->first();
-                if ($fresh) {
-                    $prev = $fresh;
-                }
-            }
-            $wait = \App\Services\DuplicateRechargeGuard::formatWait((int) ($dup['remaining_seconds'] ?? 0));
-            $msg = (string) ($dup['message'] ?? 'Duplicate recharge blocked.');
-            if ($wait !== '0s') {
-                $msg .= ' Remaining wait: '.$wait.'.';
-            }
+            $releaseDupLock();
 
-            return response()->json([
-                'status' => 'Failed',
-                'type' => 'error',
-                'message' => $msg,
-                'duplicate_check_status' => 'BLOCKED',
-                'previous_transaction_id' => $dup['previous_order_id'] ?? ($prev->order_id ?? null),
-                'previous_status' => $dup['previous_status'] ?? ($prev->status ?? null),
-                'previous_recharge_at' => $dup['previous_at'] ?? ($prev->created_at ?? null),
-                'configured_interval' => $dup['interval_minutes'] ?? 0,
-                'remaining_block_time' => $wait,
-                'remaining_seconds' => (int) ($dup['remaining_seconds'] ?? 0),
-                'id' => $prev->id ?? null,
-                'order_id' => $prev->order_id ?? null,
-            ]);
+            return response()->json(\App\Services\DuplicateRechargeGuard::blockResponsePayload($dup));
         }
 
 
@@ -680,6 +739,7 @@ class RechargeController extends Controller
 
 
         if ($post['commission'] == 0) {
+            $releaseDupLock();
 
             return response()->json(array(
 
@@ -696,6 +756,7 @@ class RechargeController extends Controller
 
 
         if ($provider_code == 0 || $provider_code == "") {
+            $releaseDupLock();
 
             return response()->json(array(
 
@@ -738,6 +799,8 @@ class RechargeController extends Controller
                 $report = DB::table('reports')->insertGetId(\helpers::filterReportColumns($post->all()));
 
                 DB::commit();
+                // Pending row exists — release submit lock before supplier RunApi.
+                $releaseDupLock();
                 try {
                     \App\Services\RetailerNoticeService::alertLowBalance((int) $user->id);
                 } catch (\Throwable $e) {
@@ -1101,6 +1164,7 @@ class RechargeController extends Controller
             } else {
 
                 DB::rollback();
+                $releaseDupLock();
 
                 return response()->json(array(
 
@@ -1117,6 +1181,7 @@ class RechargeController extends Controller
         } catch (\Throwable $th) {
 
             DB::rollBack();
+            $releaseDupLock();
 
             try {
                 DB::table('apilogs')->insert([

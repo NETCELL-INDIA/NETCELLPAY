@@ -101,7 +101,7 @@ class DuplicateRechargeBlockController extends Controller
                     .'<td>'.e((string) ($row->previous_order_id ?: ($row->previous_report_id ?: '-'))).'</td>'
                     .'<td>'.e((string) ($row->previous_status ?? '-')).'</td>'
                     .'<td>'.e((string) ($row->block_reason ?? '-')).'</td>'
-                    .'<td>'.e(DuplicateRechargeBlockService::formatWait((int) ($row->remaining_seconds ?? 0))).'</td>'
+                    .'<td>'.e(self::waitCell($row)).'</td>'
                     .'</tr>';
             }
         }
@@ -151,7 +151,7 @@ class DuplicateRechargeBlockController extends Controller
                 (string) ($row->previous_order_id ?: $row->previous_report_id),
                 (string) ($row->previous_status ?? ''),
                 (string) ($row->block_reason ?? ''),
-                DuplicateRechargeBlockService::formatWait((int) ($row->remaining_seconds ?? 0)),
+                self::waitCell($row),
             ]);
         }
         rewind($fh);
@@ -162,5 +162,19 @@ class DuplicateRechargeBlockController extends Controller
             'Content-Type' => 'text/csv; charset=UTF-8',
             'Content-Disposition' => 'attachment; filename="duplicate-recharge-blocks-'.date('Ymd-His').'.csv"',
         ]);
+    }
+
+    /**
+     * Prevention countdown is shown only when the blocked retry followed a SUCCESS.
+     */
+    private static function waitCell(object $row): string
+    {
+        $status = strtolower(trim((string) ($row->previous_status ?? '')));
+        $reason = (string) ($row->block_reason ?? '');
+        if ($reason === 'interval_duplicate' && in_array($status, ['success', 'successful'], true)) {
+            return DuplicateRechargeBlockService::formatWait((int) ($row->remaining_seconds ?? 0));
+        }
+
+        return '—';
     }
 }

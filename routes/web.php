@@ -234,6 +234,7 @@ Route::group(['middleware' => userCheck::class], function () {
     Route::get('users/services/mobile',[RechargeController::class,'mobileIndex']);
     Route::post('users/services/provider-state-list',[RechargeController::class,'providerStateList'])->name('servivceProviderStateList');
     Route::post('users/services/recharge',[RechargeController::class,'rechargeCall'])->name('serviceRecharge');
+    Route::post('users/services/check-duplicate-recharge',[RechargeController::class,'checkDuplicateRecharge'])->name('serviceCheckDuplicateRecharge');
     Route::post('users/services/recharge-report/list',[RechargeController::class,'fetchAll'])->name('serviceRechargeReportsList');
     Route::post('users/services/recharge-reciept',[RechargeController::class,'getRechargeReciept'])->name('serviceRechargeGetReciept');
     Route::post('users/services/recharge-complaint',[RechargeController::class,'submitRechargeComplaint'])->name('serviceRechargeComplaint');
