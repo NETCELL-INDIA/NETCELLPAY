@@ -445,7 +445,7 @@ class UserListController extends Controller
             ));
         }
         $user = DB::table('users')->where('id', Session::get('user_id'))->first();
-        $fundBlock = \App\Services\SystemSettingService::fundTransferMessage($user, $post->amount);
+        $fundBlock = \App\Services\SystemSettingService::fundTransferMessage($user, $post->amount, $post->id);
         if ($fundBlock) {
             return response()->json(array(
                 'type' => 'error',

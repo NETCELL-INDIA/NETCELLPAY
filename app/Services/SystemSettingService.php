@@ -359,7 +359,7 @@ class SystemSettingService
         return null;
     }
 
-    public static function fundTransferMessage($user, $amount): ?string
+    public static function fundTransferMessage($user, $amount, $toUserId = null): ?string
     {
         $stopped = self::blockedMessage();
         if ($stopped) {
@@ -377,15 +377,18 @@ class SystemSettingService
         }
 
         $minutes = max(0, (int) self::get('fund_interval_minute', 15));
-        if ($minutes > 0 && $user && !empty($user->id)) {
+        $toUserId = (int) $toUserId;
+        if ($minutes > 0 && $user && !empty($user->id) && $toUserId > 0 && Schema::hasColumn('reports', 'debit_user_id')) {
             $recent = DB::table('reports')
                 ->where('user_id', $user->id)
+                ->where('debit_user_id', $toUserId)
                 ->where('transaction_type', 'Transfer Money')
+                ->where('fund_type', 'Debit')
                 ->where('status', 'Success')
                 ->where('created_at', '>=', Carbon::now()->subMinutes($minutes))
                 ->exists();
             if ($recent) {
-                return 'Please wait '.$minutes.' minutes between fund transfers.';
+                return 'Please wait '.$minutes.' minutes before sending fund to this same user again.';
             }
         }
 
