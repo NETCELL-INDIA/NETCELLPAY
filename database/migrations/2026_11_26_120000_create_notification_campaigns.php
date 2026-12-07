@@ -68,7 +68,7 @@ return new class extends Migration
 
         if (Schema::hasTable('users') && ! Schema::hasColumn('users', 'promotional_push_consent')) {
             Schema::table('users', function (Blueprint $table) {
-                $table->unsignedTinyInteger('promotional_push_consent')->default(0);
+                $table->unsignedTinyInteger('promotional_push_consent')->default(1);
             });
         }
     }

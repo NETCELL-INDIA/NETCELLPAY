@@ -100,7 +100,7 @@ class SmartNotificationTest extends TestCase
         $this->actingAsAdmin($this->adminUser())
             ->post('/admin/extras/smart-notifications/preview', $this->payload('offers', 'role:6', 'now'))
             ->assertOk()
-            ->assertSee('Only users who have explicitly enabled promotional notifications')
+            ->assertSee('Only users with promotional notifications turned on')
             ->assertDontSee('does not block')
             ->assertSee('data-consent-approved="'.$consented.'"', false);
     }

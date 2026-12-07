@@ -10,6 +10,10 @@ return new class extends Migration
     {
         if (Schema::hasTable('users')) {
             Schema::table('users', function (Blueprint $table) {
+                // Base consent flag may be missing if campaign migration was never run on prod.
+                if (! Schema::hasColumn('users', 'promotional_push_consent')) {
+                    $table->unsignedTinyInteger('promotional_push_consent')->default(1);
+                }
                 if (! Schema::hasColumn('users', 'promotional_push_consent_at')) {
                     $table->timestamp('promotional_push_consent_at')->nullable();
                 }

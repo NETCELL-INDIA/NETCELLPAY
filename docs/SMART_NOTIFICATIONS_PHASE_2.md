@@ -4,7 +4,7 @@ Local implementation only. Production was not migrated and no live FCM or SMS wa
 
 ## 1. Database
 
-Existing column kept: `users.promotional_push_consent` tinyint, default 0. Existing users are not opted in.
+Existing column kept: `users.promotional_push_consent` tinyint, default **1** (promotional updates ON by default). Users who never made an explicit choice are opted in; users who revoked stay off.
 
 Added by `2026_11_26_190000_add_notification_consent_audit.php` (user app and admin copy):
 
@@ -60,13 +60,13 @@ Only boolean `true`/`false` or integer `0`/`1` is accepted. The same value twice
 
 ## 3. Consent workflow
 
-Default is off. The user turns promotional push on or off from the app API. Grant and revoke write one history row each. Admins can read that history. Admins cannot change it.
+Default is on. A user who never chose is included. Turning it off records a revoke and stops promotional campaigns. Turning it back on records a grant. Admins can read that history. Admins cannot change it.
 
 ## 4. Admin panel
 
 The campaign composer offers only General, Offers, and Announcements. Wallet, Recharge, Refund, Security, and Maintenance are rejected.
 
-Preview shows total users, consent approved, consent not approved, no device token, and estimated recipients (approved users who also have a token). The confirm screen states that only users who explicitly enabled promotional notifications receive the campaign. There is no bypass control.
+Preview shows total users, consent approved, consent not approved, no device token, and estimated recipients (approved users who also have a token). The confirm screen states that only users with promotional notifications turned on receive the campaign. There is no bypass control.
 
 Campaign detail shows sent, failed, no-token, and consent-skipped counts. Recipient rows do not show device tokens.
 
@@ -77,7 +77,7 @@ Consent History is at `admin/extras/notification-consent`, menu key `extras.noti
 No Flutter project is in this workspace. The app still needs a Notification Preferences screen:
 
 - Load `GET /api/user/notification-preferences` with the same login key and user id used by the other app APIs.
-- Toggle off by default until the server says otherwise.
+- Show the value returned by the server. New users are on until they turn it off.
 - Turning on asks: "Do you agree to receive promotional notifications from NETCELL PAY?" Save only after Agree, with `promotional_push_consent: true`.
 - Turning off saves `false` immediately.
 - Show `promotional_push_consent_at` as the last update.
@@ -110,18 +110,16 @@ Fake FCM only.
 
 ## 10. Production checklist
 
-Do not run these until a deploy is requested.
+Promotional Updates in the Android app stay **Not verified** until this migration has run on live.
 
 ```bash
 cd ~/domains/netcellpay.in/public_html
-git pull
+# Deploy latest consent service + routes + migrations, then:
 composer dump-autoload -o
-php artisan migrate --force --path=database/migrations/2026_11_26_180000_add_read_at_to_messages.php
 php artisan migrate --force --path=database/migrations/2026_11_26_190000_add_notification_consent_audit.php
-cd admin
-composer dump-autoload -o
-php artisan view:clear
+php artisan migrate --force --path=database/migrations/2026_11_30_150000_default_promotional_push_consent_on.php
 php artisan route:clear
+php artisan config:clear
 ```
 
-The consent migration does not change wallet, recharge, or existing consent values. `QUEUE_CONNECTION` was not changed. A phone will not show the new preference page until the Flutter app calls these APIs.
+Consent migrations add columns/logs if missing, set default promotional ON, and opt in users who never explicitly revoked. Wallet/recharge are unchanged.

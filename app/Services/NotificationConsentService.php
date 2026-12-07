@@ -13,21 +13,24 @@ class NotificationConsentService
     public function ready(): bool
     {
         return Schema::hasTable('users')
-            && Schema::hasColumn('users', 'promotional_push_consent')
-            && Schema::hasColumn('users', 'promotional_push_consent_at')
-            && Schema::hasTable('notification_consent_logs');
+            && Schema::hasColumn('users', 'promotional_push_consent');
     }
 
     public function current(int $userId): array
     {
-        $row = DB::table('users')->where('id', $userId)->first([
-            'promotional_push_consent',
-            'promotional_push_consent_at',
-        ]);
+        $columns = ['promotional_push_consent'];
+        if ($this->hasConsentAtColumn()) {
+            $columns[] = 'promotional_push_consent_at';
+        }
+
+        $row = DB::table('users')->where('id', $userId)->first($columns);
+        $value = $row ? ($row->promotional_push_consent ?? 1) : 1;
 
         return [
-            'promotional_push_consent' => (int) ($row->promotional_push_consent ?? 0) === 1,
-            'promotional_push_consent_at' => $row->promotional_push_consent_at ?? null,
+            'promotional_push_consent' => (int) $value === 1,
+            'promotional_push_consent_at' => ($row && $this->hasConsentAtColumn())
+                ? ($row->promotional_push_consent_at ?? null)
+                : null,
         ];
     }
 
@@ -40,23 +43,42 @@ class NotificationConsentService
         }
 
         $now = Carbon::now();
-        DB::table('users')->where('id', $userId)->update([
+        $payload = [
             'promotional_push_consent' => $next,
-            'promotional_push_consent_at' => $now,
-            'promotional_push_consent_source' => mb_substr($source, 0, 40),
             'updated_at' => $now,
-        ]);
-        DB::table('notification_consent_logs')->insert([
-            'user_id' => $userId,
-            'channel' => 'push',
-            'consent_type' => self::TYPE,
-            'previous_value' => $current,
-            'new_value' => $next,
-            'action' => $next === 1 ? 'granted' : 'revoked',
-            'source' => mb_substr($source, 0, 40),
-            'created_at' => $now,
-        ]);
+        ];
+        if ($this->hasConsentAtColumn()) {
+            $payload['promotional_push_consent_at'] = $now;
+        }
+        if ($this->hasConsentSourceColumn()) {
+            $payload['promotional_push_consent_source'] = mb_substr($source, 0, 40);
+        }
+
+        DB::table('users')->where('id', $userId)->update($payload);
+
+        if (Schema::hasTable('notification_consent_logs')) {
+            DB::table('notification_consent_logs')->insert([
+                'user_id' => $userId,
+                'channel' => 'push',
+                'consent_type' => self::TYPE,
+                'previous_value' => $current,
+                'new_value' => $next,
+                'action' => $next === 1 ? 'granted' : 'revoked',
+                'source' => mb_substr($source, 0, 40),
+                'created_at' => $now,
+            ]);
+        }
 
         return $this->current($userId);
+    }
+
+    private function hasConsentAtColumn(): bool
+    {
+        return Schema::hasColumn('users', 'promotional_push_consent_at');
+    }
+
+    private function hasConsentSourceColumn(): bool
+    {
+        return Schema::hasColumn('users', 'promotional_push_consent_source');
     }
 }

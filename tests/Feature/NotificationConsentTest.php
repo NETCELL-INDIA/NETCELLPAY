@@ -32,20 +32,11 @@ class NotificationConsentTest extends TestCase
         parent::tearDown();
     }
 
-    public function test_existing_users_stay_opted_out_and_new_users_default_to_zero(): void
+    public function test_new_users_default_to_promotional_on(): void
     {
-        $existing = DB::table('users')->whereIn('id', [1, 2, 3])->pluck('promotional_push_consent', 'id');
-        foreach ($existing as $id => $value) {
-            $this->assertSame(0, (int) $value, 'user '.$id);
-        }
-
         $id = $this->user('consent-new-default');
-        $this->assertSame(0, (int) DB::table('users')->where('id', $id)->value('promotional_push_consent'));
+        $this->assertSame(1, (int) DB::table('users')->where('id', $id)->value('promotional_push_consent'));
         $this->assertNull(DB::table('users')->where('id', $id)->value('promotional_push_consent_at'));
-
-        foreach ($existing as $userId => $value) {
-            $this->assertSame((int) $value, (int) DB::table('users')->where('id', $userId)->value('promotional_push_consent'));
-        }
     }
 
     public function test_user_can_read_grant_and_revoke_without_duplicate_logs(): void
@@ -60,8 +51,9 @@ class NotificationConsentTest extends TestCase
             'user_id' => $owner,
         ])->assertOk()
             ->assertJsonPath('success', true)
-            ->assertJsonPath('data.promotional_push_consent', false);
+            ->assertJsonPath('data.promotional_push_consent', true);
 
+        // Already on by default — duplicate grant writes no log.
         $this->postJson('/api/user/notification-preferences', [
             'login_key' => 'consent-owner-key',
             'user_id' => $owner,
@@ -70,14 +62,8 @@ class NotificationConsentTest extends TestCase
         ])->assertOk()
             ->assertJsonPath('data.promotional_push_consent', true);
 
-        $this->postJson('/api/user/notification-preferences', [
-            'login_key' => 'consent-owner-key',
-            'user_id' => $owner,
-            'promotional_push_consent' => true,
-        ])->assertOk();
-
-        $this->assertSame(1, DB::table('notification_consent_logs')->where('user_id', $owner)->count());
-        $this->assertSame(0, (int) DB::table('users')->where('id', $other)->value('promotional_push_consent'));
+        $this->assertSame(0, DB::table('notification_consent_logs')->where('user_id', $owner)->count());
+        $this->assertSame(1, (int) DB::table('users')->where('id', $other)->value('promotional_push_consent'));
 
         $this->postJson('/api/user/notification-preferences', [
             'login_key' => 'consent-owner-key',
@@ -90,7 +76,7 @@ class NotificationConsentTest extends TestCase
         $this->assertSame(1, (int) $log->previous_value);
         $this->assertSame(0, (int) $log->new_value);
         $this->assertSame('app', $log->source);
-        $this->assertSame(2, DB::table('notification_consent_logs')->where('user_id', $owner)->count());
+        $this->assertSame(1, DB::table('notification_consent_logs')->where('user_id', $owner)->count());
     }
 
     public function test_invalid_and_cross_user_updates_are_rejected(): void

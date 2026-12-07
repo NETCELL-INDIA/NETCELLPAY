@@ -22,7 +22,7 @@
             <div class="col-md-4"><p class="text-muted mb-1">Estimated eligible recipients</p><h4 class="mb-0" data-eligible="{{ (int) $draft['summary']['final_recipients'] }}">{{ number_format($draft['summary']['final_recipients']) }}</h4></div>
         </div>
         <div class="alert alert-warning mt-3 mb-0">
-            Only users who have explicitly enabled promotional notifications will receive this campaign.
+            Only users with promotional notifications turned on receive this campaign. Users who have not switched it off are included.
             Users without a token are skipped. There is no override for consent. This does not change wallet or recharge status.
             @if($draft['input']['send_mode'] === 'schedule')
             Saving a schedule does not send it. The clock job that sends scheduled campaigns is not part of this screen.
