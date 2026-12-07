@@ -155,7 +155,6 @@ class DashboardController extends Controller
                     'top_operators' => $this->topOperators($from_date, $to_date),
                     'top_retailers' => $this->topRetailers($from_date, $to_date),
                     'top_api_users' => $this->topApiUsers($from_date, $to_date),
-                    'announcement' => $this->announcementMessage(),
                 ];
             });
 
@@ -172,7 +171,6 @@ class DashboardController extends Controller
                 'top_operators' => [],
                 'top_retailers' => [],
                 'top_api_users' => [],
-                'announcement' => '',
             ]);
         }
     }
@@ -723,35 +721,6 @@ class DashboardController extends Controller
             })->values()->all();
         } catch (\Throwable $e) {
             return [];
-        }
-    }
-
-    private function announcementMessage(): string
-    {
-        try {
-            $today = Carbon::today()->format('Y-m-d');
-            $q = DB::table('announcements')->orderByDesc('id');
-            if (Schema::hasColumn('announcements', 'status')) {
-                $q->where('status', 1);
-            }
-            if (Schema::hasColumn('announcements', 'expiry_date')) {
-                $q->where(function ($w) use ($today) {
-                    $w->whereNull('expiry_date')->orWhere('expiry_date', '>=', $today);
-                });
-            }
-            $rows = $q->limit(10)->get(['title', 'message']);
-
-            return $rows->map(function ($row) {
-                $title = trim((string) ($row->title ?? ''));
-                $message = trim((string) ($row->message ?? ''));
-                if ($title !== '' && $message !== '') {
-                    return $title.': '.$message;
-                }
-
-                return $message !== '' ? $message : $title;
-            })->filter()->implode(' | ');
-        } catch (\Throwable $e) {
-            return '';
         }
     }
 }

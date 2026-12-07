@@ -360,8 +360,6 @@ Dashboard
         </div>
     </div>
 </div>
-
-<p class="text-muted small mb-0" id="dash-announcement"></p>
 @endsection
 
 @section('script')
@@ -405,7 +403,6 @@ Dashboard
                     renderTodayOperators(res.top_operators || []);
                     renderTop('#top-retailers-body', res.top_retailers || []);
                     renderTop('#top-api-body', res.top_api_users || []);
-                    $("#dash-announcement").text(res.announcement || '');
                 } catch (e) {
                     console.error('dashboard render error', e);
                 }
