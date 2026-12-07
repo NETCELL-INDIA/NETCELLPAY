@@ -19,6 +19,11 @@
 .env
 .env.backup
 .env.production
+tools/commission-audit-v3/env.audit
+tools/commission-audit-v3/intake/*.csv
+tools/commission-audit-v3/matched/*.csv
+tools/commission-audit-v3/processed/
+commission_audit_results_V3_*/
 .phpunit.result.cache
 Homestead.json
 Homestead.yaml

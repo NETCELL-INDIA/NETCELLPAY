@@ -277,11 +277,9 @@ class DashboardController extends Controller
 
         $dupTotal = 0;
         $dupToday = 0;
-        $dupLatest = [];
         try {
             $dupTotal = \App\Services\DuplicateRechargeBlockService::countBlocked();
             $dupToday = \App\Services\DuplicateRechargeBlockService::countBlocked(\Carbon\Carbon::today());
-            $dupLatest = \App\Services\DuplicateRechargeBlockService::latest(5);
         } catch (\Throwable $e) {
         }
 
@@ -294,7 +292,6 @@ class DashboardController extends Controller
             'kyc' => $kycPending,
             'duplicate_blocks_total' => $dupTotal,
             'duplicate_blocks_today' => $dupToday,
-            'duplicate_blocks_latest' => $dupLatest,
         ];
     }
 
@@ -309,7 +306,6 @@ class DashboardController extends Controller
             'kyc' => 0,
             'duplicate_blocks_total' => 0,
             'duplicate_blocks_today' => 0,
-            'duplicate_blocks_latest' => [],
         ];
     }
 
