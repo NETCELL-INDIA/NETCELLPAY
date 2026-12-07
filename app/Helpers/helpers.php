@@ -1796,94 +1796,219 @@ class helpers
 
 
 
+    /**
+     * Lock ledger rows for an order before deciding whether a wallet movement is still unpaired.
+     * Callers must already hold the source report row so concurrent workers queue on one lock.
+     */
+    private static function lockedOrderLedger($orderId, array $types, $totalAmount = null)
+    {
+        $query = DB::table('reports')
+            ->where('order_id', $orderId)
+            ->whereIn('transaction_type', $types)
+            ->orderBy('id');
+        if ($totalAmount !== null) {
+            $query->where('total_amount', $totalAmount);
+        }
+
+        return $query->lockForUpdate()->get();
+    }
+
+    private static function ledgerCount($rows, string $type): int
+    {
+        $count = 0;
+        foreach ($rows as $row) {
+            if ((string) $row->transaction_type === $type && (string) $row->status === 'Success') {
+                $count++;
+            }
+        }
+
+        return $count;
+    }
+
+    /**
+     * A Refund row counts only when its own opening and closing balances show the wallet moved.
+     * Pending-fail ledger rows copy the old balance and do not credit the wallet.
+     */
+    private static function settledRefundCount($rows, string $type): int
+    {
+        $count = 0;
+        foreach ($rows as $row) {
+            if ((string) $row->transaction_type !== $type || (string) $row->status !== 'Success') {
+                continue;
+            }
+            if ($row->opening_balance === null || $row->closing_balance === null) {
+                $count++;
+                continue;
+            }
+            $amount = (float) $row->amount;
+            $delta = (float) $row->closing_balance - (float) $row->opening_balance;
+            if ($type === 'Refund' && abs($delta - $amount) < 0.02) {
+                $count++;
+            } elseif ($type === 'Refund Reverse' && abs($delta + $amount) < 0.02) {
+                $count++;
+            }
+        }
+
+        return $count;
+    }
+
+    /**
+     * @param  array<int, int>  $userIds
+     */
+    private static function lockUsersInIdOrder(array $userIds): void
+    {
+        $userIds = array_values(array_unique(array_map('intval', $userIds)));
+        sort($userIds, SORT_NUMERIC);
+        foreach ($userIds as $userId) {
+            if ($userId > 0) {
+                DB::table('users')->where('id', $userId)->lockForUpdate()->first();
+            }
+        }
+    }
+
+    private static function commissionAlreadyReversed($ledger, object $commission, bool $hasParent): bool
+    {
+        if ($hasParent) {
+            foreach ($ledger as $row) {
+                if ((string) $row->transaction_type === 'Reverse Commission'
+                    && (string) $row->status === 'Success'
+                    && (int) ($row->parent__Id ?? 0) === (int) $commission->id) {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        return self::ledgerCountForUser($ledger, 'Reverse Commission', (int) $commission->user_id)
+            >= self::ledgerCountForUser($ledger, 'Commission', (int) $commission->user_id);
+    }
+
+    private static function ledgerCountForUser($rows, string $type, int $userId): int
+    {
+        $count = 0;
+        foreach ($rows as $row) {
+            if ((int) $row->user_id === $userId
+                && (string) $row->transaction_type === $type
+                && (string) $row->status === 'Success') {
+                $count++;
+            }
+        }
+
+        return $count;
+    }
+
+    private static function openCommissionRow($ledger, $orderTotal, int $userId, int $parentReportId, bool $hasParent): ?object
+    {
+        foreach ($ledger as $row) {
+            if ((string) $row->transaction_type !== 'Commission' || (string) $row->status !== 'Success') {
+                continue;
+            }
+            if ((int) $row->user_id !== $userId) {
+                continue;
+            }
+            if (abs((float) $row->total_amount - (float) $orderTotal) > 0.0001) {
+                continue;
+            }
+            if ($hasParent && (int) ($row->parent__Id ?? 0) !== $parentReportId) {
+                continue;
+            }
+            if (! self::commissionAlreadyReversed($ledger, $row, $hasParent)) {
+                return $row;
+            }
+        }
+
+        return null;
+    }
+
     public static function refund_row($report){
 
-        
+        $sourceId = is_object($report) ? ($report->id ?? 0) : $report;
+        $insertedId = 0;
+        $callbackReportId = 0;
 
-        $report = DB::table('reports')->where('id', $report)->first();
+        DB::transaction(function () use ($sourceId, &$insertedId, &$callbackReportId) {
+            $report = DB::table('reports')->where('id', $sourceId)->lockForUpdate()->first();
 
-        if (!$report) {
-            return 0;
+            if (!$report) {
+                return;
+            }
+
+            $ledger = self::lockedOrderLedger($report->order_id, ['Refund', 'Refund Reverse']);
+            $refundCount = self::settledRefundCount($ledger, 'Refund');
+            $refundReverseCount = self::settledRefundCount($ledger, 'Refund Reverse');
+
+            if ($refundCount > $refundReverseCount) {
+                return;
+            }
+
+            $user = DB::table('users')->where('id', $report->user_id)->lockForUpdate()->first();
+            if (!$user) {
+                throw new \RuntimeException('Refund wallet user not found.');
+            }
+
+            $refund['user_id'] = $user->id;
+
+            $refund['parent__Id'] = $report->id;
+
+            $refund['order_id'] = $report->order_id;
+
+            $refund['number'] = $report->number;
+
+            $refund['amount'] = $report->amount;
+
+            $refund['total_amount'] = $report->total_amount;
+
+            $refund['admin_commission'] = $report->admin_commission;
+
+            $refund['api_commission'] = $report->api_commission;
+
+            $refund['commission'] = $report->commission;
+
+            $refund['fund_type'] = "Credit";
+
+            $refund['transaction_type'] = "Refund";
+
+            $refund['provider_id'] = $report->provider_id;
+
+            $refund['service_id'] = $report->service_id;
+
+            $refund['api_id'] = $report->api_id;
+
+            $refund['remark'] = "Refund For Rs. ".$report->total_amount." Number ".$report->number;
+
+            $refund['status'] = "Success";
+
+            $refund['path'] = $report->path;
+
+            $refund['ip_address'] = $report->ip_address;
+
+            $refund['opening_balance'] = $user->wallet_balance;
+
+            DB::table('users')->where('id', $report->user_id)->increment('wallet_balance', $report->amount);
+
+            $user = DB::table('users')->where('id', $report->user_id)->first();
+
+            $refund['closing_balance'] = $user->wallet_balance;
+
+            $refund['transaction_date'] = Carbon::now().":".rand(111,999);
+
+            $refund['created_at'] = Carbon::now();
+
+            $refund['updated_at'] = Carbon::now();
+
+            $insertedId = (int) DB::table('reports')->insertGetId(self::filterReportColumns($refund));
+            $callbackReportId = (int) ($refund['parent__Id'] ?? 0) ?: $insertedId;
+        });
+
+        if ($insertedId) {
+            try {
+                self::sendApiPartnerRechargeCallback($callbackReportId ?: $insertedId);
+            } catch (\Throwable $e) {
+            }
         }
 
-        // Prevent double wallet credit when ProcessRecharge and rechargeCall both refund.
-        $refundCount = DB::table('reports')
-            ->where('order_id', $report->order_id)
-            ->where('transaction_type', 'Refund')
-            ->where('status', 'Success')
-            ->count();
-        $refundReverseCount = DB::table('reports')
-            ->where('order_id', $report->order_id)
-            ->where('transaction_type', 'Refund Reverse')
-            ->where('status', 'Success')
-            ->count();
-
-        if ($refundCount > $refundReverseCount) {
-            return 0;
-        }
-
-        $user = DB::table('users')->where('id',$report->user_id)->first();
-
-        //\helpers::Ptd($user);
-
-        $refund['user_id'] = $user->id;
-
-        $refund['parent__Id'] = $report->id;
-
-        $refund['order_id'] = $report->order_id;
-
-        $refund['number'] = $report->number;
-
-        $refund['amount'] = $report->amount;
-
-        $refund['total_amount'] = $report->total_amount;  
-
-        $refund['admin_commission'] = $report->admin_commission;
-
-        $refund['api_commission'] = $report->api_commission;
-
-        $refund['commission'] = $report->commission;
-
-        $refund['fund_type'] = "Credit";
-
-        $refund['transaction_type'] = "Refund";
-
-        $refund['provider_id'] = $report->provider_id;
-
-        $refund['service_id'] = $report->service_id;
-
-        $refund['api_id'] = $report->api_id;
-
-        $refund['remark'] = "Refund For Rs. ".$report->total_amount." Number ".$report->number;
-
-        $refund['status'] = "Success";
-
-        $refund['path'] = $report->path;
-
-        $refund['ip_address'] = $report->ip_address;
-
-        $refund['opening_balance'] = $user->wallet_balance;
-
-        DB::table('users')->where('id', $report->user_id)->increment('wallet_balance', $report->amount);
-
-        $user = DB::table('users')->where('id',$report->user_id)->first();
-
-        $refund['closing_balance'] = $user->wallet_balance;  
-
-        $refund['transaction_date'] = Carbon::now().":".rand(111,999);
-
-        $refund['created_at'] = Carbon::now();    
-
-        $refund['updated_at'] = Carbon::now();                  
-
-        $report = DB::table('reports')->insertGetId(self::filterReportColumns($refund));
-
-        try {
-            self::sendApiPartnerRechargeCallback((int) ($refund['parent__Id'] ?? 0) ?: $report);
-        } catch (\Throwable $e) {
-        }
-
-        return $report;
+        return $insertedId;
 
      }
 
@@ -1891,122 +2016,171 @@ class helpers
 
      public static function reverseRefund($report): bool
      {
-         if (is_numeric($report) || is_string($report)) {
-             $report = DB::table('reports')->where('id', $report)->first();
+         if (is_object($report)) {
+             $report = $report->id ?? null;
          }
-         if (!$report) {
-             return false;
-         }
+         $reversed = false;
 
-         $refundCount = DB::table('reports')
-             ->where('order_id', $report->order_id)
-             ->where('transaction_type', 'Refund')
-             ->where('status', 'Success')
-             ->count();
-         $refundReverseCount = DB::table('reports')
-             ->where('order_id', $report->order_id)
-             ->where('transaction_type', 'Refund Reverse')
-             ->where('status', 'Success')
-             ->count();
-         if ($refundCount <= $refundReverseCount) {
-             return false;
-         }
+         DB::transaction(function () use ($report, &$reversed) {
+             $report = DB::table('reports')->where('id', $report)->lockForUpdate()->first();
+             if (!$report) {
+                 return;
+             }
 
-         $user = DB::table('users')->where('id', $report->user_id)->first();
-         if (!$user) {
-             return false;
-         }
-         $amount = (float) $report->amount;
-         $opening = (float) $user->wallet_balance;
-         DB::table('users')->where('id', $user->id)->decrement('wallet_balance', $amount);
-         $user = DB::table('users')->where('id', $user->id)->first();
+            $ledger = self::lockedOrderLedger($report->order_id, ['Refund', 'Refund Reverse']);
+            $refundCount = self::settledRefundCount($ledger, 'Refund');
+            $refundReverseCount = self::settledRefundCount($ledger, 'Refund Reverse');
+            if ($refundCount <= $refundReverseCount) {
+                return;
+            }
 
-         DB::table('reports')->insert(self::filterReportColumns([
-             'user_id' => $user->id,
-             'parent__Id' => $report->id,
-             'order_id' => $report->order_id,
-             'number' => $report->number,
-             'amount' => $amount,
-             'total_amount' => $report->total_amount,
-             'commission' => $report->commission,
-             'fund_type' => 'Debit',
-             'transaction_type' => 'Refund Reverse',
-             'provider_id' => $report->provider_id,
-             'service_id' => $report->service_id,
-             'api_id' => $report->api_id,
-             'remark' => 'Refund reversed for Rs. '.$report->total_amount.' Number '.$report->number,
-             'status' => 'Success',
-             'path' => $report->path,
-             'ip_address' => $report->ip_address,
-             'opening_balance' => $opening,
-             'closing_balance' => $user->wallet_balance,
-             'transaction_date' => Carbon::now().':'.rand(111, 999),
-             'created_at' => Carbon::now(),
-             'updated_at' => Carbon::now(),
-         ]));
+             $user = DB::table('users')->where('id', $report->user_id)->lockForUpdate()->first();
+             if (!$user) {
+                 return;
+             }
+             $amount = (float) $report->amount;
+             $opening = (float) $user->wallet_balance;
+             DB::table('users')->where('id', $user->id)->decrement('wallet_balance', $amount);
+             $user = DB::table('users')->where('id', $user->id)->first();
 
-         return true;
+             DB::table('reports')->insert(self::filterReportColumns([
+                 'user_id' => $user->id,
+                 'parent__Id' => $report->id,
+                 'order_id' => $report->order_id,
+                 'number' => $report->number,
+                 'amount' => $amount,
+                 'total_amount' => $report->total_amount,
+                 'commission' => $report->commission,
+                 'fund_type' => 'Debit',
+                 'transaction_type' => 'Refund Reverse',
+                 'provider_id' => $report->provider_id,
+                 'service_id' => $report->service_id,
+                 'api_id' => $report->api_id,
+                 'remark' => 'Refund reversed for Rs. '.$report->total_amount.' Number '.$report->number,
+                 'status' => 'Success',
+                 'path' => $report->path,
+                 'ip_address' => $report->ip_address,
+                 'opening_balance' => $opening,
+                 'closing_balance' => $user->wallet_balance,
+                 'transaction_date' => Carbon::now().':'.rand(111, 999),
+                 'created_at' => Carbon::now(),
+                 'updated_at' => Carbon::now(),
+             ]));
+             $reversed = true;
+         });
+
+         return $reversed;
      }
 
      public static function ReverseCommission($report)
      {
-         $report = DB::table('reports')->where('id', $report)->first();
- 
-         $reports = DB::table('reports')->where('order_id', $report->order_id)->where('total_amount', $report->total_amount)->where('transaction_type', 'Commission')->get();
-         if(!$reports){
-             return 0;
-         }
-         //echo "<pre>";print_r($reports);die;
-         foreach($reports as $report){
-             $user = DB::table('users')->where('id', $report->user_id)->first();
-             $data['user_id'] = $report->user_id;
- 
-              $data['parent__Id'] = $report->id;
- 
-              $data['order_id'] = $report->order_id;
- 
-              $data['number'] = $report->number;
- 
-              $data['amount'] = $report->amount;
- 
-              $data['total_amount'] = $report->total_amount;  
- 
-              $data['commission'] = $report->commission;
- 
-              $data['fund_type'] = "Debit";
- 
-              $data['transaction_type'] = "Reverse Commission";
- 
-              $data['provider_id'] = $report->provider_id;
- 
-              $data['service_id'] = $report->service_id;
- 
-              $data['api_id'] = $report->api_id;
- 
-              $data['remark'] = "Reverse Commission For Rs. ".$report->total_amount." Number ".$report->number." Recharge Refunded";
- 
-              $data['status'] = "Success";
- 
-              $data['path'] = $report->path;
- 
-              $data['ip_address'] = $report->ip_address;
- 
-              $data['opening_balance'] = $user->wallet_balance;
- 
-              $data['transaction_date'] = Carbon::now().":".rand(111,999);
- 
-              $data['created_at'] = Carbon::now();
- 
-              $data['updated_at'] = Carbon::now();
- 
-              DB::table('users')->where('id', $user->id)->decrement('wallet_balance', $report->commission);
- 
-              $user = DB::table('users')->where('id', $user->id)->first();
- 
-              $data['closing_balance'] = $user->wallet_balance;
- 
-              $update = DB::table('reports')->insertGetId(self::filterReportColumns($data));
-         }
+         $sourceId = is_object($report) ? ($report->id ?? 0) : $report;
+         $hasParent = Schema::hasColumn('reports', 'parent__Id');
+
+         DB::transaction(function () use ($sourceId, $hasParent) {
+             $origin = DB::table('reports')->where('id', $sourceId)->lockForUpdate()->first();
+             if (!$origin) {
+                 return;
+             }
+
+             $ledger = self::lockedOrderLedger($origin->order_id, ['Commission', 'Reverse Commission'], $origin->total_amount);
+             $reports = [];
+             foreach ($ledger as $row) {
+                 if ((string) $row->transaction_type === 'Commission') {
+                     $reports[] = $row;
+                 }
+             }
+             if ($reports === []) {
+                 return;
+             }
+
+             $userIds = [];
+             foreach ($reports as $row) {
+                 $userIds[] = (int) $row->user_id;
+             }
+             self::lockUsersInIdOrder($userIds);
+
+             foreach ($reports as $report) {
+                 if ((string) $report->status === 'Success' && self::commissionAlreadyReversed($ledger, $report, $hasParent)) {
+                     continue;
+                 }
+                 if ((string) $report->status !== 'Success' && $hasParent) {
+                     $already = false;
+                     foreach ($ledger as $row) {
+                         if ((string) $row->transaction_type === 'Reverse Commission'
+                             && (int) ($row->parent__Id ?? 0) === (int) $report->id) {
+                             $already = true;
+                             break;
+                         }
+                     }
+                     if ($already) {
+                         continue;
+                     }
+                 }
+
+                 $user = DB::table('users')->where('id', $report->user_id)->lockForUpdate()->first();
+                 if (!$user) {
+                     throw new \RuntimeException('Commission wallet user not found.');
+                 }
+                 $data = [];
+                 $data['user_id'] = $report->user_id;
+
+                 $data['parent__Id'] = $report->id;
+
+                 $data['order_id'] = $report->order_id;
+
+                 $data['number'] = $report->number;
+
+                 $data['amount'] = $report->amount;
+
+                 $data['total_amount'] = $report->total_amount;
+
+                 $data['commission'] = $report->commission;
+
+                 $data['fund_type'] = "Debit";
+
+                 $data['transaction_type'] = "Reverse Commission";
+
+                 $data['provider_id'] = $report->provider_id;
+
+                 $data['service_id'] = $report->service_id;
+
+                 $data['api_id'] = $report->api_id;
+
+                 $data['remark'] = "Reverse Commission For Rs. ".$report->total_amount." Number ".$report->number." Recharge Refunded";
+
+                 $data['status'] = "Success";
+
+                 $data['path'] = $report->path;
+
+                 $data['ip_address'] = $report->ip_address;
+
+                 $data['opening_balance'] = $user->wallet_balance;
+
+                 $data['transaction_date'] = Carbon::now().":".rand(111,999);
+
+                 $data['created_at'] = Carbon::now();
+
+                 $data['updated_at'] = Carbon::now();
+
+                 DB::table('users')->where('id', $user->id)->decrement('wallet_balance', $report->commission);
+
+                 $user = DB::table('users')->where('id', $user->id)->first();
+
+                 $data['closing_balance'] = $user->wallet_balance;
+
+                 $update = DB::table('reports')->insertGetId(self::filterReportColumns($data));
+                 $ledger->push((object) [
+                     'id' => $update,
+                     'user_id' => $report->user_id,
+                     'parent__Id' => $report->id,
+                     'transaction_type' => 'Reverse Commission',
+                     'status' => 'Success',
+                     'total_amount' => $report->total_amount,
+                 ]);
+             }
+         });
+
          return 0;
      }
 
@@ -2016,256 +2190,121 @@ class helpers
 
      {
 
-        $report_id_com = $report;
-
-         ///1 Level Commission
-
-         $report = DB::table('reports')->where('id', $report)->first();
-
-         $user = DB::table('users')->where('id', $report->user_id)->first();
-         $scheme_id = $user->scheme_id;
- 
-
-         if($user->parent_id !=0 && $user->parent_id !=1){
-
-             $parent = DB::table('users')->where('id', $user->parent_id)->first();
-
-             //$commission_user = \helpers::getCommission($report->total_amount, $user->scheme_id, $report->provider_id,$user->role_id);
-
-             //$commission_parent = \helpers::getCommission($report->total_amount, $parent->scheme_id, $report->provider_id,$parent->role_id);
-
-             //$commission =  $commission_parent - $commission_user;
-             $commission_parent = \helpers::getCommission($report->total_amount,$scheme_id, $report->provider_id,$parent->role_id);
-             $commission =  $commission_parent;
-
-             $data['user_id'] = $parent->id;
-
-             $data['parent__Id'] = $report->id;
-
-             $data['order_id'] = $report->order_id;
-
-             $data['number'] = $report->number;
-
-             $data['amount'] = $commission;
-
-             $data['total_amount'] = $report->total_amount;  
-
-             //$data['admin_commission'] = $report->admin_commission;
-
-             //$data['api_commission'] = $report->api_commission;
-
-             $data['commission'] = $commission;
-
-             $data['fund_type'] = "Credit";
-
-             $data['transaction_type'] = "Commission";
-
-             $data['provider_id'] = $report->provider_id;
-
-             $data['service_id'] = $report->service_id;
-
-             $data['api_id'] = $report->api_id;
-
-             $data['remark'] = "Commission For Rs. ".$report->total_amount." Number ".$report->number;
-
-             $data['status'] = "Success";
-
-             $data['path'] = $report->path;
-
-             $data['ip_address'] = $report->ip_address;
-
-             $data['opening_balance'] = $parent->wallet_balance;
-
-             $data['transaction_date'] = Carbon::now().":".rand(111,999);
-
-             $data['created_at'] = Carbon::now();
-
-             $data['updated_at'] = Carbon::now();
-
-             DB::table('users')->where('id', $parent->id)->increment('wallet_balance', $commission);
-
-             $parent = DB::table('users')->where('id', $parent->id)->first();
-
-             $data['closing_balance'] = $parent->wallet_balance;                    
-
-             $report = DB::table('reports')->insertGetId(self::filterReportColumns($data));
-
-             ////
-
-             DB::table('reports')->where('id', $report_id_com)->update(['dt_commission' => $commission]);
-
-             ///
-
-             ///2 Level Commission
-
-             $report = DB::table('reports')->where('id', $report)->first();
-
-             $user = DB::table('users')->where('id', $report->user_id)->first();
-
-             if($user->parent_id !=0 && $user->parent_id !=1){
-
-                 $parent = DB::table('users')->where('id', $user->parent_id)->first();
-
-                //  $commission_user = \helpers::getCommission($report->total_amount, $user->scheme_id, $report->provider_id,$user->role_id);
-
-                //  $commission_parent = \helpers::getCommission($report->total_amount, $parent->scheme_id, $report->provider_id,$parent->role_id);
-
-                //  $commission =  $commission_parent - $commission_user;
-
-                $commission_parent = \helpers::getCommission($report->total_amount,$scheme_id, $report->provider_id,$parent->role_id);
-                $commission =  $commission_parent;
-
-                 $data['user_id'] = $parent->id;
-
-                 $data['parent__Id'] = $report->id;
-
-                 $data['order_id'] = $report->order_id;
-
-                 $data['number'] = $report->number;
-
-                 $data['amount'] = $commission;
-
-                 $data['total_amount'] = $report->total_amount;  
-
-                 //$data['admin_commission'] = $report->admin_commission;
-
-                 //$data['api_commission'] = $report->api_commission;
-
-                 $data['commission'] = $commission;
-
-                 $data['fund_type'] = "Credit";
-
-                 $data['transaction_type'] = "Commission";
-
-                 $data['provider_id'] = $report->provider_id;
-
-                 $data['service_id'] = $report->service_id;
-
-                 $data['api_id'] = $report->api_id;
-
-                 $data['remark'] = "Commission For Rs. ".$report->total_amount." Number ".$report->number;
-
-                 $data['status'] = "Success";
-
-                 $data['path'] = $report->path;
-
-                 $data['ip_address'] = $report->ip_address;
-
-                 $data['opening_balance'] = $parent->wallet_balance;
-
-                 $data['transaction_date'] = Carbon::now().":".rand(111,999);
-
-                 $data['created_at'] = Carbon::now();
-
-                 $data['updated_at'] = Carbon::now();
-
-                 DB::table('users')->where('id', $parent->id)->increment('wallet_balance', $commission);
-
-                 $parent = DB::table('users')->where('id', $parent->id)->first();
-
-                 $data['closing_balance'] = $parent->wallet_balance;                    
-
-                 $report = DB::table('reports')->insertGetId(self::filterReportColumns($data));
-
-                 ////
-
-                DB::table('reports')->where('id', $report_id_com)->update(['md_commission' => $commission]);
-
-                ///
-
-                 ///3 Level Commission
-
-                 $report = DB::table('reports')->where('id', $report)->first();
-
-                 $user = DB::table('users')->where('id', $report->user_id)->first();
-
-                 if($user->parent_id !=0 && $user->parent_id !=1){
-
-                     $parent = DB::table('users')->where('id', $user->parent_id)->first();
-
-                    //  $commission_user = \helpers::getCommission($report->total_amount, $user->scheme_id, $report->provider_id,$user->role_id);
-
-                    //  $commission_parent = \helpers::getCommission($report->total_amount, $parent->scheme_id, $report->provider_id,$parent->role_id);
-
-                    //  $commission =  $commission_parent - $commission_user;
-
-                    $commission_parent = \helpers::getCommission($report->total_amount,$scheme_id, $report->provider_id,$parent->role_id);
-                    $commission =  $commission_parent;
-
-                     $data['user_id'] = $parent->id;
-
-                     $data['parent__Id'] = $report->id;
-
-                     $data['order_id'] = $report->order_id;
-
-                     $data['number'] = $report->number;
-
-                     $data['amount'] = $commission;
-
-                     $data['total_amount'] = $report->total_amount;  
-
-                     //$data['admin_commission'] = $report->admin_commission;
-
-                     //$data['api_commission'] = $report->api_commission;
-
-                     $data['commission'] = $commission;
-
-                     $data['fund_type'] = "Credit";
-
-                     $data['transaction_type'] = "Commission";
-
-                     $data['provider_id'] = $report->provider_id;
-
-                     $data['service_id'] = $report->service_id;
-
-                     $data['api_id'] = $report->api_id;
-
-                     $data['remark'] = "Commission For Rs. ".$report->total_amount." Number ".$report->number;
-
-                     $data['status'] = "Success";
-
-                     $data['path'] = $report->path;
-
-                     $data['ip_address'] = $report->ip_address;
-
-                     $data['opening_balance'] = $parent->wallet_balance;
-
-                     $data['transaction_date'] = Carbon::now().":".rand(111,999);
-
-                     $data['created_at'] = Carbon::now();
-
-                     $data['updated_at'] = Carbon::now();
-
-                     DB::table('users')->where('id', $parent->id)->increment('wallet_balance', $commission);
-
-                     $parent = DB::table('users')->where('id', $parent->id)->first();
-
-                     $data['closing_balance'] = $parent->wallet_balance;                    
-
-                     $report = DB::table('reports')->insertGetId(self::filterReportColumns($data));
-
-                     ////
-
-                    DB::table('reports')->where('id', $report_id_com)->update(['wt_commission' => $commission]);
-
-                    ///
-
-                     ///4 Level Commission
-
-                     $report = DB::table('reports')->where('id', $report)->first();
-
-                     $user = DB::table('users')->where('id', $report->user_id)->first();     
-
-                 }  
-
-             }
-
-         }
-
-         try {
-             self::sendApiPartnerRechargeCallback($report_id_com);
-         } catch (\Throwable $e) {
-         }
+        $reportId = is_object($report) ? ($report->id ?? 0) : $report;
+        try {
+            self::ensureDenominationCommissionTable();
+        } catch (\Throwable $e) {
+        }
+        $hasParent = Schema::hasColumn('reports', 'parent__Id');
+        $shouldCallback = false;
+
+        DB::transaction(function () use ($reportId, $hasParent, &$shouldCallback) {
+            $origin = DB::table('reports')->where('id', $reportId)->lockForUpdate()->first();
+            if (!$origin) {
+                return;
+            }
+            $retailer = DB::table('users')->where('id', $origin->user_id)->first();
+            if (!$retailer) {
+                throw new \RuntimeException('Commission user not found.');
+            }
+            $shouldCallback = true;
+            $schemeId = $retailer->scheme_id;
+
+            $ledger = self::lockedOrderLedger($origin->order_id, ['Commission', 'Reverse Commission'], $origin->total_amount);
+
+            $chainIds = [(int) $retailer->id];
+            $cursorId = (int) $retailer->id;
+            for ($level = 1; $level <= 4; $level++) {
+                $cursor = DB::table('users')->where('id', $cursorId)->first();
+                if (!$cursor || (int) $cursor->parent_id === 0 || (int) $cursor->parent_id === 1) {
+                    break;
+                }
+                $chainIds[] = (int) $cursor->parent_id;
+                $cursorId = (int) $cursor->parent_id;
+            }
+            self::lockUsersInIdOrder($chainIds);
+
+            $source = $origin;
+            $cursorId = (int) $retailer->id;
+            $walked = 0;
+            $columns = [1 => 'dt_commission', 2 => 'md_commission', 3 => 'wt_commission'];
+
+            for ($level = 1; $level <= 3; $level++) {
+                $cursor = DB::table('users')->where('id', $cursorId)->first();
+                if (!$cursor || (int) $cursor->parent_id === 0 || (int) $cursor->parent_id === 1) {
+                    break;
+                }
+                $parent = DB::table('users')->where('id', $cursor->parent_id)->lockForUpdate()->first();
+                if (!$parent) {
+                    break;
+                }
+
+                $existing = self::openCommissionRow($ledger, $origin->total_amount, (int) $parent->id, (int) $source->id, $hasParent);
+                if ($existing) {
+                    if (Schema::hasColumn('reports', $columns[$level])) {
+                        DB::table('reports')->where('id', $origin->id)->update([$columns[$level] => $existing->commission]);
+                    }
+                    $source = $existing;
+                    $cursorId = (int) $parent->id;
+                    $walked = $level;
+                    continue;
+                }
+
+                $commission = \helpers::getCommission($origin->total_amount, $schemeId, $origin->provider_id, $parent->role_id);
+                $openingUser = DB::table('users')->where('id', $parent->id)->first();
+
+                $data = [];
+                $data['user_id'] = $parent->id;
+                $data['parent__Id'] = $source->id;
+                $data['order_id'] = $origin->order_id;
+                $data['number'] = $origin->number;
+                $data['amount'] = $commission;
+                $data['total_amount'] = $origin->total_amount;
+                $data['commission'] = $commission;
+                $data['fund_type'] = 'Credit';
+                $data['transaction_type'] = 'Commission';
+                $data['provider_id'] = $origin->provider_id;
+                $data['service_id'] = $origin->service_id;
+                $data['api_id'] = $origin->api_id;
+                $data['remark'] = 'Commission For Rs. '.$origin->total_amount.' Number '.$origin->number;
+                $data['status'] = 'Success';
+                $data['path'] = $origin->path;
+                $data['ip_address'] = $origin->ip_address;
+                $data['opening_balance'] = $openingUser->wallet_balance;
+                $data['transaction_date'] = Carbon::now().':'.rand(111, 999);
+                $data['created_at'] = Carbon::now();
+                $data['updated_at'] = Carbon::now();
+
+                DB::table('users')->where('id', $parent->id)->increment('wallet_balance', $commission);
+                $parent = DB::table('users')->where('id', $parent->id)->first();
+                $data['closing_balance'] = $parent->wallet_balance;
+
+                $newId = (int) DB::table('reports')->insertGetId(self::filterReportColumns($data));
+                if (Schema::hasColumn('reports', $columns[$level])) {
+                    DB::table('reports')->where('id', $origin->id)->update([$columns[$level] => $commission]);
+                }
+                $source = DB::table('reports')->where('id', $newId)->first();
+                if ($source) {
+                    $ledger->push($source);
+                }
+                $cursorId = (int) $parent->id;
+                $walked = $level;
+            }
+
+            if ($walked === 3) {
+                $cursor = DB::table('users')->where('id', $cursorId)->first();
+                if ($cursor && (int) $cursor->parent_id !== 0 && (int) $cursor->parent_id !== 1) {
+                    DB::table('users')->where('id', $cursor->parent_id)->first();
+                }
+            }
+        });
+
+        if ($shouldCallback) {
+            try {
+                self::sendApiPartnerRechargeCallback($reportId);
+            } catch (\Throwable $e) {
+            }
+        }
 
      }
 

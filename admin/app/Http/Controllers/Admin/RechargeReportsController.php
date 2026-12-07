@@ -1751,7 +1751,7 @@ class RechargeReportsController extends Controller
             if ($current === 'Failure') {
                 $current = 'Failed';
             }
-            if (in_array($current, ['Under Process', 'Under Proces'], true)) {
+            if (in_array($current, ['Under Process', 'Under Proces', 'Processing'], true)) {
                 $current = 'Pending';
             }
 
@@ -1759,60 +1759,73 @@ class RechargeReportsController extends Controller
             $wasFailed = in_array($current, ['Failed', 'Refunded'], true);
             $wasPending = $current === 'Pending';
 
+            $this->ensureManualColumn();
+            DB::beginTransaction();
+            $locked = DB::table('reports')->where('id', $report->id)->lockForUpdate()->first();
+            if (! $locked) {
+                DB::rollBack();
+
+                return response()->json([
+                    'message' => 'reports record not found',
+                    'type' => 'error',
+                ]);
+            }
+
             if ($requested === 'Success') {
-                DB::table('reports')->where('id', $report->id)->update($this->manualStatusPayload([
+                DB::table('reports')->where('id', $locked->id)->update($this->manualStatusPayload([
                     'status' => 'Success',
                     'operator_id' => $post->operator_id,
-                    'api_operator_id' => $report->api_operator_id,
-                    'remark' => 'Recharge Successful For Rs. '.$report->total_amount.' Number '.$report->number,
+                    'api_operator_id' => $locked->api_operator_id,
+                    'remark' => 'Recharge Successful For Rs. '.$locked->total_amount.' Number '.$locked->number,
                     'updated_at' => Carbon::now(),
                 ]));
-                if ($wasFailed && $this->relatedTxnExists($report->id, 'Refund')) {
-                    $this->debitRefundBack($report);
+                if ($wasFailed && $this->settledRefundNet($locked) > 0) {
+                    $this->debitRefundBack($locked);
                 }
-                if (!$wasSuccess && !$this->relatedTxnExists($report->id, 'Commission')) {
-                    $this->SetCommission($report->id);
+                if (!$wasSuccess && !$this->relatedTxnExists($locked->id, 'Commission')) {
+                    $this->SetCommission($locked->id);
                 }
             } elseif ($requested === 'Failed') {
-                DB::table('reports')->where('id', $report->id)->update($this->manualStatusPayload([
+                DB::table('reports')->where('id', $locked->id)->update($this->manualStatusPayload([
                     'status' => 'Failed',
                     'operator_id' => $post->operator_id ?: '',
-                    'remark' => 'Recharge Failed For Rs. '.$report->total_amount.' Number '.$report->number,
+                    'remark' => 'Recharge Failed For Rs. '.$locked->total_amount.' Number '.$locked->number,
                     'updated_at' => Carbon::now(),
                 ]));
                 if ($wasSuccess) {
-                    $this->ReverseCommission($report->id);
+                    $this->ReverseCommission($locked->id);
                 }
-                if (($wasPending || $wasSuccess) && !$this->relatedTxnExists($report->id, 'Refund')) {
-                    $this->refund_row($report->id);
+                if ($this->rechargeWalletWasDebited($locked) && $this->settledRefundNet($locked) <= 0) {
+                    $this->refund_row($locked->id);
                 }
             } elseif ($requested === 'Pending') {
-                DB::table('reports')->where('id', $report->id)->update($this->manualStatusPayload([
+                DB::table('reports')->where('id', $locked->id)->update($this->manualStatusPayload([
                     'status' => 'Pending',
-                    'operator_id' => $post->operator_id ?: $report->operator_id,
-                    'remark' => 'Recharge Pending For Rs. '.$report->total_amount.' Number '.$report->number,
+                    'operator_id' => $post->operator_id ?: $locked->operator_id,
+                    'remark' => 'Recharge Pending For Rs. '.$locked->total_amount.' Number '.$locked->number,
                     'updated_at' => Carbon::now(),
                 ]));
                 if ($wasSuccess) {
-                    $this->ReverseCommission($report->id);
+                    $this->ReverseCommission($locked->id);
                 }
-                if ($wasFailed && $this->relatedTxnExists($report->id, 'Refund')) {
-                    $this->debitRefundBack($report);
+                if ($wasFailed && $this->settledRefundNet($locked) > 0) {
+                    $this->debitRefundBack($locked);
                 }
             } elseif ($requested === 'Refunded') {
-                DB::table('reports')->where('id', $report->id)->update($this->manualStatusPayload([
+                DB::table('reports')->where('id', $locked->id)->update($this->manualStatusPayload([
                     'status' => 'Refunded',
                     'operator_id' => '',
-                    'remark' => 'Recharge Refunded For Rs. '.$report->total_amount.' Number '.$report->number,
+                    'remark' => 'Recharge Refunded For Rs. '.$locked->total_amount.' Number '.$locked->number,
                     'updated_at' => Carbon::now(),
                 ]));
                 if ($wasSuccess) {
-                    $this->ReverseCommission($report->id);
+                    $this->ReverseCommission($locked->id);
                 }
-                if (!$this->relatedTxnExists($report->id, 'Refund')) {
-                    $this->refund_row($report->id);
+                if ($this->rechargeWalletWasDebited($locked) && $this->settledRefundNet($locked) <= 0) {
+                    $this->refund_row($locked->id);
                 }
             }
+            DB::commit();
 
             if ($wasFailed && $requested === 'Success') {
                 \Helper::recordFailToSuccess($report, 'admin_status', $current.' → Success', 'Admin changed '.$current.' to Success');
@@ -1830,6 +1843,11 @@ class RechargeReportsController extends Controller
                 'type' => 'success',
             ]);
         } catch (\Throwable $e) {
+            try {
+                DB::rollBack();
+            } catch (\Throwable $x) {
+            }
+
             return response()->json([
                 'message' => 'Unable to update status. Please try again.',
                 'type' => 'error',
@@ -1964,6 +1982,51 @@ class RechargeReportsController extends Controller
             ->where('parent__Id', $reportId)
             ->where('transaction_type', $type)
             ->exists();
+    }
+
+    private function rechargeWalletWasDebited(object $report): bool
+    {
+        $amount = round((float) ($report->amount ?? 0), 2);
+        $total = round((float) ($report->total_amount ?? 0), 2);
+        if ($amount <= 0 && $total <= 0) {
+            return false;
+        }
+        $debited = round((float) ($report->opening_balance ?? 0) - (float) ($report->closing_balance ?? 0), 2);
+
+        return ($amount > 0 && abs($debited - $amount) < 0.02)
+            || ($total > 0 && abs($debited - $total) < 0.02);
+    }
+
+    /**
+     * Real wallet refunds minus real refund reversals.
+     * A Refund row whose balance did not increase is not treated as paid.
+     */
+    private function settledRefundNet(object $report): int
+    {
+        $rows = DB::table('reports')
+            ->where('order_id', $report->order_id)
+            ->where('user_id', $report->user_id)
+            ->whereIn('transaction_type', ['Refund', 'Refund Reverse'])
+            ->orderBy('id')
+            ->lockForUpdate()
+            ->get(['transaction_type', 'status', 'amount', 'opening_balance', 'closing_balance']);
+
+        $credits = 0;
+        $reverses = 0;
+        foreach ($rows as $row) {
+            if ((string) $row->status !== 'Success') {
+                continue;
+            }
+            $amount = (float) $row->amount;
+            $delta = (float) $row->closing_balance - (float) $row->opening_balance;
+            if ((string) $row->transaction_type === 'Refund' && abs($delta - $amount) < 0.02) {
+                $credits++;
+            } elseif ((string) $row->transaction_type === 'Refund Reverse' && abs($delta + $amount) < 0.02) {
+                $reverses++;
+            }
+        }
+
+        return $credits - $reverses;
     }
 
     private function debitRefundBack($report): void
