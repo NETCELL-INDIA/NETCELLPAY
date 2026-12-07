@@ -5,7 +5,7 @@
     <div class="container-fluid">
         <div class="row">
             <div class="col-sm-6">
-            Copyright <script>document.write(new Date().getFullYear())</script> © <a id="copyrightName"> Made with ❤️ in India.
+            Copyright <script>document.write(new Date().getFullYear())</script> © <span id="copyrightName">{{ email_brand()['name'] ?? 'NETCELL PAY' }}</span>
             </div>
             <div class="col-sm-6">
                 <div class="text-sm-end d-none d-sm-block" id="date_time_footer">

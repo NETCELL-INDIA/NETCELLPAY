@@ -238,6 +238,9 @@ class FcmHttpV1Service
             'channel_id' => $channelId,
             'sound' => 'default',
             'default_sound' => true,
+            'default_vibrate_timings' => true,
+            'notification_priority' => 'PRIORITY_HIGH',
+            'visibility' => 'PUBLIC',
         ];
         if ($image !== '') {
             $notification['image'] = $image;
@@ -246,15 +249,29 @@ class FcmHttpV1Service
         $android = [
             'priority' => $androidPriority,
             'notification' => $androidNotification,
+            // Keep the alert until the phone can show it, even if the app process is gone.
+            'ttl' => $ttl ?? '86400s',
         ];
-        if ($ttl !== null) {
-            $android['ttl'] = $ttl;
-        }
         $message = [
             'message' => [
                 'token' => $deviceToken,
                 'notification' => $notification,
                 'android' => $android,
+                'apns' => [
+                    'headers' => [
+                        'apns-priority' => '10',
+                        'apns-push-type' => 'alert',
+                    ],
+                    'payload' => [
+                        'aps' => [
+                            'alert' => [
+                                'title' => $title,
+                                'body' => $body,
+                            ],
+                            'sound' => 'default',
+                        ],
+                    ],
+                ],
                 'data' => $payloadData,
             ],
         ];

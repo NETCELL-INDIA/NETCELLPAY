@@ -2,7 +2,7 @@
     <div class="container-fluid">
         <div class="row">
             <div class="col-sm-6">
-            Copyright <script>document.write(new Date().getFullYear())</script> © Made with ❤️ in India.
+            Copyright <script>document.write(new Date().getFullYear())</script> © {{ $company->company_name ?? 'NETCELL PAY' }}
             </div>
             <div class="col-sm-6">
                 <div class="text-sm-end d-none d-sm-block">

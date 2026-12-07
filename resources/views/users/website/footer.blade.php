@@ -69,7 +69,7 @@
             @endif
 
             <div class="nc-footer-bottom">
-                <p>&copy; {{ date('Y') }} NETCELL RETAIL INDIA PRIVATE LIMITED. All rights reserved.</p>
+                <p>&copy; {{ date('Y') }} {{ $company->company_name ?? 'NETCELL PAY' }}. All rights reserved.</p>
                 <p>{{ !empty($company->footer_value) ? $company->footer_value : 'NETCELL PAY — Built for a smarter digital India.' }}</p>
             </div>
         </div>

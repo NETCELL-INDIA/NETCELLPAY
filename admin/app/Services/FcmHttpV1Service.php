@@ -197,10 +197,29 @@ class FcmHttpV1Service
                 ],
                 'android' => [
                     'priority' => 'HIGH',
+                    'ttl' => '86400s',
                     'notification' => [
                         'channel_id' => $channelId,
                         'sound' => 'default',
                         'default_sound' => true,
+                        'default_vibrate_timings' => true,
+                        'notification_priority' => 'PRIORITY_HIGH',
+                        'visibility' => 'PUBLIC',
+                    ],
+                ],
+                'apns' => [
+                    'headers' => [
+                        'apns-priority' => '10',
+                        'apns-push-type' => 'alert',
+                    ],
+                    'payload' => [
+                        'aps' => [
+                            'alert' => [
+                                'title' => $title,
+                                'body' => $body,
+                            ],
+                            'sound' => 'default',
+                        ],
                     ],
                 ],
                 'data' => $payloadData,

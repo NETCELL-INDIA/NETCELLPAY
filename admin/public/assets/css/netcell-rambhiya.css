@@ -974,6 +974,16 @@ table thead.table-dark > tr > th {
     color: #212529 !important;
     background-color: #fff !important;
 }
+/* Theme #status is a 40px centered loader. Form selects reuse that id. */
+select#status.form-select {
+    position: static !important;
+    left: auto !important;
+    top: auto !important;
+    width: 100% !important;
+    height: auto !important;
+    min-height: 36px;
+    margin: 0 0 1rem 0 !important;
+}
 .modal .table thead th {
     background-color: #16356e !important;
     color: #fff !important;
