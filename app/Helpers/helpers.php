@@ -4449,6 +4449,9 @@ class helpers
             });
 
         $cols = ['id', 'provider_name', 'provider_logo', 'service_id', 'status', 'provider_down'];
+        if (Schema::hasColumn('providers', 'plan_sheet_image_url')) {
+            $cols[] = 'plan_sheet_image_url';
+        }
         foreach (['min_amount', 'max_amount', 'minium_amount', 'maxium_amount'] as $amountColumn) {
             if (Schema::hasColumn('providers', $amountColumn)) {
                 $cols[] = $amountColumn;
@@ -4641,6 +4644,30 @@ class helpers
             : (string) $logo;
     }
 
+    public static function planSheetImageUrl(?string $stored): string
+    {
+        $stored = trim((string) $stored);
+        if ($stored === '') {
+            return '';
+        }
+        if (preg_match('#^https?://#i', $stored)) {
+            return $stored;
+        }
+        $file = basename(str_replace('\\', '/', $stored));
+        if ($file === '') {
+            return '';
+        }
+        if (is_file(public_path('plan_sheet/'.$file))) {
+            return asset('plan_sheet/'.$file);
+        }
+        $adminHost = rtrim((string) env('ADMIN_HOST', ''), '/');
+        if ($adminHost !== '') {
+            return $adminHost.'/plan_sheet/'.$file;
+        }
+
+        return asset('plan_sheet/'.$file);
+    }
+
     public static function decorateProviderLogos($rows)
     {
         return collect($rows)->map(function ($row) {
@@ -4652,6 +4679,7 @@ class helpers
                 $obj->p_logo = $url;
             }
             $obj->provider_logo_url = $url;
+            $obj->plan_sheet_image_url = self::planSheetImageUrl($obj->plan_sheet_image_url ?? '');
             $obj->provider_down = (int) ($obj->provider_down ?? 0);
             $limits = self::operatorAmountLimits($obj);
             $obj->min_amount = $limits['min'];

@@ -92,6 +92,9 @@
 
                     <input type="hidden" name="old_provider_logo" id="old_provider_logo">
 
+                    <input type="hidden" name="old_plan_sheet_image_url" id="old_plan_sheet_image_url">
+                    <input type="hidden" name="remove_plan_sheet" id="remove_plan_sheet" value="0">
+
                     <div class="live-preview">
 
                         <div class="row gy-4">
@@ -297,6 +300,30 @@
                                     <input type="file" class="form-control" name="provider_logo" id="provider_logo" accept="image/png, image/gif, image/jpeg">
 
                                     
+
+                                </div>
+
+                            </div>
+
+                            <div class="col-12">
+
+                                <div>
+
+                                    <label class="form-label" for="plan_sheet_image">DTH Plan Sheet Image / Banner</label>
+
+                                    <input type="file" class="form-control" name="plan_sheet_image" id="plan_sheet_image" accept="image/png,image/jpeg,image/jpg,image/webp,image/gif">
+
+                                    <input type="url" class="form-control mt-2" name="plan_sheet_image_url" id="plan_sheet_image_url" placeholder="Or paste an image URL (https://...)">
+
+                                    <div class="d-flex align-items-center gap-3 mt-2">
+
+                                        <img src="" alt="DTH Plan Sheet" id="plan_sheet_preview" style="display:none;max-width:220px;max-height:120px;border:1px solid #e5e7eb;border-radius:8px;">
+
+                                        <button type="button" class="btn btn-outline-danger btn-sm" id="removePlanSheetBtn" style="display:none;">Remove Plan Sheet</button>
+
+                                    </div>
+
+                                    <div class="text-muted small mt-1">Shown full screen in the app when the user taps DTH PlanSheet. PNG, JPG, WEBP, GIF. Maximum 8 MB.</div>
 
                                 </div>
 
@@ -688,6 +715,28 @@
 
                 $("#old_provider_logo").val(data.data.provider_logo);
 
+                var sheetUrl = data.data.plan_sheet_image_url || "";
+
+                $("#old_plan_sheet_image_url").val(sheetUrl);
+
+                $("#plan_sheet_image_url").val(sheetUrl);
+
+                $("#remove_plan_sheet").val(0);
+
+                if (sheetUrl) {
+
+                    $("#plan_sheet_preview").attr("src", sheetUrl).show();
+
+                    $("#removePlanSheetBtn").show();
+
+                } else {
+
+                    $("#plan_sheet_preview").attr("src", "").hide();
+
+                    $("#removePlanSheetBtn").hide();
+
+                }
+
                 $("#edit_id").val(data.data.id);
 
                 $(".status").val(data.data.status).change();
@@ -796,6 +845,38 @@
 
     
 
+    $("#plan_sheet_image").on("change", function () {
+
+        var file = this.files && this.files[0];
+
+        if (!file) {
+
+            return;
+
+        }
+
+        $("#remove_plan_sheet").val(0);
+
+        $("#plan_sheet_preview").attr("src", URL.createObjectURL(file)).show();
+
+        $("#removePlanSheetBtn").show();
+
+    });
+
+    $("#removePlanSheetBtn").on("click", function () {
+
+        $("#plan_sheet_image").val("");
+
+        $("#plan_sheet_image_url").val("");
+
+        $("#remove_plan_sheet").val(1);
+
+        $("#plan_sheet_preview").attr("src", "").hide();
+
+        $(this).hide();
+
+    });
+
     function createNew() {
 
         fatchApiAndService();
@@ -805,6 +886,14 @@
         $("#edit_details_form")[0].reset();
 
         $("#edit_id").val(0);
+
+        $("#old_plan_sheet_image_url").val("");
+
+        $("#remove_plan_sheet").val(0);
+
+        $("#plan_sheet_preview").attr("src", "").hide();
+
+        $("#removePlanSheetBtn").hide();
 
         $('#detailsModal').modal('show');
 

@@ -19,6 +19,19 @@ use Illuminate\Support\Str;
 class Helper {
 
 
+    public static function ensurePlanSheetImageColumn(): void
+    {
+        if (! \Illuminate\Support\Facades\Schema::hasTable('providers')) {
+            return;
+        }
+        if (\Illuminate\Support\Facades\Schema::hasColumn('providers', 'plan_sheet_image_url')) {
+            return;
+        }
+        \Illuminate\Support\Facades\Schema::table('providers', function ($table) {
+            $table->text('plan_sheet_image_url')->nullable();
+        });
+    }
+
     public static function ensureOperatorAmountColumns(): void
     {
         if (! \Illuminate\Support\Facades\Schema::hasTable('providers')) {
@@ -2285,6 +2298,141 @@ if (! function_exists('admin_provider_logo_url')) {
         }
 
         return admin_asset('provider_logo/'.$file);
+    }
+}
+
+if (! function_exists('admin_plan_sheet_directories')) {
+    function admin_plan_sheet_directories(): array
+    {
+        $dirs = [public_path('plan_sheet')];
+        $userDir = dirname(base_path()).DIRECTORY_SEPARATOR.'public'.DIRECTORY_SEPARATOR.'plan_sheet';
+        if ($userDir !== $dirs[0]) {
+            $dirs[] = $userDir;
+        }
+
+        return array_values(array_unique($dirs));
+    }
+}
+
+if (! function_exists('admin_plan_sheet_filename')) {
+    function admin_plan_sheet_filename(?string $stored): string
+    {
+        $stored = trim(str_replace('\\', '/', (string) $stored));
+        if ($stored === '') {
+            return '';
+        }
+        $path = preg_match('#^https?://#i', $stored) ? (parse_url($stored, PHP_URL_PATH) ?: '') : $stored;
+        if (! str_contains(str_replace('\\', '/', $path), 'plan_sheet/')) {
+            return '';
+        }
+
+        return basename($path);
+    }
+}
+
+if (! function_exists('admin_plan_sheet_delete')) {
+    function admin_plan_sheet_delete(?string $stored): void
+    {
+        $file = admin_plan_sheet_filename($stored);
+        if ($file === '') {
+            return;
+        }
+        foreach (admin_plan_sheet_directories() as $dir) {
+            $path = $dir.DIRECTORY_SEPARATOR.$file;
+            if (is_file($path)) {
+                @unlink($path);
+            }
+        }
+    }
+}
+
+if (! function_exists('admin_plan_sheet_absolute_url')) {
+    function admin_plan_sheet_absolute_url(string $file): string
+    {
+        $file = basename($file);
+        $userHost = rtrim((string) env('USER_HOST', ''), '/');
+        if ($userHost !== '') {
+            return $userHost.'/plan_sheet/'.$file;
+        }
+        if (! app()->runningInConsole() && function_exists('request')) {
+            return rtrim(request()->getSchemeAndHttpHost(), '/').'/plan_sheet/'.$file;
+        }
+
+        return url('plan_sheet/'.$file);
+    }
+}
+
+if (! function_exists('admin_plan_sheet_display_url')) {
+    function admin_plan_sheet_display_url(?string $stored): string
+    {
+        $stored = trim((string) $stored);
+        if ($stored === '') {
+            return '';
+        }
+        if (preg_match('#^https?://#i', $stored)) {
+            return $stored;
+        }
+        $file = basename(str_replace('\\', '/', $stored));
+
+        return $file === '' ? '' : admin_plan_sheet_absolute_url($file);
+    }
+}
+
+if (! function_exists('admin_plan_sheet_store')) {
+    function admin_plan_sheet_store(\Illuminate\Http\UploadedFile $file, ?string $old = null): string
+    {
+        $ext = strtolower((string) ($file->getClientOriginalExtension() ?: $file->extension() ?: 'jpg'));
+        if (! in_array($ext, ['jpg', 'jpeg', 'png', 'webp', 'gif'], true)) {
+            $ext = 'jpg';
+        }
+        $name = time().'_'.bin2hex(random_bytes(6)).'.'.$ext;
+        $bytes = (string) file_get_contents($file->getRealPath());
+        foreach (admin_plan_sheet_directories() as $dir) {
+            if (! is_dir($dir)) {
+                mkdir($dir, 0755, true);
+            }
+            file_put_contents($dir.DIRECTORY_SEPARATOR.$name, $bytes);
+        }
+        admin_plan_sheet_delete($old);
+
+        return admin_plan_sheet_absolute_url($name);
+    }
+}
+
+if (! function_exists('admin_plan_sheet_from_request')) {
+    function admin_plan_sheet_from_request(\Illuminate\Http\Request $post, ?string $existing = null): array
+    {
+        $existing = trim((string) $existing);
+        if ($post->hasFile('plan_sheet_image')) {
+            $upload = $post->file('plan_sheet_image');
+            if (! $upload || ! $upload->isValid()) {
+                return ['ok' => false, 'message' => 'DTH Plan Sheet image upload failed.'];
+            }
+
+            return ['ok' => true, 'url' => admin_plan_sheet_store($upload, $existing)];
+        }
+
+        $typed = trim((string) $post->input('plan_sheet_image_url', ''));
+        if ($typed !== '') {
+            if (! preg_match('#^https?://#i', $typed)) {
+                return ['ok' => false, 'message' => 'DTH Plan Sheet image URL must start with http:// or https://.'];
+            }
+            if ($typed !== $existing) {
+                admin_plan_sheet_delete($existing);
+            }
+
+            return ['ok' => true, 'url' => $typed];
+        }
+
+        if ($post->boolean('remove_plan_sheet')) {
+            admin_plan_sheet_delete($existing);
+
+            return ['ok' => true, 'url' => ''];
+        }
+
+        $kept = trim((string) $post->input('old_plan_sheet_image_url', $existing));
+
+        return ['ok' => true, 'url' => $kept];
     }
 }
 

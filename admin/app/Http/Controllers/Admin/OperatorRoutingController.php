@@ -155,6 +155,7 @@ class OperatorRoutingController extends Controller
 
     public function index()
     {
+        \Helper::ensurePlanSheetImageColumn();
         $services = Schema::hasTable('services')
             ? DB::table('services')
                 ->where('services.status', 1)
@@ -186,8 +187,8 @@ class OperatorRoutingController extends Controller
             }
         }
 
-        $rows = $query->orderBy('providers.provider_name')
-            ->get([
+        \Helper::ensurePlanSheetImageColumn();
+        $columns = [
                 'providers.id as operator_id',
                 'providers.provider_name as operator_name',
                 'services.service_name as operator_type',
@@ -197,9 +198,17 @@ class OperatorRoutingController extends Controller
                 'providers.provider_down',
                 'providers.min_amount',
                 'providers.max_amount',
-            ])
+            ];
+        if (Schema::hasColumn('providers', 'plan_sheet_image_url')) {
+            $columns[] = 'providers.plan_sheet_image_url';
+        }
+        $rows = $query->orderBy('providers.provider_name')
+            ->get($columns)
             ->map(function ($row) {
                 $row->logo_url = $this->logoUrl($row->provider_logo ?? '');
+                $row->plan_sheet_image_url = function_exists('admin_plan_sheet_display_url')
+                    ? admin_plan_sheet_display_url($row->plan_sheet_image_url ?? '')
+                    : (string) ($row->plan_sheet_image_url ?? '');
                 $row->user_down_count = DB::table('provider_user_downs')
                     ->where('provider_id', $row->operator_id)
                     ->where('status', 1)
@@ -274,6 +283,15 @@ class OperatorRoutingController extends Controller
             return response()->json(['type' => 'error', 'message' => 'Please select valid recharge APIs.']);
         }
 
+        \Helper::ensurePlanSheetImageColumn();
+        $sheet = admin_plan_sheet_from_request($request, (string) ($operator?->plan_sheet_image_url ?? ''));
+        if (empty($sheet['ok'])) {
+            return response()->json([
+                'type' => 'error',
+                'message' => $sheet['message'] ?? 'DTH Plan Sheet image could not be saved.',
+            ]);
+        }
+
         $logoName = $operator?->provider_logo ?? '';
         $upload = $request->file('logo') ?: $request->file('provider_logo');
         if ($upload) {
@@ -302,6 +320,9 @@ class OperatorRoutingController extends Controller
             'max_amount' => round((float) $request->max_amount, 2),
             'updated_at' => now(),
         ];
+        if (Schema::hasColumn('providers', 'plan_sheet_image_url')) {
+            $payload['plan_sheet_image_url'] = (string) ($sheet['url'] ?? '');
+        }
         if (Schema::hasColumn('providers', 'minium_amount')) {
             $payload['minium_amount'] = $payload['min_amount'];
         }

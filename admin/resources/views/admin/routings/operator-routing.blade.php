@@ -172,6 +172,18 @@
                             <input type="file" class="form-control" name="logo" id="logo" accept="image/png,image/jpeg,image/jpg,image/webp,image/gif">
                         </div>
                         <div class="col-12">
+                            <label for="plan_sheet_image" class="form-label">DTH Plan Sheet Image / Banner</label>
+                            <input type="file" class="form-control" name="plan_sheet_image" id="plan_sheet_image" accept="image/png,image/jpeg,image/jpg,image/webp,image/gif">
+                            <input type="url" class="form-control mt-2" name="plan_sheet_image_url" id="plan_sheet_image_url" placeholder="Or paste an image URL (https://...)">
+                            <input type="hidden" name="old_plan_sheet_image_url" id="old_plan_sheet_image_url">
+                            <input type="hidden" name="remove_plan_sheet" id="remove_plan_sheet" value="0">
+                            <div class="d-flex align-items-center gap-3 mt-2">
+                                <img src="" alt="DTH Plan Sheet" id="planSheetPreview" style="display:none;max-width:220px;max-height:120px;border:1px solid #e5e7eb;border-radius:8px;">
+                                <button type="button" class="btn btn-outline-danger btn-sm" id="removePlanSheetBtn" style="display:none;">Remove Plan Sheet</button>
+                            </div>
+                            <div class="text-muted small mt-1">Shown full screen in the app when the user taps DTH PlanSheet. Maximum 8 MB.</div>
+                        </div>
+                        <div class="col-12">
                             <div class="d-flex align-items-center gap-3">
                                 <img src="{{ asset('assets/images/users/user-dummy-img.jpg') }}" alt="Operator Logo" class="operator-logo-preview" id="logoPreview">
                                 <div>
@@ -380,6 +392,11 @@ function resetOperatorForm() {
     $('#provider_down').val(0);
     $('#logoPreview').attr('src', defaultLogo);
     $('#removeLogoBtn').hide();
+    $('#plan_sheet_image_url').val('');
+    $('#old_plan_sheet_image_url').val('');
+    $('#remove_plan_sheet').val(0);
+    $('#planSheetPreview').attr('src', '').hide();
+    $('#removePlanSheetBtn').hide();
     $('#operatorModalTitle').text('Add Operator');
 }
 
@@ -394,6 +411,14 @@ function setOperatorForm(row) {
     $('#max_amount').val(row.max_amount != null ? row.max_amount : 10000);
     $('#logoPreview').attr('src', row.logo_url || defaultLogo);
     $('#removeLogoBtn').toggle(!!row.provider_logo);
+    var sheetUrl = row.plan_sheet_image_url || '';
+    $('#plan_sheet_image_url').val(sheetUrl);
+    $('#old_plan_sheet_image_url').val(sheetUrl);
+    $('#remove_plan_sheet').val(0);
+    if (sheetUrl) {
+        $('#planSheetPreview').attr('src', sheetUrl).show();
+        $('#removePlanSheetBtn').show();
+    }
     $('#operatorModalTitle').text('Edit Operator');
 }
 
@@ -569,6 +594,24 @@ $('#logo').on('change', function () {
         $('#removeLogoBtn').show();
     };
     reader.readAsDataURL(file);
+});
+
+$('#plan_sheet_image').on('change', function () {
+    var file = this.files && this.files[0];
+    if (!file) {
+        return;
+    }
+    $('#remove_plan_sheet').val(0);
+    $('#planSheetPreview').attr('src', URL.createObjectURL(file)).show();
+    $('#removePlanSheetBtn').show();
+});
+
+$('#removePlanSheetBtn').on('click', function () {
+    $('#plan_sheet_image').val('');
+    $('#plan_sheet_image_url').val('');
+    $('#remove_plan_sheet').val(1);
+    $('#planSheetPreview').attr('src', '').hide();
+    $(this).hide();
 });
 
 $('#removeLogoBtn').on('click', function () {

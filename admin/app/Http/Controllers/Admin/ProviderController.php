@@ -15,6 +15,7 @@ class ProviderController extends Controller
         //$data['service'] = DB::table('providers')->where('deleted_at', '!=' , 1)->where('status',1)->get();
         //$data['apis'] = DB::table('providers')->where('deleted_at', '!=' , 1)->where('status',1)->get();
         //return $data['service'];
+        \Helper::ensurePlanSheetImageColumn();
         return view('admin.system.provider');
     }
 
@@ -216,6 +217,7 @@ class ProviderController extends Controller
     public function getData(Request $post)
     {
         \Helper::ensureOperatorAmountColumns();
+        \Helper::ensurePlanSheetImageColumn();
         $get = DB::table('providers')->where('id', $post->id)->first();
         if($get){
             if (! isset($get->min_amount) || (float) $get->min_amount <= 0) {
@@ -227,6 +229,9 @@ class ProviderController extends Controller
             if ((float) $get->max_amount < (float) $get->min_amount) {
                 $get->max_amount = $get->min_amount;
             }
+            $get->plan_sheet_image_url = function_exists('admin_plan_sheet_display_url')
+                ? admin_plan_sheet_display_url($get->plan_sheet_image_url ?? '')
+                : (string) ($get->plan_sheet_image_url ?? '');
             $data['type'] = 'success';
             $data['message'] = "Get sucessfuly";
             $data['data'] = $get;
@@ -259,6 +264,7 @@ class ProviderController extends Controller
     public function updateData(Request $post)
     {
         \Helper::ensureOperatorAmountColumns();
+        \Helper::ensurePlanSheetImageColumn();
         $rules = array(
             'provider_name'  => 'required',
             'service_name'  => 'required|numeric',
@@ -272,6 +278,7 @@ class ProviderController extends Controller
             'amount_type'  => 'required',
             'amount_value'  => 'required',
             'provider_logo' => 'nullable|mimes:jpeg,jpg,png,webp,gif|max:4096',
+            'plan_sheet_image' => 'nullable|mimes:jpeg,jpg,png,webp,gif|max:8192',
             'status' => 'required|numeric|digits:1',
         );
 
@@ -299,6 +306,18 @@ class ProviderController extends Controller
         }
         $minAmount = round((float) $post->minium_amount, 2);
         $maxAmount = round((float) $post->maxium_amount, 2);
+        $existingSheet = '';
+        if ((int) $post->edit_id > 0) {
+            $existingSheet = (string) (DB::table('providers')->where('id', $post->edit_id)->value('plan_sheet_image_url') ?? '');
+        }
+        $sheet = admin_plan_sheet_from_request($post, $existingSheet);
+        if (empty($sheet['ok'])) {
+            return response()->json([
+                'type' => 'error',
+                'message' => $sheet['message'] ?? 'DTH Plan Sheet image could not be saved.',
+            ]);
+        }
+        $planSheetUrl = (string) ($sheet['url'] ?? '');
         //return $post->amount_type;
         if($post->edit_id==0){
             $provider_logo = '';
@@ -320,6 +339,7 @@ class ProviderController extends Controller
                 'amount_type' => $post->amount_type,
                 'amount_value' => $post->amount_value,
                 'provider_logo' => $provider_logo,
+                'plan_sheet_image_url' => $planSheetUrl,
                 'status' => $post->status,
                 'created_at' => Carbon::now(),
                 'updated_at' => Carbon::now()
@@ -349,6 +369,7 @@ class ProviderController extends Controller
                 'amount_type' => $post->amount_type,
                 'amount_value' => $post->amount_value,
                 'provider_logo' => $provider_logo,
+                'plan_sheet_image_url' => $planSheetUrl,
                 'status' => $post->status,
                 'updated_at' => Carbon::now()
             ]);

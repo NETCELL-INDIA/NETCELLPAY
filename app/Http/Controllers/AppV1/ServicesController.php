@@ -43,6 +43,7 @@ class ServicesController extends Controller
                     'provider_name' => $row->provider_name,
                     'provider_logo' => $row->provider_logo ?? null,
                     'service_id' => $row->service_id,
+                    'plan_sheet_image_url' => $row->plan_sheet_image_url ?? '',
                 ];
             });
 
