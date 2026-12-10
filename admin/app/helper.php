@@ -67,36 +67,106 @@ class Helper {
         return $data;
      }
     
+     public static function provenRechargeDebit(object $report): float
+     {
+        if (isset($report->fund_type) && strcasecmp((string) $report->fund_type, 'Credit') === 0) {
+            return 0.0;
+        }
+        $amount = round((float) ($report->amount ?? 0), 2);
+        $total = round((float) ($report->total_amount ?? 0), 2);
+        $known = array_values(array_filter([$amount, $total], function ($value) {
+            return $value > 0;
+        }));
+        if ($known === [] || ! isset($report->opening_balance, $report->closing_balance)) {
+            return 0.0;
+        }
+        if ($report->opening_balance === null || $report->closing_balance === null) {
+            return 0.0;
+        }
+        $debited = round((float) $report->opening_balance - (float) $report->closing_balance, 2);
+        $low = min($known);
+        $high = max($known);
+        if ($debited + 0.02 < $low || $debited > $high + 0.02) {
+            return 0.0;
+        }
+
+        return $debited;
+     }
+
      public static function refund_row($report){
-        
-        $report = DB::table('reports')->where('id', $report)->first();
-        $user = DB::table('users')->where('id',$report->user_id)->first();
-        //\helpers::Ptd($user);
-        $refund['user_id'] = $user->id;
-        $refund['parent__Id'] = $report->id;
-        $refund['order_id'] = $report->order_id;
-        $refund['number'] = $report->number;
-        $refund['amount'] = $report->amount;
-        $refund['total_amount'] = $report->total_amount;  
-        $refund['admin_commission'] = $report->admin_commission;
-        $refund['api_commission'] = $report->api_commission;
-        $refund['commission'] = $report->commission;
-        $refund['fund_type'] = "Credit";
-        $refund['transaction_type'] = "Refund";
-        $refund['provider_id'] = $report->provider_id;
-        $refund['service_id'] = $report->service_id;
-        $refund['api_id'] = $report->api_id;
-        $refund['remark'] = "Refund For Rs. ".$report->total_amount." Number ".$report->number;
-        $refund['status'] = "Success";
-        $refund['path'] = $report->path;
-        $refund['ip_address'] = $report->ip_address;
-        $refund['opening_balance'] = $report->closing_balance;
-        $refund['closing_balance'] = $user->wallet_balance;  
-        $refund['transaction_date'] = Carbon::now().":".rand(111,999);
-        $refund['created_at'] = Carbon::now();    
-        $refund['updated_at'] = Carbon::now();                  
-        $report = DB::table('reports')->insertGetId($refund);
-        return $report;
+        $reportId = is_object($report) ? ($report->id ?? 0) : $report;
+
+        return DB::transaction(function () use ($reportId) {
+            $report = DB::table('reports')->where('id', $reportId)->lockForUpdate()->first();
+            if (! $report) {
+                return 0;
+            }
+            $credit = self::provenRechargeDebit($report);
+            if ($credit <= 0) {
+                return 0;
+            }
+
+            $ledger = DB::table('reports')
+                ->where('order_id', $report->order_id)
+                ->where('user_id', $report->user_id)
+                ->whereIn('transaction_type', ['Refund', 'Refund Reverse'])
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->get(['transaction_type', 'status', 'amount', 'total_amount', 'opening_balance', 'closing_balance']);
+            $net = 0;
+            foreach ($ledger as $row) {
+                if ((string) $row->status !== 'Success') {
+                    continue;
+                }
+                $delta = (float) $row->closing_balance - (float) $row->opening_balance;
+                $rowAmount = (float) $row->amount;
+                $rowTotal = (float) $row->total_amount;
+                $matchesRefund = ($rowAmount > 0 && abs($delta - $rowAmount) < 0.02)
+                    || ($rowTotal > 0 && abs($delta - $rowTotal) < 0.02);
+                if ((string) $row->transaction_type === 'Refund' && $matchesRefund) {
+                    $net++;
+                } elseif ((string) $row->transaction_type === 'Refund Reverse' && abs($delta + $rowAmount) < 0.02) {
+                    $net--;
+                }
+            }
+            if ($net > 0) {
+                return 0;
+            }
+
+            $user = DB::table('users')->where('id', $report->user_id)->lockForUpdate()->first();
+            if (! $user) {
+                return 0;
+            }
+            $opening = $user->wallet_balance;
+            DB::table('users')->where('id', $user->id)->increment('wallet_balance', $credit);
+            $user = DB::table('users')->where('id', $user->id)->first();
+
+            return DB::table('reports')->insertGetId([
+                'user_id' => $user->id,
+                'parent__Id' => $report->id,
+                'order_id' => $report->order_id,
+                'number' => $report->number,
+                'amount' => $credit,
+                'total_amount' => $report->total_amount,
+                'admin_commission' => $report->admin_commission,
+                'api_commission' => $report->api_commission,
+                'commission' => $report->commission,
+                'fund_type' => 'Credit',
+                'transaction_type' => 'Refund',
+                'provider_id' => $report->provider_id,
+                'service_id' => $report->service_id,
+                'api_id' => $report->api_id,
+                'remark' => 'Refund For Rs. '.$report->total_amount.' Number '.$report->number,
+                'status' => 'Success',
+                'path' => $report->path,
+                'ip_address' => $report->ip_address,
+                'opening_balance' => $opening,
+                'closing_balance' => $user->wallet_balance,
+                'transaction_date' => Carbon::now().':'.rand(111, 999),
+                'created_at' => Carbon::now(),
+                'updated_at' => Carbon::now(),
+            ]);
+        });
      }
 
     public static function apiLog($url, $modal, $txnid, $header, $request, $response)

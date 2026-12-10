@@ -1504,7 +1504,17 @@ class RechargeReportsController extends Controller
 
             if($post->status == "Sloved"){
 
-                $report = DB::table('reports')->where('id', $complaint->report_id)->first();
+                DB::beginTransaction();
+                try {
+                $report = DB::table('reports')->where('id', $complaint->report_id)->lockForUpdate()->first();
+                if (! $report) {
+                    DB::rollBack();
+
+                    return response()->json([
+                        'message' => 'reports record not found',
+                        'type' => 'error',
+                    ]);
+                }
 
                 $api_result['status'] = "Refunded";
 
@@ -1529,6 +1539,15 @@ class RechargeReportsController extends Controller
                     'complaint_id' => 0
 
                 ]);
+                DB::commit();
+                } catch (\Throwable $e) {
+                    DB::rollBack();
+
+                    return response()->json([
+                        'message' => 'Unable to refund this complaint. Please try again.',
+                        'type' => 'error',
+                    ]);
+                }
 
 
 
@@ -1633,12 +1652,18 @@ class RechargeReportsController extends Controller
 
 
     public function refund_row($report){
+        $reportId = is_object($report) ? ($report->id ?? 0) : $report;
+        $locked = DB::table('reports')->where('id', $reportId)->lockForUpdate()->first();
+        if (! $locked || \Helper::provenRechargeDebit($locked) <= 0 || $this->settledRefundNet($locked) > 0) {
+            return 0;
+        }
 
-        
-
-        $report = DB::table('reports')->where('id', $report)->first();
-
-        $user = DB::table('users')->where('id',$report->user_id)->first();
+        $report = $locked;
+        $user = DB::table('users')->where('id', $report->user_id)->lockForUpdate()->first();
+        $credit = \Helper::provenRechargeDebit($report);
+        if ($credit <= 0 || ! $user) {
+            return 0;
+        }
 
         //$this->Ptd($user);
 
@@ -1678,9 +1703,10 @@ class RechargeReportsController extends Controller
 
         $refund['ip_address'] = $report->ip_address;
 
+        $refund['amount'] = $credit;
         $refund['opening_balance'] = $user->wallet_balance;
 
-        DB::table('users')->where('id', $report->user_id)->increment('wallet_balance', $report->amount);
+        DB::table('users')->where('id', $report->user_id)->increment('wallet_balance', $credit);
 
         $user = DB::table('users')->where('id',$report->user_id)->first();
 
@@ -1692,9 +1718,9 @@ class RechargeReportsController extends Controller
 
         $refund['updated_at'] = Carbon::now();                  
 
-        $report = DB::table('reports')->insertGetId($refund);
+        DB::table('reports')->insertGetId($refund);
 
-        return $report;
+        return $credit;
 
      }
 
@@ -1758,6 +1784,8 @@ class RechargeReportsController extends Controller
             $wasSuccess = $current === 'Success';
             $wasFailed = in_array($current, ['Failed', 'Refunded'], true);
             $wasPending = $current === 'Pending';
+            $credited = 0.0;
+            $refundState = '';
 
             $this->ensureManualColumn();
             DB::beginTransaction();
@@ -1795,9 +1823,7 @@ class RechargeReportsController extends Controller
                 if ($wasSuccess) {
                     $this->ReverseCommission($locked->id);
                 }
-                if ($this->rechargeWalletWasDebited($locked) && $this->settledRefundNet($locked) <= 0) {
-                    $this->refund_row($locked->id);
-                }
+                $credited = $this->refundRetailerIfDue($locked, $refundState);
             } elseif ($requested === 'Pending') {
                 DB::table('reports')->where('id', $locked->id)->update($this->manualStatusPayload([
                     'status' => 'Pending',
@@ -1821,9 +1847,7 @@ class RechargeReportsController extends Controller
                 if ($wasSuccess) {
                     $this->ReverseCommission($locked->id);
                 }
-                if ($this->rechargeWalletWasDebited($locked) && $this->settledRefundNet($locked) <= 0) {
-                    $this->refund_row($locked->id);
-                }
+                $credited = $this->refundRetailerIfDue($locked, $refundState);
             }
             DB::commit();
 
@@ -1838,8 +1862,17 @@ class RechargeReportsController extends Controller
                 'new' => $requested,
             ]);
 
+            $message = 'Status updated to '.$requested.'.';
+            if (! empty($credited) && $credited > 0) {
+                $message = 'Status updated to '.$requested.'. ₹'.number_format($credited, 2, '.', '').' returned to the retailer wallet.';
+            } elseif ($refundState === 'already') {
+                $message = 'Status updated to '.$requested.'. Retailer wallet was already refunded, so it was not credited again.';
+            } elseif ($refundState === 'not_debited') {
+                $message = 'Status updated to '.$requested.'. This recharge did not debit the wallet, so no refund was added.';
+            }
+
             return response()->json([
-                'message' => 'Status updated to '.$requested.'.',
+                'message' => $message,
                 'type' => 'success',
             ]);
         } catch (\Throwable $e) {
@@ -1984,6 +2017,27 @@ class RechargeReportsController extends Controller
             ->exists();
     }
 
+    /**
+     * Credit the retailer once for the recharge debit. A balance snapshot that
+     * does not exactly match the debit must not block a manual Failure refund.
+     */
+    private function refundRetailerIfDue(object $report, ?string &$reason = null): float
+    {
+        if (\Helper::provenRechargeDebit($report) <= 0) {
+            $reason = 'not_debited';
+
+            return 0.0;
+        }
+        if ($this->settledRefundNet($report) > 0) {
+            $reason = 'already';
+
+            return 0.0;
+        }
+        $reason = 'paid';
+
+        return (float) $this->refund_row($report->id);
+    }
+
     private function rechargeWalletWasDebited(object $report): bool
     {
         $amount = round((float) ($report->amount ?? 0), 2);
@@ -2078,7 +2132,18 @@ class RechargeReportsController extends Controller
         }
         //echo "<pre>";print_r($reports);die;
         foreach($reports as $report){
-            $user = DB::table('users')->where('id', $report->user_id)->first();
+            $alreadyReversed = DB::table('reports')
+                ->where('parent__Id', $report->id)
+                ->where('transaction_type', 'Reverse Commission')
+                ->where('status', 'Success')
+                ->exists();
+            if ($alreadyReversed) {
+                continue;
+            }
+            $user = DB::table('users')->where('id', $report->user_id)->lockForUpdate()->first();
+            if (! $user) {
+                continue;
+            }
             $data['user_id'] = $report->user_id;
 
              $data['parent__Id'] = $report->id;
