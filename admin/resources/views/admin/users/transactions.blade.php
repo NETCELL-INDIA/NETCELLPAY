@@ -92,7 +92,8 @@
         }
         if (row.can_refund) {
             return '<div class="text-danger fw-semibold">' + esc(row.refund_text) + '</div>' +
-                '<button type="button" class="btn btn-sm btn-success mt-1 js-refund-wallet" data-id="' + esc(row.id) + '">Return to wallet</button>';
+                '<button type="button" class="btn btn-sm btn-success mt-1 js-refund-wallet" data-id="' + esc(row.id) + '">Return to wallet</button>' +
+                '<div class="small mt-1 js-refund-note"></div>';
         }
         return '<span class="ut-status ut-ok">' + esc(row.refund_text) + '</span>';
     }
@@ -188,10 +189,17 @@
         lastMobile = '';
         lookup();
     });
-    $(document).on('click', '.js-refund-wallet', function () {
-        var id = $(this).data('id');
+    $(document).on('click', '.js-refund-wallet', function (e) {
+        e.preventDefault();
         var button = $(this);
+        var id = button.attr('data-id');
+        var note = button.closest('td').find('.js-refund-note');
+        if (!id) {
+            note.html('<span class="text-danger">This row has no transaction id.</span>');
+            return;
+        }
         button.prop('disabled', true).text('Please wait...');
+        note.html('<span class="text-muted">Returning to wallet...</span>');
         $.ajax({
             url: '{{ route('userTransactionsRefund') }}',
             method: 'POST',
@@ -200,16 +208,19 @@
             success: function (res) {
                 if (!res || res.type !== 'success') {
                     button.prop('disabled', false).text('Return to wallet');
-                    $('#userTxnMessage').html('<div class="text-danger">' + esc((res && res.message) || 'Refund failed.') + '</div>');
+                    note.html('<span class="text-danger">' + esc((res && res.message) || 'Refund failed.') + '</span>');
                     return;
                 }
+                note.html('<span class="text-success">' + esc(res.message) + '</span>');
                 $('#userTxnMessage').html('<div class="text-success">' + esc(res.message) + '</div>');
                 lastMobile = '';
                 lookup();
             },
-            error: function () {
+            error: function (xhr) {
+                var message = (xhr.responseJSON && xhr.responseJSON.message) || 'Could not return the amount.';
                 button.prop('disabled', false).text('Return to wallet');
-                $('#userTxnMessage').html('<div class="text-danger">Could not return the amount.</div>');
+                note.html('<span class="text-danger">' + esc(message) + '</span>');
+                $('#userTxnMessage').html('<div class="text-danger">' + esc(message) + '</div>');
             }
         });
     });

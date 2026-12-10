@@ -101,6 +101,10 @@ class Helper {
             if (! $report) {
                 return 0;
             }
+            $status = strtolower(trim((string) ($report->status ?? '')));
+            if (! in_array($status, ['failed', 'failure', 'refunded'], true)) {
+                return 0;
+            }
             $credit = self::provenRechargeDebit($report);
             if ($credit <= 0) {
                 return 0;
@@ -141,16 +145,16 @@ class Helper {
             DB::table('users')->where('id', $user->id)->increment('wallet_balance', $credit);
             $user = DB::table('users')->where('id', $user->id)->first();
 
-            DB::table('reports')->insert([
+            $payload = [
                 'user_id' => $user->id,
                 'parent__Id' => $report->id,
                 'order_id' => $report->order_id,
                 'number' => $report->number,
                 'amount' => $credit,
                 'total_amount' => $report->total_amount,
-                'admin_commission' => $report->admin_commission,
-                'api_commission' => $report->api_commission,
-                'commission' => $report->commission,
+                'admin_commission' => is_numeric($report->admin_commission ?? null) ? $report->admin_commission : 0,
+                'api_commission' => is_numeric($report->api_commission ?? null) ? $report->api_commission : 0,
+                'commission' => is_numeric($report->commission ?? null) ? $report->commission : 0,
                 'fund_type' => 'Credit',
                 'transaction_type' => 'Refund',
                 'provider_id' => $report->provider_id,
@@ -162,10 +166,12 @@ class Helper {
                 'ip_address' => $report->ip_address,
                 'opening_balance' => $opening,
                 'closing_balance' => $user->wallet_balance,
-                'transaction_date' => Carbon::now().':'.rand(111, 999),
-                'created_at' => Carbon::now(),
-                'updated_at' => Carbon::now(),
-            ]);
+                'transaction_date' => \Carbon\Carbon::now()->format('Y-m-d H:i:s').':'.rand(111, 999),
+                'created_at' => \Carbon\Carbon::now(),
+                'updated_at' => \Carbon\Carbon::now(),
+            ];
+            $columns = array_flip(\Illuminate\Support\Facades\Schema::getColumnListing('reports'));
+            DB::table('reports')->insert(array_intersect_key($payload, $columns));
 
             return $credit;
         });

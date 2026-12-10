@@ -169,7 +169,16 @@ class UserTransactionController extends Controller
             return response()->json(['type' => 'error', 'message' => 'This row is not a recharge debit.']);
         }
 
-        $credited = (float) \Helper::refund_row($report->id);
+        try {
+            $credited = (float) \Helper::refund_row($report->id);
+        } catch (\Throwable $e) {
+            report($e);
+
+            return response()->json([
+                'type' => 'error',
+                'message' => 'Could not return the amount. '.$e->getMessage(),
+            ], 500);
+        }
         if ($credited <= 0) {
             return response()->json([
                 'type' => 'error',
@@ -177,10 +186,14 @@ class UserTransactionController extends Controller
             ]);
         }
 
-        DB::table('reports')->where('id', $report->id)->update([
-            'remark' => trim((string) $report->remark.' Refunded Rs. '.number_format($credited, 2, '.', '').' to wallet'),
-            'updated_at' => Carbon::now(),
-        ]);
+        try {
+            DB::table('reports')->where('id', $report->id)->update([
+                'remark' => trim((string) $report->remark.' Refunded Rs. '.number_format($credited, 2, '.', '').' to wallet'),
+                'updated_at' => Carbon::now(),
+            ]);
+        } catch (\Throwable $e) {
+            report($e);
+        }
 
         return response()->json([
             'type' => 'success',
