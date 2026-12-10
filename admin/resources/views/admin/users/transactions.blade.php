@@ -14,6 +14,7 @@
 .ut-ok{background:#dcfce7;color:#166534}
 .ut-bad{background:#fee2e2;color:#991b1b}
 .ut-wait{background:#fef3c7;color:#92400e}
+.ut-refund{background:#dbeafe;color:#1d4ed8}
 </style>
 @endsection
 
@@ -82,7 +83,8 @@
         var key = text.toLowerCase();
         var cls = 'ut-wait';
         if (key === 'success' || key === 'active') cls = 'ut-ok';
-        if (key === 'failed' || key === 'failure' || key === 'refunded' || key === 'deactive') cls = 'ut-bad';
+        if (key === 'refunded' || key === 'reversed') cls = 'ut-refund';
+        if (key === 'failed' || key === 'failure' || key === 'deactive') cls = 'ut-bad';
         return '<span class="ut-status ' + cls + '">' + esc(text) + '</span>';
     }
 

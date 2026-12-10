@@ -124,6 +124,13 @@ class UserTransactionController extends Controller
                 $refunded = round((float) ($refundedByOrder[$row->order_id] ?? 0), 2);
                 $refundText = '';
                 $canRefund = false;
+                $displayStatus = (string) ($row->status ?: '-');
+                $typeKey = strtolower(trim((string) $row->transaction_type));
+                if ($statusKey === 'success' && $typeKey === 'refund') {
+                    $displayStatus = 'Refunded';
+                } elseif ($statusKey === 'success' && $typeKey === 'refund reverse') {
+                    $displayStatus = 'Reversed';
+                }
                 if ($isFailedRecharge) {
                     if ($refunded > 0) {
                         $refundText = 'Refunded ₹'.number_format($refunded, 2, '.', '');
@@ -146,7 +153,7 @@ class UserTransactionController extends Controller
                     'commission' => number_format((float) $row->commission, 2, '.', ''),
                     'opening' => number_format((float) $row->opening_balance, 2, '.', ''),
                     'closing' => number_format((float) $row->closing_balance, 2, '.', ''),
-                    'status' => (string) ($row->status ?: '-'),
+                    'status' => $displayStatus,
                     'remark' => (string) ($row->remark ?: '-'),
                     'refund_text' => $refundText,
                     'can_refund' => $canRefund,
