@@ -91,6 +91,8 @@ class UserTransactionController extends Controller
                 'pr.provider_name',
             ]);
 
+        $refundedByOrder = $this->refundedAmountByOrder((int) $user->id, $rows->pluck('order_id')->filter()->unique()->values()->all());
+
         $parentName = trim((string) (($user->parent_outlet ?: trim(($user->parent_first_name ?? '').' '.($user->parent_last_name ?? '')))));
         $name = trim((string) ($user->outlet_name ?: trim(($user->first_name ?? '').' '.($user->last_name ?? ''))));
 
@@ -113,10 +115,26 @@ class UserTransactionController extends Controller
                 'debit' => number_format((float) ($totals->debit_total ?? 0), 2, '.', ''),
                 'shown' => $rows->count(),
             ],
-            'data' => $rows->map(function ($row) {
+            'data' => $rows->map(function ($row) use ($refundedByOrder) {
                 $when = $row->created_at ?: $row->transaction_date;
+                $statusKey = strtolower(trim((string) $row->status));
+                $isFailedRecharge = in_array($statusKey, ['failed', 'failure', 'refunded'], true)
+                    && in_array((string) $row->transaction_type, ['Recharge', 'Bill Pay', 'Bill Payment'], true)
+                    && strcasecmp((string) $row->fund_type, 'Debit') === 0;
+                $refunded = round((float) ($refundedByOrder[$row->order_id] ?? 0), 2);
+                $refundText = '';
+                $canRefund = false;
+                if ($isFailedRecharge) {
+                    if ($refunded > 0) {
+                        $refundText = 'Refunded ₹'.number_format($refunded, 2, '.', '');
+                    } else {
+                        $refundText = 'Not refunded';
+                        $canRefund = \Helper::provenRechargeDebit($row) > 0;
+                    }
+                }
 
                 return [
+                    'id' => (int) $row->id,
                     'date' => $when ? Carbon::parse($when)->format('d-m-Y h:i A') : '-',
                     'order_id' => (string) ($row->order_id ?: ('R'.$row->id)),
                     'type' => (string) ($row->transaction_type ?: '-'),
@@ -130,8 +148,75 @@ class UserTransactionController extends Controller
                     'closing' => number_format((float) $row->closing_balance, 2, '.', ''),
                     'status' => (string) ($row->status ?: '-'),
                     'remark' => (string) ($row->remark ?: '-'),
+                    'refund_text' => $refundText,
+                    'can_refund' => $canRefund,
                 ];
             })->values(),
         ]);
+    }
+
+    public function creditRefund(Request $request)
+    {
+        $report = DB::table('reports')->where('id', (int) $request->input('report_id'))->first();
+        if (! $report) {
+            return response()->json(['type' => 'error', 'message' => 'Transaction not found.']);
+        }
+        $status = strtolower(trim((string) $report->status));
+        if (! in_array($status, ['failed', 'failure', 'refunded'], true)) {
+            return response()->json(['type' => 'error', 'message' => 'Only a failed recharge can be refunded.']);
+        }
+        if (! in_array((string) $report->transaction_type, ['Recharge', 'Bill Pay', 'Bill Payment'], true)) {
+            return response()->json(['type' => 'error', 'message' => 'This row is not a recharge debit.']);
+        }
+
+        $credited = (float) \Helper::refund_row($report->id);
+        if ($credited <= 0) {
+            return response()->json([
+                'type' => 'error',
+                'message' => 'Wallet was not refunded. It is already refunded, or this recharge did not debit the wallet.',
+            ]);
+        }
+
+        DB::table('reports')->where('id', $report->id)->update([
+            'remark' => trim((string) $report->remark.' Refunded Rs. '.number_format($credited, 2, '.', '').' to wallet'),
+            'updated_at' => Carbon::now(),
+        ]);
+
+        return response()->json([
+            'type' => 'success',
+            'message' => '₹'.number_format($credited, 2, '.', '').' returned to the retailer wallet.',
+            'credited' => number_format($credited, 2, '.', ''),
+        ]);
+    }
+
+    private function refundedAmountByOrder(int $userId, array $orderIds): array
+    {
+        if ($orderIds === []) {
+            return [];
+        }
+
+        $rows = DB::table('reports')
+            ->where('user_id', $userId)
+            ->whereIn('order_id', $orderIds)
+            ->whereIn('transaction_type', ['Refund', 'Refund Reverse'])
+            ->where('status', 'Success')
+            ->get(['order_id', 'transaction_type', 'amount', 'total_amount', 'opening_balance', 'closing_balance']);
+
+        $net = [];
+        foreach ($rows as $row) {
+            $delta = (float) $row->closing_balance - (float) $row->opening_balance;
+            $amount = (float) $row->amount;
+            $total = (float) $row->total_amount;
+            $realRefund = ($amount > 0 && abs($delta - $amount) < 0.02)
+                || ($total > 0 && abs($delta - $total) < 0.02);
+            $orderId = (string) $row->order_id;
+            if ((string) $row->transaction_type === 'Refund' && $realRefund) {
+                $net[$orderId] = ($net[$orderId] ?? 0) + ($amount > 0 ? $amount : $total);
+            } elseif ((string) $row->transaction_type === 'Refund Reverse' && abs($delta + $amount) < 0.02) {
+                $net[$orderId] = ($net[$orderId] ?? 0) - $amount;
+            }
+        }
+
+        return $net;
     }
 }

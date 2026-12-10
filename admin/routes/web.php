@@ -796,6 +796,7 @@ Route::group(['middleware' => AdminCheck::class], function () {
     Route::get('admin/users/list',[UserListController::class,'index']);
     Route::get('admin/users/transactions', [UserTransactionController::class, 'index'])->name('userTransactions');
     Route::post('admin/users/transactions/lookup', [UserTransactionController::class, 'lookup'])->name('userTransactionsLookup');
+    Route::post('admin/users/transactions/refund', [UserTransactionController::class, 'creditRefund'])->name('userTransactionsRefund');
     Route::get('admin/users/deleted',[UserListController::class,'deletedIndex'])->name('userlistDeletedPage');
     Route::post('admin/users/userlist/deleted-list',[UserListController::class,'fetchDeleted'])->name('userlistDeletedList');
     Route::post('admin/users/userlist/restore',[UserListController::class,'restoreData'])->name('userlistRestore');

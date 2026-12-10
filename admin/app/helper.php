@@ -141,7 +141,7 @@ class Helper {
             DB::table('users')->where('id', $user->id)->increment('wallet_balance', $credit);
             $user = DB::table('users')->where('id', $user->id)->first();
 
-            return DB::table('reports')->insertGetId([
+            DB::table('reports')->insert([
                 'user_id' => $user->id,
                 'parent__Id' => $report->id,
                 'order_id' => $report->order_id,
@@ -166,6 +166,8 @@ class Helper {
                 'created_at' => Carbon::now(),
                 'updated_at' => Carbon::now(),
             ]);
+
+            return $credit;
         });
      }
 

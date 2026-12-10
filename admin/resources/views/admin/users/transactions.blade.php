@@ -56,6 +56,7 @@
                         <th class="text-end">Opening</th>
                         <th class="text-end">Closing</th>
                         <th>Status</th>
+                        <th>Refund</th>
                         <th>Remark</th>
                     </tr>
                 </thead>
@@ -83,6 +84,17 @@
         if (key === 'success' || key === 'active') cls = 'ut-ok';
         if (key === 'failed' || key === 'failure' || key === 'refunded' || key === 'deactive') cls = 'ut-bad';
         return '<span class="ut-status ' + cls + '">' + esc(text) + '</span>';
+    }
+
+    function refundHtml(row) {
+        if (!row.refund_text) {
+            return '-';
+        }
+        if (row.can_refund) {
+            return '<div class="text-danger fw-semibold">' + esc(row.refund_text) + '</div>' +
+                '<button type="button" class="btn btn-sm btn-success mt-1 js-refund-wallet" data-id="' + esc(row.id) + '">Return to wallet</button>';
+        }
+        return '<span class="ut-status ut-ok">' + esc(row.refund_text) + '</span>';
     }
 
     function clearResult() {
@@ -151,11 +163,12 @@
                         '<td class="text-end">' + esc(row.opening) + '</td>' +
                         '<td class="text-end">' + esc(row.closing) + '</td>' +
                         '<td>' + statusHtml(row.status) + '</td>' +
+                        '<td>' + refundHtml(row) + '</td>' +
                         '<td>' + esc(row.remark) + '</td>' +
                         '</tr>';
                 });
                 if (!html) {
-                    html = '<tr><td colspan="13" class="text-center text-muted">No transactions found.</td></tr>';
+                    html = '<tr><td colspan="14" class="text-center text-muted">No transactions found.</td></tr>';
                 }
                 $('#userTxnTable').show().find('tbody').html(html);
             },
@@ -174,6 +187,31 @@
     $('#userTxnSearch').on('click', function () {
         lastMobile = '';
         lookup();
+    });
+    $(document).on('click', '.js-refund-wallet', function () {
+        var id = $(this).data('id');
+        var button = $(this);
+        button.prop('disabled', true).text('Please wait...');
+        $.ajax({
+            url: '{{ route('userTransactionsRefund') }}',
+            method: 'POST',
+            dataType: 'json',
+            data: { report_id: id, _token: '{{ csrf_token() }}' },
+            success: function (res) {
+                if (!res || res.type !== 'success') {
+                    button.prop('disabled', false).text('Return to wallet');
+                    $('#userTxnMessage').html('<div class="text-danger">' + esc((res && res.message) || 'Refund failed.') + '</div>');
+                    return;
+                }
+                $('#userTxnMessage').html('<div class="text-success">' + esc(res.message) + '</div>');
+                lastMobile = '';
+                lookup();
+            },
+            error: function () {
+                button.prop('disabled', false).text('Return to wallet');
+                $('#userTxnMessage').html('<div class="text-danger">Could not return the amount.</div>');
+            }
+        });
     });
     $('#user_mobile').on('keydown', function (e) {
         if (e.key === 'Enter') {

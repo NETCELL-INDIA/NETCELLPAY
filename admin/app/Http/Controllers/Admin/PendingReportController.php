@@ -302,8 +302,16 @@ class PendingReportController extends Controller
             }
             if ($status === 'Failed') {
                 try {
-                    \Helper::refund_row($row->id);
+                    $credited = (float) \Helper::refund_row($row->id);
+                    DB::table('reports')->where('id', $row->id)->update([
+                        'remark' => $credited > 0
+                            ? 'Manual Failed. Refunded Rs. '.number_format($credited, 2, '.', '').' to wallet'
+                            : 'Manual Failed. Wallet was not refunded',
+                    ]);
                 } catch (\Throwable $e) {
+                    DB::table('reports')->where('id', $row->id)->update([
+                        'remark' => 'Manual Failed. Wallet was not refunded',
+                    ]);
                 }
             }
             try {
