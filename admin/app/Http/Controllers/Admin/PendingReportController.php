@@ -573,6 +573,23 @@ class PendingReportController extends Controller
         return false;
     }
 
+    private function supplierDuplicateMessage(string $message): bool
+    {
+        return preg_match('/duplicate\s*request/i', $message) === 1;
+    }
+
+    private function nextRehitRequestId(object $report, int $attempt): string
+    {
+        $base = \Helper::realChargeRequestId($report);
+        $current = \Helper::outboundRequestId((object) [], $report);
+        $code = $base.'R'.$attempt;
+        if (strcasecmp($code, $current) === 0) {
+            $code .= 'X';
+        }
+
+        return strlen($code) <= 20 ? $code : substr($code, 0, 20);
+    }
+
     private function sendToApi(object $report, int $apiId, string $mode = 'RESEND', int $originalApiId = 0): array
     {
         $api = DB::table('apis')->where('id', $apiId)->first();
@@ -696,6 +713,49 @@ class PendingReportController extends Controller
                 $remark = ($isRehit ? 'Rehit' : 'Resend').' successful';
             } elseif ($response === '') {
                 $remark = ($isRehit ? 'Rehit' : 'Resend').' via '.($api->api_name ?? 'API').' — no response, left Pending';
+            }
+
+            $alreadyResent = property_exists($report, 'rehit_duplicate_resent') && $report->rehit_duplicate_resent;
+            if ($isRehit && ! $alreadyResent && $this->supplierDuplicateMessage($apiMsg)) {
+                $probe = PendingRechargeStatusService::checkOne((int) $report->id, false);
+                if (($probe['status'] ?? '') === 'Success') {
+                    $applied = PendingRechargeStatusService::checkOne((int) $report->id);
+
+                    return [
+                        'ok' => ($applied['status'] ?? '') === 'Success',
+                        'status' => (string) ($applied['status'] ?? 'Pending'),
+                        'message' => (string) ($applied['message'] ?? 'Marked Success from supplier status'),
+                    ];
+                }
+                $livePending = ($probe['status'] ?? '') === 'Pending'
+                    && ! empty($probe['ok'])
+                    && empty($probe['not_found'])
+                    && empty($probe['duplicate_only']);
+                if ($livePending) {
+                    DB::table('reports')->where('id', $report->id)->update([
+                        'status' => 'Pending',
+                        'remark' => 'RealRobo already has this request and it is still Pending. A second recharge was not sent.',
+                        'updated_at' => Carbon::now(),
+                    ]);
+
+                    return [
+                        'ok' => false,
+                        'status' => 'Pending',
+                        'message' => 'RealRobo already has this request and it is still Pending. A second recharge was not sent.',
+                    ];
+                }
+
+                $attempt = max(1, (int) ($report->retry_count ?? 0) + 1);
+                $newReq = $this->nextRehitRequestId($report, $attempt);
+                DB::table('reports')->where('id', $report->id)->update([
+                    'retry_count' => $attempt,
+                    'updated_at' => Carbon::now(),
+                ]);
+                $report->retry_count = $attempt;
+                $report->rehit_req_override = $newReq;
+                $report->rehit_duplicate_resent = true;
+
+                return $this->sendToApi($report, $apiId, 'REHIT', $originalApiId);
             }
 
             $update = [

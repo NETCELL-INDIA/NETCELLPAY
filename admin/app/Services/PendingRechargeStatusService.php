@@ -24,7 +24,7 @@ class PendingRechargeStatusService
         }
     }
 
-    public static function checkOne(int $id): array
+    public static function checkOne(int $id, bool $apply = true): array
     {
         self::ensureColumns();
         if ($id <= 0) {
@@ -54,6 +54,10 @@ class PendingRechargeStatusService
         if (! $api || $statusUrl === '') {
             $logged = self::successFromLatestLog($report, $api);
             if ($logged !== null) {
+                if (! $apply) {
+                    return ['ok' => true, 'id' => $id, 'status' => 'Success', 'message' => 'Supplier log already says Success'];
+                }
+
                 return self::applyMappedStatus($id, $api ?? (object) ['operator_id_value' => '', 'id' => 0], $logged, 'Success');
             }
             self::touchChecked($id);
@@ -94,6 +98,10 @@ class PendingRechargeStatusService
         if ($data === []) {
             $logged = self::successFromLatestLog($report, $api);
             if ($logged !== null) {
+                if (! $apply) {
+                    return ['ok' => true, 'id' => $id, 'status' => 'Success', 'message' => 'Supplier log already says Success'];
+                }
+
                 return self::applyMappedStatus($id, $api, $logged, 'Success');
             }
             $why = ($body === '' || ! empty($result['error']))
@@ -115,6 +123,7 @@ class PendingRechargeStatusService
         }
         $remark = strtolower(trim((string) ($data['remark'] ?? $data['message'] ?? $data['Message'] ?? $data['response'] ?? '')));
         $notFound = preg_match('/not found|invalid req|no record|no transaction|does not exist|no recharge/', $remark) === 1;
+        $duplicateOnly = preg_match('/duplicate\s*request/', $remark) === 1;
         $decision = \Helper::realChargeStatusDecision($api, $report, $data, $actual);
         $mapped = $decision ?? \Helper::mapApiLiveStatus($api, $actual, $data);
         if (\Helper::isMroboticsPayload($data)) {
@@ -147,7 +156,25 @@ class PendingRechargeStatusService
                 $shown = substr($shown, 0, 80);
             }
 
-            return ['ok' => true, 'id' => $id, 'status' => 'Pending', 'message' => 'Supplier status: '.$shown];
+            return [
+                'ok' => true,
+                'id' => $id,
+                'status' => 'Pending',
+                'not_found' => $notFound,
+                'duplicate_only' => $duplicateOnly,
+                'message' => 'Supplier status: '.$shown,
+            ];
+        }
+
+        if (! $apply) {
+            return [
+                'ok' => true,
+                'id' => $id,
+                'status' => $mapped === 'Success' ? 'Success' : 'Failed',
+                'not_found' => $notFound,
+                'duplicate_only' => $duplicateOnly,
+                'message' => $mapped === 'Success' ? 'Supplier status is Success' : 'Supplier status is Failed',
+            ];
         }
 
         return self::applyMappedStatus($id, $api, $data, $mapped);

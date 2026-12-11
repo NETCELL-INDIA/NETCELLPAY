@@ -1062,7 +1062,7 @@ class Helper {
             '{REQID}' => self::outboundRequestId($api, $report),
             '{SUBJECT}' => rawurlencode((string) ($extra['subject'] ?? '')),
         ];
-        if (self::isRealChargeApi($api, $url)) {
+        if (self::isRealChargeApi($api, $url) || trim((string) ($report->rehit_req_override ?? '')) !== '') {
             $replacements['{ORDER_ID}'] = $replacements['{REQID}'];
         }
 
@@ -1115,7 +1115,7 @@ class Helper {
             return '';
         }
         try {
-            $rows = DB::table('apilogs')->where('txnid', $orderId)->orderBy('id')->limit(8)->get(['url', 'request']);
+            $rows = DB::table('apilogs')->where('txnid', $orderId)->orderByDesc('id')->limit(12)->get(['url', 'request']);
         } catch (\Throwable $e) {
             return '';
         }
@@ -1134,6 +1134,10 @@ class Helper {
 
     public static function outboundRequestId($api, $report): string
     {
+        $override = trim((string) ($report->rehit_req_override ?? ''));
+        if ($override !== '') {
+            return substr($override, 0, 20);
+        }
         $logged = self::loggedSupplierReqId($report);
         if ($logged !== '') {
             return $logged;
