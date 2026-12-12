@@ -75,7 +75,23 @@
                         $headerAlert = (float) \App\Services\SystemSettingService::get('balance_alert_below', 500);
                     }
                     $headerLowBalance = $headerAlert > 0 && $headerWallet < $headerAlert;
+                    $headerRole = (int) Session::get('role_id');
+                    $headerPath = request()->path();
                 @endphp
+            </div>
+
+            <nav class="nc-header-center d-none d-lg-flex" aria-label="Quick links">
+                <a class="nc-quick-link {{ $headerPath === 'users/dashboard' ? 'is-active' : '' }}" href="{{ url('users/dashboard') }}">Dashboard</a>
+                <a class="nc-quick-link {{ str_starts_with($headerPath, 'users/services') ? 'is-active' : '' }}" href="{{ url('users/services') }}">Recharge</a>
+                <a class="nc-quick-link {{ str_starts_with($headerPath, 'users/user-reports') ? 'is-active' : '' }}" href="{{ url('users/user-reports/account-report') }}">Reports</a>
+                <a class="nc-quick-link {{ str_starts_with($headerPath, 'users/fund') ? 'is-active' : '' }}" href="{{ route('userWallet') }}">Wallet</a>
+                <a class="nc-quick-link {{ str_starts_with($headerPath, 'users/support') ? 'is-active' : '' }}" href="{{ url('users/support/complaint') }}">Support</a>
+                @if(!in_array($headerRole, [4, 5, 6], true))
+                    <a class="nc-quick-link {{ str_starts_with($headerPath, 'users/api-settings') ? 'is-active' : '' }}" href="{{ url('users/api-settings') }}">API</a>
+                @endif
+            </nav>
+
+            <div class="nc-header-right d-flex align-items-center">
                 <form class="app-search nc-wallet-form mb-0">
                     <div class="position-relative">
                         <a href="{{ route('userAddMoney') }}" class="btn nc-wallet-btn LoadWallet {{ $headerLowBalance ? 'is-low-balance' : '' }}" title="Add Money">
@@ -87,11 +103,8 @@
                         </a>
                     </div>
                 </form>
-            </div>
-
-            <div class="nc-header-right d-flex align-items-center">
                 <div class="nc-header-actions d-none d-sm-flex">
-                <div class="dropdown ms-1 topbar-head-dropdown header-item">
+                <div class="dropdown ms-1 topbar-head-dropdown header-item d-none">
                     <button type="button" class="btn btn-icon btn-topbar btn-ghost-secondary rounded-circle"
                         data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
                         <img src="{{ URL::asset('/assets/images/flags/us.svg') }}" class="me-2 rounded" height="20"

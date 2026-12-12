@@ -25,13 +25,55 @@
 }
 
 .nc-navbar-header {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: flex-start !important;
     height: var(--nc-header-height) !important;
     padding: 0 1rem !important;
+    gap: 16px;
 }
 
 .nc-header-left,
 .nc-header-right {
     gap: 10px;
+    flex: 0 0 auto;
+}
+
+.nc-header-right {
+    margin-left: auto;
+}
+
+.nc-header-center {
+    flex: 1 1 auto;
+    gap: 4px;
+    align-items: center;
+    justify-content: center;
+    min-width: 0;
+}
+
+.nc-quick-link {
+    padding: 6px 12px;
+    color: rgba(255, 255, 255, .84) !important;
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1;
+    text-decoration: none;
+    white-space: nowrap;
+    border-radius: 999px;
+}
+
+.nc-quick-link:hover,
+.nc-quick-link:focus,
+.nc-quick-link.is-active {
+    color: #fff !important;
+    background: rgba(54, 123, 245, .28);
+}
+
+.nc-topbar .app-search,
+.nc-wallet-form {
+    width: auto !important;
+    min-width: 0 !important;
+    flex: 0 0 auto !important;
 }
 
 .nc-header-left .horizontal-logo .logo-dark {
