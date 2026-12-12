@@ -34,7 +34,7 @@
                 </div>
                 <div class="recharge-filter-field">
                     <label class="form-label" for="from_date">From</label>
-                    <input type="date" class="form-control form-control-sm" id="from_date" name="from_date" value="{{ \Carbon\Carbon::today()->subYear()->format('Y-m-d') }}" autocomplete="off">
+                    <input type="date" class="form-control form-control-sm" id="from_date" name="from_date" value="{{ \Carbon\Carbon::today()->format('Y-m-d') }}" autocomplete="off">
                 </div>
                 <div class="recharge-filter-field">
                     <label class="form-label" for="to_date">To</label>

@@ -203,10 +203,10 @@ class AccountReportsController extends Controller
         $from = (string) $post->get('from_date');
         $to = (string) $post->get('to_date');
         if (! preg_match('/^\d{4}-\d{2}-\d{2}$/', $from)) {
-            $from = Carbon::today()->subYear()->format('Y-m-d');
+            $from = $today;
         }
         if (! preg_match('/^\d{4}-\d{2}-\d{2}$/', $to)) {
-            $to = $today;
+            $to = $from;
         }
         $table = ((string) $post->get('tbl_type') === '1' && Schema::hasTable('backup_reports'))
             ? 'backup_reports'

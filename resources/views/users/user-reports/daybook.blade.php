@@ -20,7 +20,7 @@
         <div class="row gy-3">
             <div class="col-md-3">
                 <label class="form-label mb-0">From Date</label>
-                <input type="date" id="from_date" class="form-control" value="{{ \Carbon\Carbon::today()->subYear()->format('Y-m-d') }}">
+                <input type="date" id="from_date" class="form-control" value="{{ \Carbon\Carbon::today()->format('Y-m-d') }}">
             </div>
             <div class="col-md-3">
                 <label class="form-label mb-0">To Date</label>
@@ -106,6 +106,10 @@ function loadRows(page) {
 }
 
 $('#search_btn').on('click', function () {
+    loadSummary();
+    loadRows(1);
+});
+$('#from_date, #to_date').on('change', function () {
     loadSummary();
     loadRows(1);
 });

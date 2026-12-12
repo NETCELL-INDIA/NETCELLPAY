@@ -41,6 +41,7 @@ function loadReport(page) {
     });
 }
 $('#load_btn').on('click', function () { loadReport(1); });
+$('#from_date, #to_date').on('change', function () { loadReport(1); });
 @if(!empty($downloadRoute))
 $('#download_btn').on('click', function () {
     var q = new URLSearchParams({

@@ -78,6 +78,7 @@
 @section('script')
 <script>
     fetchAll(1,10);
+    $('#from_date, #to_date').on('change', function () { fetchAll(1,10); });
     function downloadFundCsv() {
         var q = new URLSearchParams({
             from_date: $('#from_date').val() || '',
