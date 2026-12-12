@@ -15,6 +15,7 @@ class ExtraReportsController extends Controller
         return view('users.user-reports.simple-report', [
             'title' => 'Bill Payment Report',
             'listRoute' => 'billPaymentReportsList',
+            'downloadRoute' => 'billPaymentReportsDownload',
         ]);
     }
 
@@ -28,12 +29,23 @@ class ExtraReportsController extends Controller
         return view('users.user-reports.simple-report', [
             'title' => 'Daybook',
             'listRoute' => 'daybookReportsList',
+            'downloadRoute' => 'daybookReportsDownload',
         ]);
     }
 
     public function daybookList(Request $post)
     {
         return $this->list($post, null);
+    }
+
+    public function billDownload(Request $post)
+    {
+        return $this->download($post, ['Bill Payment', 'Bill Pay'], 'bill-payment-report');
+    }
+
+    public function daybookDownload(Request $post)
+    {
+        return $this->download($post, null, 'daybook');
     }
 
     private function list(Request $post, ?array $types)
@@ -74,5 +86,60 @@ class ExtraReportsController extends Controller
         $html .= '</tbody></table></div>';
 
         return $html;
+    }
+
+    private function download(Request $post, ?array $types, string $name)
+    {
+        $userId = (int) Session::get('user_id');
+        abort_unless($userId > 0, 403);
+
+        $from = (string) $post->get('from_date');
+        $to = (string) $post->get('to_date');
+        if (! preg_match('/^\d{4}-\d{2}-\d{2}$/', $from)) {
+            $from = Carbon::today()->format('Y-m-d');
+        }
+        if (! preg_match('/^\d{4}-\d{2}-\d{2}$/', $to)) {
+            $to = $from;
+        }
+
+        $query = DB::table('reports')
+            ->where('user_id', $userId)
+            ->whereBetween('created_at', [$from.' 00:00:00', $to.' 23:59:59']);
+        if ($types) {
+            $query->whereIn('transaction_type', $types);
+        }
+        if (trim((string) $post->get('order_id')) !== '') {
+            $query->where('order_id', trim((string) $post->get('order_id')));
+        }
+        if (trim((string) $post->get('number')) !== '') {
+            $query->where('number', trim((string) $post->get('number')));
+        }
+
+        $filename = $name.'-'.$from.'-to-'.$to.'.csv';
+
+        return response()->streamDownload(function () use ($query) {
+            $out = fopen('php://output', 'w');
+            fputcsv($out, ['Date', 'Type', 'Order', 'Number', 'Amount', 'Status', 'Balance']);
+            foreach ($query->orderByDesc('id')->limit(50000)->cursor() as $row) {
+                $cells = [
+                    (string) $row->created_at,
+                    (string) ($row->transaction_type ?? ''),
+                    (string) ($row->order_id ?? ''),
+                    (string) ($row->number ?? ''),
+                    (string) ($row->amount ?? ''),
+                    (string) ($row->status ?? ''),
+                    (string) ($row->closing_balance ?? ''),
+                ];
+                fputcsv($out, array_map(function ($value) {
+                    $value = str_replace(["\r", "\n"], ' ', $value);
+                    if ($value !== '' && in_array($value[0], ['=', '+', '-', '@'], true)) {
+                        $value = "'".$value;
+                    }
+
+                    return $value;
+                }, $cells));
+            }
+            fclose($out);
+        }, $filename, ['Content-Type' => 'text/csv']);
     }
 }

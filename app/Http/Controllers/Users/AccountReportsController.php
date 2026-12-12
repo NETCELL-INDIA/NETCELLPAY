@@ -8,6 +8,7 @@ use Redirect;
 use Validator;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Session;
 class AccountReportsController extends Controller
 {
@@ -191,6 +192,78 @@ class AccountReportsController extends Controller
 			echo '<h4 class="text-center text-secondary my-3">No record found</h4>';
 		}
         
+    }
+
+    public function download(Request $post)
+    {
+        $userId = (int) Session::get('user_id');
+        abort_unless($userId > 0, 403);
+
+        $today = Carbon::today()->format('Y-m-d');
+        $from = (string) $post->get('from_date');
+        $to = (string) $post->get('to_date');
+        if (! preg_match('/^\d{4}-\d{2}-\d{2}$/', $from)) {
+            $from = Carbon::today()->subYear()->format('Y-m-d');
+        }
+        if (! preg_match('/^\d{4}-\d{2}-\d{2}$/', $to)) {
+            $to = $today;
+        }
+        $table = ((string) $post->get('tbl_type') === '1' && Schema::hasTable('backup_reports'))
+            ? 'backup_reports'
+            : 'reports';
+
+        $query = DB::table($table)
+            ->where('user_id', $userId)
+            ->whereBetween('created_at', [$from.' 00:00:00', $to.' 23:59:59']);
+
+        $orderId = trim((string) $post->get('order_id'));
+        if ($orderId !== '') {
+            $query->where('order_id', 'like', '%'.$orderId.'%');
+        }
+        $trType = trim((string) $post->get('tr_type'));
+        if ($trType !== '') {
+            $query->where('transaction_type', 'like', '%'.$trType.'%');
+        }
+        $fundType = trim((string) $post->get('fund_type'));
+        if ($fundType !== '') {
+            $query->where('fund_type', 'like', '%'.$fundType.'%');
+        }
+
+        $filename = 'account-report-'.$from.'-to-'.$to.'.csv';
+
+        return response()->streamDownload(function () use ($query) {
+            $out = fopen('php://output', 'w');
+            fputcsv($out, ['Date', 'Order Id', 'Type', 'Remark', 'Credit', 'Debit', 'Opening', 'Closing']);
+            foreach ($query->orderByDesc('id')->limit(50000)->cursor() as $row) {
+                $amount = (float) $row->amount;
+                $isCredit = strcasecmp((string) $row->fund_type, 'Credit') === 0;
+                $remark = (string) ($row->remark ?? '');
+                if (in_array((string) $row->transaction_type, ['Recharge', 'Bill Pay'], true)) {
+                    $remark = \helpers::retailerRechargeMessage($row->status, $row->total_amount ?? $row->amount, $row->number ?? '', $row->transaction_type);
+                }
+                fputcsv($out, [
+                    $this->csvCell($row->transaction_date ?: $row->created_at),
+                    $this->csvCell($row->order_id),
+                    $this->csvCell($row->transaction_type),
+                    $this->csvCell($remark),
+                    $isCredit ? number_format($amount, 2, '.', '') : '',
+                    $isCredit ? '' : number_format($amount, 2, '.', ''),
+                    number_format((float) $row->opening_balance, 2, '.', ''),
+                    number_format((float) $row->closing_balance, 2, '.', ''),
+                ]);
+            }
+            fclose($out);
+        }, $filename, ['Content-Type' => 'text/csv']);
+    }
+
+    private function csvCell($value): string
+    {
+        $value = str_replace(["\r", "\n"], ' ', (string) $value);
+        if ($value !== '' && in_array($value[0], ['=', '+', '-', '@'], true)) {
+            $value = "'".$value;
+        }
+
+        return $value;
     }
 
 }

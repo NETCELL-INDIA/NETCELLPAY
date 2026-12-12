@@ -295,6 +295,7 @@ Route::group(['middleware' => userCheck::class], function () {
     //Account Reports Routes 
     Route::get('users/user-reports/account-report',[AccountReportsController::class,'index']);
     Route::post('users/user-reports/account-report/list',[AccountReportsController::class,'fetchAll'])->name('accountReportsList');
+    Route::get('users/user-reports/account-report/download',[AccountReportsController::class,'download'])->name('accountReportsDownload');
     //Recharge Reports Routes 
     Route::get('users/user-reports/recharge-report',[RechargeReportsController::class,'index']);
     Route::post('users/user-reports/recharge-report/list',[RechargeReportsController::class,'fetchAll'])->name('rechargeReportsList');
@@ -303,8 +304,10 @@ Route::group(['middleware' => userCheck::class], function () {
     Route::post('users/user-reports/wrong-recharge',[WrongRechargeController::class,'store'])->middleware('throttle:6,1')->name('wrongRechargeStore');
     Route::get('users/user-reports/bill-payment-report',[ExtraReportsController::class,'billIndex']);
     Route::post('users/user-reports/bill-payment-report/list',[ExtraReportsController::class,'billList'])->name('billPaymentReportsList');
+    Route::get('users/user-reports/bill-payment-report/download',[ExtraReportsController::class,'billDownload'])->name('billPaymentReportsDownload');
     Route::get('users/user-reports/daybook',[ExtraReportsController::class,'daybookIndex']);
     Route::post('users/user-reports/daybook/list',[ExtraReportsController::class,'daybookList'])->name('daybookReportsList');
+    Route::get('users/user-reports/daybook/download',[ExtraReportsController::class,'daybookDownload'])->name('daybookReportsDownload');
     //Support Routes 
     Route::get('users/support/complaint',[ComplaintController::class,'index']);
     Route::post('users/support/complaint/list',[ComplaintController::class,'fetchAll'])->name('ComplaintsList');

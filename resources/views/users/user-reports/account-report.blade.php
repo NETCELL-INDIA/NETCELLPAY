@@ -101,6 +101,7 @@
             <div class="card-header align-items-center d-flex">
                 <h4 class="card-title mb-0 flex-grow-1">Account Reports — All Transactions</h4>
                 <div class="flex-shrink-0">
+                    <button type="button" class="btn btn-success" id="download_btn" onclick="downloadAccountCsv()">Download</button>
                 </div>
             </div>
             <div class="card-body" id="list_result">
@@ -114,6 +115,18 @@
 @section('script')
 <script>
     fetchAll(1,10);
+
+    function downloadAccountCsv() {
+        var q = new URLSearchParams({
+            from_date: $('#from_date').val() || '',
+            to_date: $('#to_date').val() || '',
+            order_id: $('#order_id').val() || '',
+            fund_type: $('#fund_type').val() || '',
+            tr_type: $('#tr_type').val() || '',
+            tbl_type: $('#tbl_type').val() || '0'
+        });
+        window.location = '{{ route('accountReportsDownload') }}?' + q.toString();
+    }
     
 
     function fetchAllSearch() {
