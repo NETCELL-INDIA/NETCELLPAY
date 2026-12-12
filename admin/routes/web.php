@@ -822,6 +822,8 @@ Route::group(['middleware' => AdminCheck::class], function () {
 
 
     Route::post('admin/users/userlist/update',[UserListController::class,'updateData'])->name('userlistUpdate');
+    Route::post('admin/users/userlist/contact-otp',[UserListController::class,'sendContactOtp'])->name('userContactOtpSend');
+    Route::post('admin/users/userlist/contact-confirm',[UserListController::class,'confirmContactOtp'])->name('userContactOtpConfirm');
 
 
 

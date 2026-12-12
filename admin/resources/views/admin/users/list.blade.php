@@ -14,7 +14,23 @@
 
 <link href="https://cdn.datatables.net/buttons/2.2.2/css/buttons.dataTables.min.css" rel="stylesheet" type="text/css" />
 
-
+<style>
+    .is-contact-confirmed {
+        border-color: #16a34a !important;
+        background-color: #f0fdf4 !important;
+        box-shadow: inset 0 0 0 1px #16a34a;
+    }
+    .contact-confirm-badge {
+        display: none;
+        margin-left: 6px;
+        color: #15803d;
+        font-size: 12px;
+        font-weight: 700;
+    }
+    .contact-confirm-badge.is-on { display: inline; }
+    .contact-otp-row { display: flex; gap: 6px; align-items: center; margin-top: 6px; }
+    .contact-otp-row input { max-width: 110px; }
+</style>
 
 @endsection
 
@@ -631,9 +647,14 @@
 
                                 <div>
 
-                                    <label for="email_address" class="form-label">Email Address: <a style="color: red">*</a></label>
+                                    <label for="email_address" class="form-label">Email Address: <a style="color: red">*</a> <span class="contact-confirm-badge" id="email_confirm_badge">Confirmed</span></label>
 
                                     <input type="email" class="form-control" name="email_address" id="email_address" required="required" autocomplete="email">
+                                    <div class="contact-otp-row">
+                                        <button type="button" class="btn btn-sm btn-soft-primary" onclick="sendContactOtp('email')">Send OTP</button>
+                                        <input type="text" class="form-control form-control-sm" id="contact_email_otp" inputmode="numeric" maxlength="6" placeholder="OTP" autocomplete="one-time-code">
+                                        <button type="button" class="btn btn-sm btn-success" onclick="confirmContactOtp('email')">Confirm</button>
+                                    </div>
 
                                 </div>
 
@@ -645,9 +666,14 @@
 
                                 <div>
 
-                                    <label for="mobile_number" class="form-label">Mobile Number: <a style="color: red">*</a></label>
+                                    <label for="mobile_number" class="form-label">Mobile Number: <a style="color: red">*</a> <span class="contact-confirm-badge" id="mobile_confirm_badge">Confirmed</span></label>
 
                                     <input type="number" class="form-control" name="mobile_number" id="mobile_number" required="required" autocomplete="tel">
+                                    <div class="contact-otp-row">
+                                        <button type="button" class="btn btn-sm btn-soft-primary" onclick="sendContactOtp('mobile')">Send OTP</button>
+                                        <input type="text" class="form-control form-control-sm" id="contact_mobile_otp" inputmode="numeric" maxlength="6" placeholder="OTP" autocomplete="one-time-code">
+                                        <button type="button" class="btn btn-sm btn-success" onclick="confirmContactOtp('mobile')">Confirm</button>
+                                    </div>
 
                                 </div>
 
@@ -1334,6 +1360,8 @@
                 $("#date_of_birth").val(data.data.date_of_birth);
                 $("#email_address").val(data.data.email_address);
                 $("#mobile_number").val(data.data.mobile_number);
+                setContactConfirmed('email', isContactVerified(data.data.email_verified_at));
+                setContactConfirmed('mobile', isContactVerified(data.data.mobile_verified_at));
                 $(".login_type").val(data.data.login_type).change();
                 $(".gender").val(data.data.gender).change();
                 $("#flat_door_no").val(data.data.flat_door_no);
@@ -2206,6 +2234,85 @@
 
     
 
+    function isContactVerified(value) {
+        return !!(value && value !== '0000-00-00 00:00:00');
+    }
+
+    function setContactConfirmed(channel, on) {
+        var input = channel === 'email' ? '#email_address' : '#mobile_number';
+        var badge = channel === 'email' ? '#email_confirm_badge' : '#mobile_confirm_badge';
+        if (on) {
+            $(input).data('confirmed-value', $.trim($(input).val()));
+        }
+        $(input).toggleClass('is-contact-confirmed', !!on);
+        $(badge).toggleClass('is-on', !!on);
+    }
+
+    function contactStillConfirmed(channel) {
+        var input = $(channel === 'email' ? '#email_address' : '#mobile_number');
+        var saved = input.data('confirmed-value');
+        if (!saved) return false;
+        var now = $.trim(input.val());
+        if (channel === 'email') return now.toLowerCase() === String(saved).toLowerCase();
+        return now.replace(/\D/g, '') === String(saved).replace(/\D/g, '');
+    }
+
+    function contactTarget(channel) {
+        return $.trim($(channel === 'email' ? '#email_address' : '#mobile_number').val());
+    }
+
+    function sendContactOtp(channel) {
+        var target = contactTarget(channel);
+        $.ajax({
+            url: '{{ route('userContactOtpSend') }}',
+            method: 'post',
+            dataType: 'json',
+            data: {
+                channel: channel,
+                target: target,
+                edit_id: $('#edit_id').val() || 0,
+                _token: '{{ csrf_token() }}'
+            },
+            success: function (data) {
+                if (data.local_otp) {
+                    $(channel === 'email' ? '#contact_email_otp' : '#contact_mobile_otp').val(data.local_otp);
+                }
+                Error_Msg(data.type === 'success' ? 'OTP' : 'Oops...', data.message || 'Something went wrong!', data.type === 'success' ? 'success' : 'error');
+            },
+            error: function () {
+                Error_Msg('Oops...', 'OTP could not be sent.', 'error');
+            }
+        });
+    }
+
+    function confirmContactOtp(channel) {
+        var otp = $.trim($(channel === 'email' ? '#contact_email_otp' : '#contact_mobile_otp').val());
+        $.ajax({
+            url: '{{ route('userContactOtpConfirm') }}',
+            method: 'post',
+            dataType: 'json',
+            data: {
+                channel: channel,
+                target: contactTarget(channel),
+                otp: otp,
+                edit_id: $('#edit_id').val() || 0,
+                _token: '{{ csrf_token() }}'
+            },
+            success: function (data) {
+                if (data.type === 'success') {
+                    setContactConfirmed(channel, true);
+                }
+                Error_Msg(data.type === 'success' ? 'Confirmed' : 'Oops...', data.message || 'Something went wrong!', data.type === 'success' ? 'success' : 'error');
+            },
+            error: function () {
+                Error_Msg('Oops...', 'Could not confirm this OTP.', 'error');
+            }
+        });
+    }
+
+    $('#email_address').on('input', function () { setContactConfirmed('email', contactStillConfirmed('email')); });
+    $('#mobile_number').on('input', function () { setContactConfirmed('mobile', contactStillConfirmed('mobile')); });
+
     function createNew() {
 
         $('#detailsModal').modal('show');
@@ -2213,6 +2320,10 @@
         $("#edit_details_form")[0].reset();
 
         $("#edit_id").val(0);
+        $('#email_address, #mobile_number').removeData('confirmed-value');
+        setContactConfirmed('email', false);
+        setContactConfirmed('mobile', false);
+        $("#contact_email_otp, #contact_mobile_otp").val('');
 
         $("#parent_id").val("0");
 

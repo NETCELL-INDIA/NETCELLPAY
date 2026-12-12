@@ -6,6 +6,7 @@ use App\Common;
 use App\Http\Controllers\Controller;
 use App\Services\AdminAudit;
 use App\Services\AdminMenuService;
+use App\Services\ContactConfirm;
 use Illuminate\Http\Request;
 use Redirect;
 use Validator;
@@ -563,6 +564,7 @@ class UserListController extends Controller
     public function getData(Request $post)
     {
         ensure_user_visible_password_column();
+        ContactConfirm::ensureColumns();
 
         $get = DB::table('users')->where('id', $post->id)->first();
         if($get){
@@ -773,9 +775,10 @@ class UserListController extends Controller
                     'login_key' => Str::random(40),
                     'created_at' => Carbon::now(),
                     'updated_at' => Carbon::now()
-                ], user_password_update_fields($g_pass));
+                ], user_password_update_fields($g_pass), ContactConfirm::fieldsForSave((string) $post->email_address, (string) $post->mobile_number, 0));
 
                 DB::table('users')->insert(filter_users_columns($row));
+                ContactConfirm::clearSession();
 
                 $sent = false;
                 try {
@@ -846,6 +849,10 @@ class UserListController extends Controller
                     'status' => $post->status,
                     'updated_at' => Carbon::now()
                 ];
+                $updateFields = array_merge(
+                    $updateFields,
+                    ContactConfirm::fieldsForSave((string) $post->email_address, (string) $post->mobile_number, $editId)
+                );
 
                 if ((int) $post->role_id === 3) {
                     $existingApiUser = DB::table('users')->where('id', $editId)->first(['api_key']);
@@ -862,6 +869,9 @@ class UserListController extends Controller
                 }
 
                 $update = DB::table('users')->where('id', $post->edit_id)->update(filter_users_columns($updateFields));
+                if ($update) {
+                    ContactConfirm::clearSession();
+                }
                 $message = "Update sucessfuly";
             } catch (\Exception $e) {
                 Log::error('Update user failed: '.$e->getMessage());
@@ -1627,6 +1637,25 @@ class UserListController extends Controller
         } catch (\Throwable $e) {
             return '';
         }
+    }
+
+    public function sendContactOtp(Request $post)
+    {
+        return response()->json(ContactConfirm::send(
+            (string) $post->input('channel', ''),
+            (string) $post->input('target', ''),
+            (int) $post->input('edit_id', 0)
+        ));
+    }
+
+    public function confirmContactOtp(Request $post)
+    {
+        return response()->json(ContactConfirm::confirm(
+            (string) $post->input('channel', ''),
+            (string) $post->input('target', ''),
+            (string) $post->input('otp', ''),
+            (int) $post->input('edit_id', 0)
+        ));
     }
 
     protected function ensureUserSaveColumns(): void
