@@ -199,6 +199,11 @@
     display: none;
 }
 
+.dash-slider-wrap .mySlides:only-of-type,
+.dash-slider-wrap .slideshow-container:has(.mySlides:only-of-type) .mySlides {
+    display: block;
+}
+
 .dash-slider-wrap .fade {
     animation: dashFade 1.2s ease;
 }

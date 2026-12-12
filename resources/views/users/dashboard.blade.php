@@ -58,23 +58,33 @@ Dashboard
     </div>
     @endif
 
-    @if(count($slider_list) > 0)
-    <div class="row g-3 mb-3">
+    @php
+        $sliderSlides = collect($slider_list ?? [])->filter(function ($list) {
+            return trim((string) ($list->image ?? '')) !== '' && admin_slider_image_url($list->image);
+        })->values();
+        $sliderCount = $sliderSlides->count();
+    @endphp
+    @if($sliderCount > 0)
+    <div class="row g-3 mb-3" id="dash_slider_row">
         <div class="col-12">
             <div class="dash-card dash-slider-wrap">
                 <div class="dash-card-body p-2">
                     <div class="slideshow-container">
-                        @php $i = 1; $t = count($slider_list); @endphp
-                        @foreach($slider_list as $list)
-                            <div class="mySlides fade">
-                                <div class="numbertext">{{ $i }} / {{ $t }}</div>
+                        @foreach($sliderSlides as $index => $list)
+                            <div class="mySlides fade" @if($sliderCount === 1) style="display:block" @endif>
+                                @if($sliderCount > 1)
+                                    <div class="numbertext">{{ $index + 1 }} / {{ $sliderCount }}</div>
+                                @endif
                                 <img src="{{ admin_slider_image_url($list->image) }}" alt="{{ $list->title }}">
-                                <div class="text">{{ $list->title }}</div>
+                                @if(trim((string) ($list->title ?? '')) !== '')
+                                    <div class="text">{{ $list->title }}</div>
+                                @endif
                             </div>
-                            @php $i++; @endphp
                         @endforeach
-                        <a class="prev" onclick="plusSlides(-1)">&#10094;</a>
-                        <a class="next" onclick="plusSlides(1)">&#10095;</a>
+                        @if($sliderCount > 1)
+                            <a class="prev" onclick="plusSlides(-1)">&#10094;</a>
+                            <a class="next" onclick="plusSlides(1)">&#10095;</a>
+                        @endif
                     </div>
                 </div>
             </div>
@@ -183,40 +193,59 @@ Dashboard
 
 @section('script')
 <script>
-    var slideIndex = 0;
-    if (document.getElementsByClassName("mySlides").length) {
-        showSlides(slideIndex);
-    }
+    (function () {
+        var root = document.getElementById('dash_slider_row');
+        if (!root) return;
+        var slides = Array.prototype.slice.call(root.getElementsByClassName('mySlides'));
+        var index = 0;
+        var timer = null;
 
-    function plusSlides(n) {
-        showSlides(slideIndex += n);
-    }
+        function alive() {
+            return slides.filter(function (slide) { return slide.getAttribute('data-dead') !== '1'; });
+        }
 
-    function currentSlide(n) {
-        showSlides(slideIndex = n);
-    }
+        function show(next) {
+            var list = alive();
+            if (!list.length) {
+                root.style.display = 'none';
+                if (timer) clearTimeout(timer);
+                return;
+            }
+            if (list.length < 2) {
+                slides.forEach(function (slide) {
+                    slide.style.display = slide === list[0] ? 'block' : 'none';
+                });
+                if (timer) clearTimeout(timer);
+                return;
+            }
+            index = ((next % list.length) + list.length) % list.length;
+            slides.forEach(function (slide) { slide.style.display = 'none'; });
+            list[index].style.display = 'block';
+            if (timer) clearTimeout(timer);
+            timer = setTimeout(function () { show(index + 1); }, 5000);
+        }
 
-    function showSlides(n) {
-        var i;
-        var slides = document.getElementsByClassName("mySlides");
-        var dots = document.getElementsByClassName("dot");
-        if (!slides.length) return;
-        if (n > slides.length) { slideIndex = 1; }
-        if (n < 1) { slideIndex = slides.length; }
-        for (i = 0; i < slides.length; i++) {
-            slides[i].style.display = "none";
-        }
-        slideIndex++;
-        if (slideIndex > slides.length) { slideIndex = 1; }
-        for (i = 0; i < dots.length; i++) {
-            dots[i].className = dots[i].className.replace(" active", "");
-        }
-        slides[slideIndex - 1].style.display = "block";
-        if (dots[slideIndex - 1]) {
-            dots[slideIndex - 1].className += " active";
-        }
-        setTimeout(showSlides, 5000);
-    }
+        slides.forEach(function (slide) {
+            var img = slide.querySelector('img');
+            if (!img || !img.getAttribute('src')) {
+                slide.setAttribute('data-dead', '1');
+                slide.style.display = 'none';
+                return;
+            }
+            img.addEventListener('error', function () {
+                slide.setAttribute('data-dead', '1');
+                slide.style.display = 'none';
+                show(index);
+            });
+        });
+
+        window.plusSlides = function (step) {
+            if (alive().length < 2) return;
+            show(index + step);
+        };
+
+        if (alive().length > 1) show(0);
+    })();
 </script>
 <script>
     fetchAllSearch();

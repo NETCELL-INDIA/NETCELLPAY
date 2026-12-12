@@ -75,21 +75,8 @@
                         $headerAlert = (float) \App\Services\SystemSettingService::get('balance_alert_below', 500);
                     }
                     $headerLowBalance = $headerAlert > 0 && $headerWallet < $headerAlert;
-                    $headerRole = (int) Session::get('role_id');
-                    $headerPath = request()->path();
                 @endphp
             </div>
-
-            <nav class="nc-header-center d-none d-lg-flex" aria-label="Quick links">
-                <a class="nc-quick-link {{ $headerPath === 'users/dashboard' ? 'is-active' : '' }}" href="{{ url('users/dashboard') }}">Dashboard</a>
-                <a class="nc-quick-link {{ str_starts_with($headerPath, 'users/services') ? 'is-active' : '' }}" href="{{ url('users/services') }}">Recharge</a>
-                <a class="nc-quick-link {{ str_starts_with($headerPath, 'users/user-reports') ? 'is-active' : '' }}" href="{{ url('users/user-reports/account-report') }}">Reports</a>
-                <a class="nc-quick-link {{ str_starts_with($headerPath, 'users/fund') ? 'is-active' : '' }}" href="{{ route('userWallet') }}">Wallet</a>
-                <a class="nc-quick-link {{ str_starts_with($headerPath, 'users/support') ? 'is-active' : '' }}" href="{{ url('users/support/complaint') }}">Support</a>
-                @if(!in_array($headerRole, [4, 5, 6], true))
-                    <a class="nc-quick-link {{ str_starts_with($headerPath, 'users/api-settings') ? 'is-active' : '' }}" href="{{ url('users/api-settings') }}">API</a>
-                @endif
-            </nav>
 
             <div class="nc-header-right d-flex align-items-center">
                 <form class="app-search nc-wallet-form mb-0">
@@ -208,9 +195,9 @@
                         <span class="d-flex align-items-center">
                             <img class="rounded-circle header-profile-user"
                                 src="" id="nav_profile_pic" alt="Header Avatar">
-                            <span class="text-start ms-2 ms-xl-2">
-                                <span class="d-none d-lg-inline-block ms-1 fw-medium user-name-text">—</span>
-                                <span class="d-none d-lg-block ms-1 fs-12 text-muted user-name-sub-text">—</span>
+                            <span class="text-start">
+                                <span class="d-none d-lg-block fw-medium user-name-text">—</span>
+                                <span class="d-none d-lg-block user-name-sub-text">—</span>
                             </span>
                         </span>
                     </button>
