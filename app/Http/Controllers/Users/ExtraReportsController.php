@@ -60,9 +60,12 @@ class ExtraReportsController extends Controller
         [, , $fromDt, $toDt] = $this->reportRange($post);
         $cards = $this->summaryCards($userId, $fromDt, $toDt, $mode);
         $balance = DB::table('users')->where('id', $userId)->value('wallet_balance');
+        $period = report_period_balances($userId, $fromDt, $toDt);
 
         return response()->json([
             'balance' => $this->money($balance),
+            'opening_balance' => $this->money($period['opening']),
+            'closing_balance' => $this->money($period['closing']),
             'cards' => $cards,
         ]);
     }
@@ -126,7 +129,7 @@ class ExtraReportsController extends Controller
         $total = (clone $query)->count();
         $rows = $query->orderByDesc('reports.id')->offset(($page - 1) * $limit)->limit($limit)->get();
 
-        return $this->fundTable($rows, $page, $limit, $total);
+        return report_opening_banner($userId, $fromDt, $toDt).$this->fundTable($rows, $page, $limit, $total);
     }
 
     public function fundReceiveDownload(Request $post)
@@ -137,8 +140,11 @@ class ExtraReportsController extends Controller
         $query = $this->fundQuery($userId, $fromDt, $toDt, $post);
         $filename = 'fund-receive-'.$from.'-to-'.$to.'.csv';
 
-        return response()->streamDownload(function () use ($query) {
+        return response()->streamDownload(function () use ($query, $userId, $fromDt, $toDt) {
             $out = fopen('php://output', 'w');
+            $period = report_period_balances($userId, $fromDt, $toDt);
+            fputcsv($out, ['Opening balance', $this->money($period['opening'])]);
+            fputcsv($out, ['Closing balance', $this->money($period['closing'])]);
             fputcsv($out, ['Date', 'Type', 'Order', 'From', 'To', 'Amount', 'Credit/Debit', 'Opening', 'Closing', 'Remark']);
             foreach ($query->orderByDesc('reports.id')->limit(50000)->cursor() as $row) {
                 fputcsv($out, $this->guardCells([
@@ -183,15 +189,26 @@ class ExtraReportsController extends Controller
         if ($post->filled('number')) {
             $query->where('number', $post->number);
         }
+        $this->applyStatusFilter($query, $post);
 
         $rows = $query->orderByDesc('id')->offset(($page - 1) * $limit)->limit($limit)->get();
+        $banner = report_opening_banner($userId, $from, $to);
         if ($rows->isEmpty()) {
-            return '<h4 class="text-center text-secondary my-3">No records</h4>';
+            return $banner.'<h4 class="text-center text-secondary my-3">No records</h4>';
         }
 
-        $html = '<div class="table-responsive"><table class="table table-bordered table-sm"><thead><tr><th>Date</th><th>Type</th><th>Order</th><th>Number</th><th>Amount</th><th>Status</th><th>Balance</th></tr></thead><tbody>';
+        $bill = $types === ['Bill Payment', 'Bill Pay'];
+        if ($bill) {
+            $html = $banner.'<div class="table-responsive"><table class="table table-bordered table-sm"><thead><tr><th>Date</th><th>Type</th><th>Transaction ID</th><th>Request ID</th><th>Operator Reference</th><th>Number</th><th>Amount</th><th>Status</th><th>Opening</th><th>Balance</th></tr></thead><tbody>';
+        } else {
+            $html = $banner.'<div class="table-responsive"><table class="table table-bordered table-sm"><thead><tr><th>Date</th><th>Type</th><th>Order</th><th>Number</th><th>Amount</th><th>Status</th><th>Opening</th><th>Balance</th></tr></thead><tbody>';
+        }
         foreach ($rows as $row) {
-            $html .= '<tr><td>'.e($row->created_at).'</td><td>'.e($row->transaction_type ?? '').'</td><td>'.e($row->order_id ?? '').'</td><td>'.e($row->number ?? '').'</td><td>'.e($row->amount ?? '').'</td><td>'.e($row->status ?? '').'</td><td>'.e($row->closing_balance ?? '').'</td></tr>';
+            $html .= '<tr><td>'.e($row->created_at).'</td><td>'.e($row->transaction_type ?? '').'</td><td>'.e($row->order_id ?? '').'</td>';
+            if ($bill) {
+                $html .= '<td>'.e($row->request_order_id ?? '').'</td><td>'.e($row->operator_id ?? '').'</td>';
+            }
+            $html .= '<td>'.e($row->number ?? '').'</td><td>'.e($row->amount ?? '').'</td><td>'.e($row->status ?? '').'</td><td>'.e($row->opening_balance ?? '').'</td><td>'.e($row->closing_balance ?? '').'</td></tr>';
         }
         $html .= '</tbody></table></div>';
 
@@ -224,20 +241,64 @@ class ExtraReportsController extends Controller
         if (trim((string) $post->get('number')) !== '') {
             $query->where('number', trim((string) $post->get('number')));
         }
+        $this->applyStatusFilter($query, $post);
+
+        if ((string) $post->get('format') === 'xls') {
+            $period = report_period_balances($userId, $from.' 00:00:00', $to.' 23:59:59');
+            $rows = $query->orderByDesc('id')->limit(4000)->get();
+            $html = '<html><head><meta charset="UTF-8"></head><body><table border="1">';
+            $html .= '<tr><td>Opening balance</td><td>'.e($this->money($period['opening'])).'</td></tr>';
+            $html .= '<tr><td>Closing balance</td><td>'.e($this->money($period['closing'])).'</td></tr>';
+            $html .= '<tr><th>Date</th><th>Type</th><th>Transaction ID</th><th>Request ID</th><th>Operator Reference</th><th>Number</th><th>Amount</th><th>Status</th><th>Opening</th><th>Balance</th></tr>';
+            foreach ($rows as $row) {
+                $cells = [
+                    (string) $row->created_at,
+                    (string) ($row->transaction_type ?? ''),
+                    (string) ($row->order_id ?? ''),
+                    (string) ($row->request_order_id ?? ''),
+                    (string) ($row->operator_id ?? ''),
+                    (string) ($row->number ?? ''),
+                    (string) ($row->amount ?? ''),
+                    (string) ($row->status ?? ''),
+                    $this->money($row->opening_balance ?? 0),
+                    (string) ($row->closing_balance ?? ''),
+                ];
+                $html .= '<tr>';
+                foreach ($cells as $value) {
+                    $value = str_replace(["\r", "\n"], ' ', $value);
+                    if ($value !== '' && in_array($value[0], ['=', '+', '-', '@'], true)) {
+                        $value = "'".$value;
+                    }
+                    $html .= '<td>'.e($value).'</td>';
+                }
+                $html .= '</tr>';
+            }
+            $html .= '</table></body></html>';
+
+            return response($html, 200, [
+                'Content-Type' => 'application/vnd.ms-excel; charset=UTF-8',
+                'Content-Disposition' => 'attachment; filename="'.$name.'-'.$from.'-to-'.$to.'.xls"',
+            ]);
+        }
 
         $filename = $name.'-'.$from.'-to-'.$to.'.csv';
 
-        return response()->streamDownload(function () use ($query) {
+        return response()->streamDownload(function () use ($query, $userId, $from, $to) {
             $out = fopen('php://output', 'w');
-            fputcsv($out, ['Date', 'Type', 'Order', 'Number', 'Amount', 'Status', 'Balance']);
+            $period = report_period_balances($userId, $from.' 00:00:00', $to.' 23:59:59');
+            fputcsv($out, ['Opening balance', $this->money($period['opening']), '', '', '', '', '', '']);
+            fputcsv($out, ['Date', 'Type', 'Transaction ID', 'Request ID', 'Operator Reference', 'Number', 'Amount', 'Status', 'Opening', 'Balance']);
             foreach ($query->orderByDesc('id')->limit(50000)->cursor() as $row) {
                 $cells = [
                     (string) $row->created_at,
                     (string) ($row->transaction_type ?? ''),
                     (string) ($row->order_id ?? ''),
+                    (string) ($row->request_order_id ?? ''),
+                    (string) ($row->operator_id ?? ''),
                     (string) ($row->number ?? ''),
                     (string) ($row->amount ?? ''),
                     (string) ($row->status ?? ''),
+                    $this->money($row->opening_balance ?? 0),
                     (string) ($row->closing_balance ?? ''),
                 ];
                 fputcsv($out, array_map(function ($value) {
@@ -251,6 +312,14 @@ class ExtraReportsController extends Controller
             }
             fclose($out);
         }, $filename, ['Content-Type' => 'text/csv']);
+    }
+
+    private function applyStatusFilter($query, Request $post): void
+    {
+        $status = (string) $post->input('status', '');
+        if (in_array($status, ['Success', 'Failed', 'Pending'], true)) {
+            $query->where('status', $status);
+        }
     }
 
     private function reportMode(Request $post): string
@@ -516,8 +585,11 @@ class ExtraReportsController extends Controller
             $cards = $this->summaryCards($userId, $fromDt, $toDt, $mode);
             $filename = $name.'-'.$from.'-to-'.$to.'.csv';
 
-            return response()->streamDownload(function () use ($cards) {
+            return response()->streamDownload(function () use ($cards, $userId, $fromDt, $toDt) {
                 $out = fopen('php://output', 'w');
+                $period = report_period_balances($userId, $fromDt, $toDt);
+                fputcsv($out, ['Opening balance', $this->money($period['opening']), '']);
+                fputcsv($out, ['Closing balance', $this->money($period['closing']), '']);
                 fputcsv($out, ['Card', 'Amount', 'Detail']);
                 foreach ($cards as $card) {
                     fputcsv($out, $this->guardCells([$card['label'], $card['amount'], $card['hint']]));

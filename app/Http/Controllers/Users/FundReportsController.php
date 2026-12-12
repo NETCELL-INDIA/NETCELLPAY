@@ -86,7 +86,7 @@ class FundReportsController extends Controller
         ->whereIn('transaction_type',['Transfer Money','Receive Money','Upi Add Money','Self Money','Money Reverse','Reverse Money'])
         ->offset($start)->limit($limit)->get();
         $list_count = $list->count();
-        $output = '';
+        $output = report_opening_banner((int) Session::get('user_id'), $from_date, $to_date, $table);
 		if ($list->count() > 0) {
 			$output .= '<div class="table-responsive">';
             $output .= '<div class="row">
@@ -252,7 +252,10 @@ class FundReportsController extends Controller
                 'total_amount', 'opening_balance', 'closing_balance', 'remark',
             ]);
 
-        $csv = "date,order_id,type,credit_debit,amount,opening,closing,remark\n";
+        $period = report_period_balances((int) $user->id, $from.' 00:00:00', $to.' 23:59:59', $table);
+        $csv = "opening_balance,".number_format($period['opening'], 2, '.', '')."\n";
+        $csv .= "closing_balance,".number_format($period['closing'], 2, '.', '')."\n";
+        $csv .= "date,order_id,type,credit_debit,amount,opening,closing,remark\n";
         foreach ($rows as $row) {
             $line = [
                 (string) $row->created_at,

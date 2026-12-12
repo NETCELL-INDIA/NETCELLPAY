@@ -20,6 +20,7 @@ class LoginHistoryController extends Controller
 
         $query = DB::table('login_histories as lh')
             ->leftJoin('users as u', 'u.id', '=', 'lh.user_id')
+            ->where('lh.user_id', (int) $request->session()->get('user_id'))
             ->orderByDesc('lh.id')
             ->whereBetween('lh.created_at', [$fromDate.' 00:00:00', $toDate.' 23:59:59']);
 

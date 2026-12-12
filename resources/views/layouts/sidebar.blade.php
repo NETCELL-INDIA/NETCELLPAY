@@ -85,6 +85,16 @@
                 </li> -->
                 
                 <li class="nav-item">
+                    <a class="nav-link menu-link" href="{{ route('userSecurity') }}">
+                        <i class='bx bx-shield-quarter'></i> <span>Security</span>
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link menu-link" href="{{ route('userWallet') }}">
+                        <i class='bx bxs-wallet'></i> <span>Wallet</span>
+                    </a>
+                </li>
+                <li class="nav-item">
                     <a class="nav-link menu-link" href="#sidebarFund" data-bs-toggle="collapse" role="button" aria-expanded="false" aria-controls="sidebarFund">
                         <i class='bx bxs-wallet'></i> <span>Fund</span>
                     </a>
@@ -140,7 +150,16 @@
                                 <a href="{{ URL::asset('users/user-reports/account-report') }}" class="nav-link">Account Reports</a>
                             </li>
                             <li class="nav-item">
+                                <a href="{{ route('userTransactions') }}" class="nav-link">Transactions</a>
+                            </li>
+                            <li class="nav-item">
+                                <a href="{{ route('userReportDownloads') }}" class="nav-link">Reports & Downloads</a>
+                            </li>
+                            <li class="nav-item">
                                 <a href="{{ URL::asset('users/user-reports/recharge-report') }}" class="nav-link">Recharge Report</a>
+                            </li>
+                            <li class="nav-item">
+                                <a href="{{ route('userDthHistory') }}" class="nav-link">DTH History</a>
                             </li>
                             <li class="nav-item">
                                 <a href="{{ URL::asset('users/user-reports/bill-payment-report') }}" class="nav-link">Bill Payment Report</a>
@@ -150,6 +169,9 @@
                             </li>
                             <li class="nav-item">
                                 <a href="{{ URL::asset('users/user-reports/profit-report') }}" class="nav-link">Profit Report</a>
+                            </li>
+                            <li class="nav-item">
+                                <a href="{{ route('userApiPricing') }}" class="nav-link">Pricing & Commission</a>
                             </li>
                             <li class="nav-item">
                                 <a href="{{ URL::asset('users/user-reports/fund-receive') }}" class="nav-link">Fund Receive</a>

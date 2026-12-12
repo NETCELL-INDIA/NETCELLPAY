@@ -12,7 +12,9 @@
     @else
         <strong>Daybook</strong> — Success, Pending, Failed, Refund, Commission and Money Received. Tap a card to open the list.
     @endif
-    Wallet balance: <strong id="wallet_balance">—</strong>
+    Opening balance: <strong id="opening_balance">—</strong>
+    &nbsp;&nbsp; Closing balance: <strong id="closing_balance">—</strong>
+    &nbsp;&nbsp; Wallet balance: <strong id="wallet_balance">—</strong>
 </div>
 
 <div class="card mb-3">
@@ -75,6 +77,8 @@ function reportQuery(page) {
 function loadSummary() {
     $('#search_btn').prop('disabled', true).text('Loading...');
     $.post('{{ route('daybookReportsSummary') }}', reportQuery(1), function (res) {
+        $('#opening_balance').text('₹ ' + (res.opening_balance || '0.00'));
+        $('#closing_balance').text('₹ ' + (res.closing_balance || '0.00'));
         $('#wallet_balance').text('₹ ' + (res.balance || '0.00'));
         var html = '';
         (res.cards || []).forEach(function (card) {

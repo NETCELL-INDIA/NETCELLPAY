@@ -21,7 +21,9 @@ class DashboardController extends Controller
         $data['is_retailer'] = $data['role_id'] === 6;
         $data['recharge_services'] = \helpers::serviceCatalogItems('recharge');
         $walletUser = DB::table('users')->where('id', Session::get('user_id'))->first();
-        $data['balance_alert'] = (float) \App\Services\SystemSettingService::get('balance_alert_below', 500);
+        $data['balance_alert'] = $walletUser
+            ? \App\Services\WalletAlert::effective($walletUser)
+            : \App\Services\WalletAlert::company();
         $data['show_balance_alert'] = $walletUser && $data['balance_alert'] > 0
             && (float) $walletUser->wallet_balance < $data['balance_alert'];
         return view('users.dashboard', $data);

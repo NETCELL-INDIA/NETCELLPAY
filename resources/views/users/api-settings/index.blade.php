@@ -20,10 +20,20 @@ API Settings
     <div class="col-12">
         <div class="card">
             <div class="card-header">
-                <h4 class="card-title mb-0">API Partner Integration</h4>
+                <h4 class="card-title mb-0">API Management</h4>
                 <p class="text-muted mb-0">GET query-string APIs. PIN is not required. Send a unique <code>request_order_id</code> for every recharge.</p>
             </div>
             <div class="card-body">
+                @php $st = $apiStatus ?? ['key' => false, 'secret' => false, 'enabled' => true, 'mode' => 'production', 'ip_ready' => false, 'callback' => false, 'last' => null]; @endphp
+                <div class="row g-2 mb-3">
+                    <div class="col-md-4"><div class="border rounded p-2"><small class="text-muted">API key</small><div class="fw-semibold">{{ $st['key'] ? 'Generated' : 'Missing' }}</div></div></div>
+                    <div class="col-md-4"><div class="border rounded p-2"><small class="text-muted">API secret</small><div class="fw-semibold">{{ $st['secret'] ? 'Required on every call' : 'Not set' }}</div></div></div>
+                    <div class="col-md-4"><div class="border rounded p-2"><small class="text-muted">API access</small><div class="fw-semibold">{{ $st['enabled'] ? 'Enabled' : 'Disabled' }}</div></div></div>
+                    <div class="col-md-4"><div class="border rounded p-2"><small class="text-muted">Mode</small><div class="fw-semibold">{{ $st['mode'] === 'sandbox' ? 'Test API (Sandbox)' : 'Production API' }}</div></div></div>
+                    <div class="col-md-4"><div class="border rounded p-2"><small class="text-muted">IP whitelist</small><div class="fw-semibold">{{ $st['ip_ready'] ? 'Saved' : 'Not approved' }}</div></div></div>
+                    <div class="col-md-4"><div class="border rounded p-2"><small class="text-muted">Callback URL</small><div class="fw-semibold">{{ $st['callback'] ? 'Saved' : 'Missing' }}</div></div></div>
+                </div>
+                <p class="mb-3 text-muted">Last API request: {{ !empty($st['last']) ? ($st['last']->created_at.' · '.$st['last']->endpoint.' · '.$st['last']->result) : 'None yet' }}</p>
                 @if(session('success'))
                     <div class="alert alert-success">{{ session('success') }}</div>
                 @endif
@@ -38,14 +48,60 @@ API Settings
                             <label class="form-label">API Key</label>
                             <div class="input-group">
                                 <input type="text" class="form-control" id="api_key" value="{{ $user->api_key }}" readonly>
-                                <button type="button" class="btn btn-outline-success" id="generate_api_key_btn">Generate Key</button>
+                                <button type="button" class="btn btn-outline-success" id="generate_api_key_btn">{{ $user->api_key ? 'Regenerate API Key' : 'Generate API Key' }}</button>
                             </div>
-                            <small class="text-muted">Keep this secret. Generating a new key disables the old one immediately.</small>
+                            <small class="text-muted">Keep this secret. Regenerating a key disables the old one immediately.</small>
+                        </div>
+                        <div class="col-md-12">
+                            <label class="form-label">API Secret</label>
+                            <div id="api_secret_once" class="alert alert-warning d-none"></div>
+                            <div class="d-flex gap-2 flex-wrap">
+                                <button type="button" class="btn btn-outline-success" id="generate_api_secret_btn">{{ ($user->api_secret_hash ?? '') !== '' ? 'Regenerate API Secret' : 'Generate API Secret' }}</button>
+                                @if(($user->api_secret_hash ?? '') !== '')
+                                    <button type="button" class="btn btn-outline-danger" id="clear_api_secret_btn">Clear API Secret</button>
+                                @endif
+                            </div>
+                            <small class="text-muted d-block mt-1">Until you generate a secret, the API key alone is enough. After a secret is set, every call must also send <code>api_secret</code>. The secret is stored as a hash and is shown only once.</small>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Enable / Disable API</label>
+                            <select name="api_enabled" class="form-select">
+                                <option value="1" {{ (int) ($user->api_enabled ?? 1) === 1 ? 'selected' : '' }}>Enabled</option>
+                                <option value="0" {{ (int) ($user->api_enabled ?? 1) === 0 ? 'selected' : '' }}>Disabled</option>
+                            </select>
+                            <small class="text-muted">Disabled blocks API calls only. Website login stays open.</small>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Production / Sandbox</label>
+                            <select name="api_mode" class="form-select">
+                                <option value="production" {{ ($user->api_mode ?? 'production') !== 'sandbox' ? 'selected' : '' }}>Production API</option>
+                                <option value="sandbox" {{ ($user->api_mode ?? 'production') === 'sandbox' ? 'selected' : '' }}>Test API (Sandbox)</option>
+                            </select>
+                            <small class="text-muted">Sandbox uses the same URL but does not debit the wallet and does not send a recharge. Production is the live API.</small>
                         </div>
                         <div class="col-md-12">
                             <label class="form-label">Recharge Callback URL</label>
                             <input type="text" name="callback_url" class="form-control" value="{{ old('callback_url', $user->callback_url) }}" placeholder="https://your-site.com/recharge-callback">
-                            <small class="text-muted">We call this as GET: <code>?request_order_id=&amp;status=&amp;amount=&amp;order_id=&amp;operator_id=&amp;balance=</code></small>
+                            <small class="text-muted">We call this as GET: <code>?request_order_id=&amp;status=&amp;amount=&amp;order_id=&amp;operator_id=&amp;balance=</code>. Those parameters stay the same.</small>
+                        </div>
+                        <div class="col-md-12">
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" name="callback_send_pending" value="1" id="callback_send_pending" {{ (int) ($user->callback_send_pending ?? 0) === 1 ? 'checked' : '' }}>
+                                <label class="form-check-label" for="callback_send_pending">Send Pending callback</label>
+                            </div>
+                            <small class="text-muted d-block">Off by default. Success and Failed are already sent. Refund is sent when the wallet is credited, and the URL status stays Success. Pending is sent once and does not block the later Success or Failed callback.</small>
+                        </div>
+                        <div class="col-md-12">
+                            <label class="form-label">Webhook Secret</label>
+                            <div id="webhook_secret_once" class="alert alert-warning d-none"></div>
+                            <div class="d-flex gap-2 flex-wrap">
+                                <button type="button" class="btn btn-outline-success" id="generate_webhook_secret_btn">{{ ($user->webhook_secret ?? '') !== '' ? 'Regenerate Webhook Secret' : 'Generate Webhook Secret' }}</button>
+                                @if(($user->webhook_secret ?? '') !== '')
+                                    <button type="button" class="btn btn-outline-danger" id="clear_webhook_secret_btn">Clear Webhook Secret</button>
+                                @endif
+                                <button type="button" class="btn btn-outline-primary" id="test_webhook_btn">Test Webhook</button>
+                            </div>
+                            <small class="text-muted d-block mt-1">Until you generate a secret, callbacks have no secret header. After it is set, we send <code>X-Webhook-Secret</code>. It is not added to the URL. The test uses order id TEST-WEBHOOK and does not debit the wallet.</small>
                         </div>
                         <div class="col-md-12">
                             <label class="form-label">Complaint Callback URL</label>
@@ -112,6 +168,7 @@ API Settings
                                 <th>Status</th>
                                 <th>Callback</th>
                                 <th>Response</th>
+                                <th>Retry</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -141,10 +198,58 @@ API Settings
                                         @endif
                                     </td>
                                     <td>{{ $callbackResponse !== '' ? $callbackResponse : '-' }}</td>
+                                    <td>
+                                        @if(! $sent)
+                                            <button type="button" class="btn btn-sm btn-outline-warning btn-retry-callback" data-id="{{ $log->id }}">Retry</button>
+                                        @else
+                                            -
+                                        @endif
+                                    </td>
                                 </tr>
                             @empty
                                 <tr>
-                                    <td colspan="8" class="text-center text-muted">No API transactions yet.</td>
+                                    <td colspan="9" class="text-center text-muted">No API transactions yet.</td>
+                                </tr>
+                            @endforelse
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header">
+                <h4 class="card-title mb-0">Callback Delivery History</h4>
+                <p class="text-muted mb-0">Last 30 attempts. The webhook secret is not stored here.</p>
+            </div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-bordered table-sm align-middle mb-0">
+                        <thead>
+                            <tr>
+                                <th>Time</th>
+                                <th>Order</th>
+                                <th>Event</th>
+                                <th>HTTP</th>
+                                <th>Result</th>
+                                <th>Message</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @forelse(($callbackDeliveries ?? []) as $row)
+                                <tr>
+                                    <td>{{ $row->created_at ? \Carbon\Carbon::parse($row->created_at)->format('d-m-Y h:i A') : '-' }}</td>
+                                    <td>{{ $row->order_id ?: '-' }}</td>
+                                    <td>{{ $row->event }}</td>
+                                    <td>{{ (int) $row->http_code }}</td>
+                                    <td>{{ (int) $row->delivered === 1 ? 'Delivered' : 'Failed' }}</td>
+                                    <td>{{ $row->message ?: '-' }}</td>
+                                </tr>
+                            @empty
+                                <tr>
+                                    <td colspan="6" class="text-center text-muted">No callback attempts yet.</td>
                                 </tr>
                             @endforelse
                         </tbody>
@@ -198,7 +303,46 @@ API Settings
     <div class="col-12">
         <div class="card">
             <div class="card-header">
-                <h4 class="card-title mb-0">API Documents</h4>
+                <h4 class="card-title mb-0">API Request Logs</h4>
+                <p class="text-muted mb-0">Last 50 calls. The API key and secret are not stored in this log.</p>
+            </div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-bordered table-sm align-middle mb-0">
+                        <thead>
+                            <tr>
+                                <th>Time</th>
+                                <th>Endpoint</th>
+                                <th>IP</th>
+                                <th>Result</th>
+                                <th>Message</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @forelse(($requestLogs ?? []) as $log)
+                                <tr>
+                                    <td>{{ $log->created_at ? \Carbon\Carbon::parse($log->created_at)->format('d-m-Y h:i A') : '-' }}</td>
+                                    <td>{{ $log->endpoint }}</td>
+                                    <td>{{ $log->ip_address }}</td>
+                                    <td>{{ $log->result }}</td>
+                                    <td>{{ $log->message }}</td>
+                                </tr>
+                            @empty
+                                <tr>
+                                    <td colspan="5" class="text-center text-muted">No API requests yet.</td>
+                                </tr>
+                            @endforelse
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header">
+                <h4 class="card-title mb-0">API Documentation</h4>
             </div>
             <div class="card-body">
                 <p class="mb-3"><strong>Base URL:</strong> <code>{{ $baseUrl }}</code> &nbsp; <strong>Method:</strong> GET</p>
@@ -324,7 +468,53 @@ API Settings
                     <li><code>service_id</code>: 1 = Mobile, 2 = DTH, 4 = Postpaid. Other bill operators use the <code>service_id</code> in the bill table below.</li>
                     <li>Bill Fetch does not debit the wallet. Bill Pay does. Bill Status uses your <code>request_order_id</code>.</li>
                     <li>Use <code>provider_id</code> from the operator tables below. Sample bill IDs in the URLs above are examples only.</li>
+                    <li>Add <code>api_secret</code> only after you generate one. Leave it out until then.</li>
+                    <li>Production API debits the wallet. Sandbox returns <code>"mode":"sandbox"</code> and does not debit.</li>
+                    <li>Disabled API returns <code>API is disabled</code>.</li>
+                    <li>Success, Failed and Refund callbacks use the same URL parameters. Refund keeps <code>status=Success</code>. The header <code>X-Webhook-Event</code> says success, failed, refund or pending.</li>
+                    <li>Pending callback is off until you tick it and save. Webhook secret is optional and is only the <code>X-Webhook-Secret</code> header.</li>
                 </ul>
+                <h5 class="mt-4 mb-2">Developer Tools</h5>
+                @php
+                    $devVersion = \App\Services\ApiPartnerDocs::version();
+                    $devErrors = \App\Services\ApiPartnerDocs::errors();
+                    $devSamples = \App\Services\ApiPartnerDocs::samples();
+                    $devCodes = \App\Services\ApiPartnerDocs::codes($baseUrl);
+                @endphp
+                <p class="mb-2"><strong>API Version:</strong> {{ $devVersion['name'] }}. Path <code>{{ $devVersion['path'] }}</code>. {{ $devVersion['note'] }}</p>
+                <a class="btn btn-outline-success" href="{{ route('apiSettingsPostman') }}">Download Postman Collection</a>
+                <p class="text-muted mt-2">The collection has an empty <code>api_key</code>. Paste your key in Postman. The file does not contain your live key or secret.</p>
+
+                <h6 class="mt-3">Sample JSON request</h6>
+                <p class="text-muted mb-1">Send these fields as the GET query. Do not POST this JSON body.</p>
+                <pre class="bg-light p-2 small">{{ json_encode($devSamples['request'], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) }}</pre>
+                <h6>Sample JSON response</h6>
+                <pre class="bg-light p-2 small">{{ json_encode($devSamples['recharge'], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) }}</pre>
+                <h6>Sample error</h6>
+                <pre class="bg-light p-2 small">{{ json_encode($devSamples['error'], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) }}</pre>
+                <p class="text-muted">Production JSON has no <code>mode</code> field. Sandbox adds <code>"mode":"sandbox"</code> and does not debit the wallet.</p>
+
+                <h6 class="mt-3">Error reference</h6>
+                <p class="text-muted">There is no numeric error code. Read <code>type</code> and <code>message</code>. The spellings below are the live strings.</p>
+                <div class="table-responsive mb-3">
+                    <table class="table table-bordered table-sm">
+                        <thead><tr><th>Message</th><th>When</th></tr></thead>
+                        <tbody>
+                            @foreach($devErrors as $err)
+                                <tr><td><code>{{ $err['message'] }}</code></td><td>{{ $err['when'] }}</td></tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+
+                @foreach($devCodes as $language => $code)
+                    <h6 class="mt-3">{{ $language }}</h6>
+                    <pre class="bg-light p-2 small mb-2" style="white-space:pre-wrap;">{{ $code }}</pre>
+                @endforeach
+                <p class="text-muted">Android guide: use OkHttp or HttpURLConnection with GET. Add <code>api_secret</code> only after you generate one. Use a new <code>request_order_id</code> every time. This is not the retailer app login API.</p>
+
+                <button type="button" class="btn btn-outline-primary mt-3" id="sandbox_test_btn">Test API (Sandbox sample)</button>
+                <pre id="sandbox_result" class="bg-light p-2 small mt-2 mb-0 d-none" style="white-space:pre-wrap;"></pre>
             </div>
         </div>
     </div>
@@ -405,7 +595,33 @@ API Settings
 
 @section('script')
 <script>
+    function postApiSetting(url, confirmText, onOk) {
+        if (confirmText && !confirm(confirmText)) {
+            return;
+        }
+        $.ajax({
+            url: url,
+            method: 'post',
+            data: { _token: '{{ csrf_token() }}' },
+            dataType: 'json'
+        }).done(function (res) {
+            if (res.type === 'success') {
+                onOk(res);
+            } else if (typeof Error_Msg === 'function') {
+                Error_Msg('Error', res.message || 'Request failed', 'error');
+            }
+        }).fail(function () {
+            if (typeof Error_Msg === 'function') {
+                Error_Msg('Error', 'Request failed', 'error');
+            }
+        });
+    }
+
     $('#generate_api_key_btn').on('click', function () {
+        var hasKey = $.trim($('#api_key').val()) !== '';
+        if (hasKey && !confirm('The old API key will stop working immediately. Continue?')) {
+            return;
+        }
         var $btn = $(this);
         $btn.prop('disabled', true).text('Generating...');
         $.ajax({
@@ -432,8 +648,61 @@ API Settings
                 }
             },
             complete: function () {
-                $btn.prop('disabled', false).text('Generate Key');
+                $btn.prop('disabled', false).text('Regenerate API Key');
             }
+        });
+    });
+
+    $('#generate_api_secret_btn').on('click', function () {
+        postApiSetting('{{ route('apiSettingsGenerateSecret') }}', 'A new API secret will replace the old one. Continue?', function (res) {
+            $('#api_secret_once').removeClass('d-none').text(res.message + ' Secret: ' + res.api_secret);
+        });
+    });
+
+    $('#clear_api_secret_btn').on('click', function () {
+        postApiSetting('{{ route('apiSettingsClearSecret') }}', 'API calls will work with the key alone again. Continue?', function () {
+            window.location.reload();
+        });
+    });
+
+    $('#generate_webhook_secret_btn').on('click', function () {
+        postApiSetting('{{ route('apiSettingsWebhookSecret') }}', 'A new webhook secret will replace the old one. Continue?', function (res) {
+            $('#webhook_secret_once').removeClass('d-none').text(res.message + ' Secret: ' + res.webhook_secret);
+        });
+    });
+
+    $('#clear_webhook_secret_btn').on('click', function () {
+        postApiSetting('{{ route('apiSettingsClearWebhookSecret') }}', 'Callbacks will continue without the secret header. Continue?', function () {
+            window.location.reload();
+        });
+    });
+
+    $('#test_webhook_btn').on('click', function () {
+        postApiSetting('{{ route('apiSettingsTestWebhook') }}', 'A test callback will be sent to your saved URL. The wallet will not change. Continue?', function (res) {
+            if (typeof Error_Msg === 'function') {
+                Error_Msg('Webhook', res.message, 'success');
+            }
+        });
+    });
+
+    $(document).on('click', '.btn-retry-callback', function () {
+        var id = $(this).data('id');
+        if (!confirm('Resend this callback only? No recharge will be sent and the wallet will not change.')) {
+            return;
+        }
+        $.post('{{ route('apiSettingsRetryCallback') }}', {_token: '{{ csrf_token() }}', id: id}, function (res) {
+            if (typeof Error_Msg === 'function') {
+                Error_Msg('Callback', res.message || 'Done', res.type === 'error' ? 'error' : 'success');
+            }
+            if (res.type === 'success') {
+                window.location.reload();
+            }
+        });
+    });
+
+    $('#sandbox_test_btn').on('click', function () {
+        postApiSetting('{{ route('apiSettingsSandboxTest') }}', '', function (res) {
+            $('#sandbox_result').removeClass('d-none').text(JSON.stringify(res, null, 2));
         });
     });
 </script>

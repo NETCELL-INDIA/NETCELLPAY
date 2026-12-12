@@ -18,6 +18,38 @@
 <div class="row">
     <div class="col-lg-12">
         <div class="card">
+            <div class="card-header"><h4 class="card-title mb-0">Create Support Ticket</h4></div>
+            <div class="card-body">
+                <p class="text-muted">This creates a ticket only. It does not refund, debit, or send a second recharge. A successful recharge complaint stays on the recharge screen.</p>
+                <div class="row gy-3">
+                    <div class="col-lg-4">
+                        <label class="form-label">Type</label>
+                        <select class="form-select" id="ticket_kind">
+                            <option value="pending_recharge">Pending Recharge Complaint</option>
+                            <option value="refund">Refund Complaint</option>
+                            <option value="dispute">Transaction Dispute</option>
+                            <option value="api_support">API Technical Support</option>
+                        </select>
+                    </div>
+                    <div class="col-lg-4" id="ticket_report_wrap">
+                        <label class="form-label">Transaction ID</label>
+                        <input type="text" class="form-control" id="ticket_report_id" inputmode="numeric" placeholder="Report ID from the transaction">
+                    </div>
+                    <div class="col-lg-12">
+                        <label class="form-label">Message</label>
+                        <textarea class="form-control" id="ticket_message" maxlength="1000" rows="3"></textarea>
+                    </div>
+                    <div class="col-lg-3">
+                        <button type="button" class="btn btn-primary" id="ticket_submit_btn" onclick="submitSupportTicket()">Create ticket</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+<div class="row">
+    <div class="col-lg-12">
+        <div class="card">
             <div class="card-header align-items-center d-flex">
                 <h4 class="card-title mb-0 flex-grow-1">Filter</h4>
                 <div class="flex-shrink-0">
@@ -89,10 +121,99 @@
     </div><!-- /.modal-dialog -->
 </div><!-- /.modal -->
 
+<div id="ticketChatModal" class="modal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="ticket_chat_title">Support Chat</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <div id="ticket_chat_status" class="mb-2"></div>
+                <div id="ticket_chat_messages" style="max-height:280px;overflow:auto"></div>
+                <textarea class="form-control mt-2" id="ticket_chat_body" maxlength="1000" rows="2" placeholder="Reply"></textarea>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-primary" onclick="sendTicketReply()">Send</button>
+            </div>
+        </div>
+    </div>
+</div>
+
 @endsection
 @section('script')
 <script>
     fetchAll(1,50);
+    var openChatId = 0;
+    $('#ticket_kind').on('change', function() {
+        $('#ticket_report_wrap').toggle($(this).val() !== 'api_support');
+    });
+    function submitSupportTicket() {
+        $('#ticket_submit_btn').prop('disabled', true);
+        $.ajax({
+            url: '{{ route('supportTicketStore') }}',
+            method: 'post',
+            dataType: 'json',
+            data: {
+                kind: $('#ticket_kind').val(),
+                report_id: $('#ticket_report_id').val(),
+                message: $('#ticket_message').val(),
+                _token: '{{ csrf_token() }}'
+            },
+            success: function(res) {
+                $('#ticket_submit_btn').prop('disabled', false);
+                if (res.type === 'success') {
+                    $('#ticket_message').val('');
+                    fetchAll(1, 50);
+                }
+                alert(res.message || 'Unable to create the ticket.');
+            },
+            error: function() {
+                $('#ticket_submit_btn').prop('disabled', false);
+                alert('Unable to create the ticket.');
+            }
+        });
+    }
+    function openTicketChat(id) {
+        openChatId = id;
+        $.ajax({
+            url: '{{ route('supportTicketThread') }}',
+            method: 'post',
+            dataType: 'json',
+            data: {complaint_id: id, _token: '{{ csrf_token() }}'},
+            success: function(res) {
+                if (res.type !== 'success') {
+                    alert(res.message || 'Ticket not found.');
+                    return;
+                }
+                $('#ticket_chat_title').text(res.request_id + ' - ' + res.status);
+                $('#ticket_chat_status').text('Ticket status: ' + res.status);
+                var html = '';
+                $.each(res.messages || [], function(_, row) {
+                    html += '<div class="border rounded p-2 mb-2"><strong>' + $('<div>').text(row.sender_role || '').html() + '</strong><div>' + $('<div>').text(row.body || '').html() + '</div></div>';
+                });
+                $('#ticket_chat_messages').html(html || '<div class="text-muted">No messages.</div>');
+                $('#ticketChatModal').modal('show');
+            }
+        });
+    }
+    function sendTicketReply() {
+        if (!openChatId) return;
+        $.ajax({
+            url: '{{ route('supportTicketReply') }}',
+            method: 'post',
+            dataType: 'json',
+            data: {complaint_id: openChatId, message: $('#ticket_chat_body').val(), _token: '{{ csrf_token() }}'},
+            success: function(res) {
+                if (res.type === 'success') {
+                    $('#ticket_chat_body').val('');
+                    openTicketChat(openChatId);
+                } else {
+                    alert(res.message || 'Reply was not saved.');
+                }
+            }
+        });
+    }
     function fetchAllSearch() {
         var from_date = $("#from_date").val();
         var to_date = $("#to_date").val();

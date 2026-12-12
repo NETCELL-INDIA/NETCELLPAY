@@ -151,6 +151,10 @@ class AuthController extends Controller
                             
                         }
                     }else{
+                        $twoFactor = \App\Services\AccountSecurity::loginBlock($user, $post);
+                        if ($twoFactor !== null) {
+                            return response()->json($twoFactor);
+                        }
                         $data['type'] = 'success';
                         $data['message'] = "Login Sucessfuly";
                         ////
@@ -219,6 +223,10 @@ class AuthController extends Controller
 
                 if($user->status==1){
                     if($this->verifyUserLoginOtp($post->otp, $user)){
+                        $twoFactor = \App\Services\AccountSecurity::loginBlock($user, $post);
+                        if ($twoFactor !== null) {
+                            return response()->json($twoFactor);
+                        }
                         $data['type'] = 'success';
                         $data['message'] = "Login Sucessfuly";
                         ////

@@ -1268,6 +1268,188 @@ class helpers
         return in_array($host, $bad, true);
     }
 
+    public static function ensurePartnerWebhookColumns(): void
+    {
+        static $ready = false;
+        if ($ready) {
+            return;
+        }
+        try {
+            if (Schema::hasTable('users') && ! Schema::hasColumn('users', 'webhook_secret')) {
+                DB::statement('ALTER TABLE `users` ADD COLUMN `webhook_secret` TEXT NULL');
+            }
+            if (Schema::hasTable('users') && ! Schema::hasColumn('users', 'callback_send_pending')) {
+                DB::statement('ALTER TABLE `users` ADD COLUMN `callback_send_pending` TINYINT NOT NULL DEFAULT 0');
+            }
+            if (! Schema::hasTable('callback_deliveries')) {
+                Schema::create('callback_deliveries', function ($table) {
+                    $table->id();
+                    $table->unsignedBigInteger('user_id')->index();
+                    $table->unsignedBigInteger('report_id')->nullable()->index();
+                    $table->string('order_id', 80)->nullable();
+                    $table->string('event', 20);
+                    $table->unsignedSmallInteger('http_code')->default(0);
+                    $table->unsignedTinyInteger('delivered')->default(0);
+                    $table->string('message', 160)->nullable();
+                    $table->timestamp('created_at')->nullable()->index();
+                });
+            }
+            $ready = true;
+        } catch (\Throwable $e) {
+        }
+    }
+
+    public static function callbackEventName($report): string
+    {
+        $type = (string) ($report->transaction_type ?? '');
+        $status = (string) ($report->status ?? '');
+        if (strcasecmp($type, 'Refund') === 0) {
+            return 'refund';
+        }
+        if (in_array($status, self::rechargePendingStatuses(), true)) {
+            return 'pending';
+        }
+        if (in_array(strtolower($status), ['failed', 'failure', 'fail'], true)) {
+            return 'failed';
+        }
+        if (strcasecmp($status, 'Success') === 0) {
+            return 'success';
+        }
+
+        return 'status';
+    }
+
+    public static function callbackRequestHeaders(int $userId, string $event): array
+    {
+        $event = preg_replace('/[^a-z]/', '', strtolower($event)) ?: 'status';
+        $secret = '';
+        try {
+            self::ensurePartnerWebhookColumns();
+            if ($userId > 0 && Schema::hasColumn('users', 'webhook_secret')) {
+                $secret = self::decryptWebhookSecret(DB::table('users')->where('id', $userId)->value('webhook_secret'));
+            }
+        } catch (\Throwable $e) {
+        }
+        $headers = [];
+        if ($secret !== '' || in_array($event, ['pending', 'refund', 'test'], true)) {
+            $headers[] = 'X-Webhook-Event: '.$event;
+        }
+        if ($secret !== '') {
+            $headers[] = 'X-Webhook-Secret: '.$secret;
+        }
+
+        return $headers;
+    }
+
+    public static function decryptWebhookSecret($stored): string
+    {
+        $stored = trim((string) $stored);
+        if ($stored === '') {
+            return '';
+        }
+        try {
+            $plain = \Illuminate\Support\Facades\Crypt::decryptString($stored);
+        } catch (\Throwable $e) {
+            return '';
+        }
+        $plain = trim((string) $plain);
+
+        return preg_match('/^[A-Za-z0-9]{24,80}$/', $plain) ? $plain : '';
+    }
+
+    public static function sendPartnerTestCallback(object $user): array
+    {
+        self::ensurePartnerWebhookColumns();
+        $base = trim((string) ($user->callback_url ?? ''));
+        if ($base === '' || ! filter_var($base, FILTER_VALIDATE_URL) || self::isUnusableCallbackUrl($base)) {
+            return ['ok' => false, 'message' => 'Save a real callback URL first. The test was not sent.'];
+        }
+        $before = (string) DB::table('users')->where('id', $user->id)->value('wallet_balance');
+        $query = http_build_query([
+            'request_order_id' => 'TEST-WEBHOOK',
+            'status' => 'Success',
+            'amount' => '1.00',
+            'order_id' => 'TEST-WEBHOOK',
+            'operator_id' => 'TEST',
+            'state_id' => '',
+            'state_name' => '',
+            'balance' => round((float) ($user->wallet_balance ?? 0), 2),
+        ]);
+        $url = $base.(str_contains($base, '?') ? '&' : '?').$query;
+        $headers = self::callbackRequestHeaders((int) $user->id, 'test');
+        $headers[] = 'X-Webhook-Test: 1';
+        $result = self::curl($url, 'GET', '', $headers, 'yes', 'USER_RECHARGE_CALLBACK', 'TEST-WEBHOOK', true);
+        $code = (int) ($result['code'] ?? 0);
+        $err = trim((string) ($result['error'] ?? ''));
+        $delivered = $err === '' && $code >= 200 && $code < 300;
+        self::recordCallbackDelivery((int) $user->id, null, 'TEST-WEBHOOK', 'test', $code, $delivered, $delivered ? 'Test webhook delivered' : ($err !== '' ? $err : 'HTTP '.$code));
+        $after = (string) DB::table('users')->where('id', $user->id)->value('wallet_balance');
+
+        return [
+            'ok' => $delivered,
+            'message' => $delivered
+                ? 'Test webhook delivered. Wallet was not changed.'
+                : 'Test webhook was not accepted. Wallet was not changed.',
+            'http_code' => $code,
+            'wallet_same' => $before === $after,
+        ];
+    }
+
+    public static function recordCallbackDelivery(int $userId, ?int $reportId, string $orderId, string $event, int $httpCode, bool $delivered, string $message): void
+    {
+        try {
+            self::ensurePartnerWebhookColumns();
+            if ($userId <= 0 || ! Schema::hasTable('callback_deliveries')) {
+                return;
+            }
+            DB::table('callback_deliveries')->insert([
+                'user_id' => $userId,
+                'report_id' => $reportId,
+                'order_id' => mb_substr($orderId, 0, 80),
+                'event' => mb_substr($event, 0, 20),
+                'http_code' => max(0, min(65535, $httpCode)),
+                'delivered' => $delivered ? 1 : 0,
+                'message' => mb_substr(str_replace(["\r", "\n"], ' ', $message), 0, 160),
+                'created_at' => Carbon::now(),
+            ]);
+        } catch (\Throwable $e) {
+        }
+    }
+
+    public static function callbackEventDelivered(int $reportId, string $event): bool
+    {
+        try {
+            if ($reportId <= 0 || ! Schema::hasTable('callback_deliveries')) {
+                return false;
+            }
+
+            return DB::table('callback_deliveries')
+                ->where('report_id', $reportId)
+                ->where('event', $event)
+                ->where('delivered', 1)
+                ->exists();
+        } catch (\Throwable $e) {
+            return false;
+        }
+    }
+
+    public static function redactLoggedHeaders($header): string
+    {
+        $lines = is_array($header) ? $header : [(string) $header];
+        $safe = [];
+        foreach ($lines as $line) {
+            $line = (string) $line;
+            if (preg_match('/^(authorization|x-webhook-secret|x-api-key|api-key|token|password|pin)\s*:/i', $line)) {
+                $name = strstr($line, ':', true);
+                $safe[] = ($name !== false ? $name : 'header').': ***';
+            } else {
+                $safe[] = $line;
+            }
+        }
+
+        return json_encode($safe);
+    }
+
     public static function sendApiPartnerRechargeCallback($report, bool $force = false): bool
     {
         if (is_numeric($report) || is_string($report)) {
@@ -1279,15 +1461,29 @@ class helpers
         if (! self::isApiPartnerPath($report->path ?? '')) {
             return false;
         }
-        if (in_array((string) $report->status, self::rechargePendingStatuses(), true)) {
-            return false;
+        $event = self::callbackEventName($report);
+        self::ensurePartnerWebhookColumns();
+        $userColumns = ['id', 'callback_url', 'wallet_balance'];
+        if (Schema::hasColumn('users', 'callback_send_pending')) {
+            $userColumns[] = 'callback_send_pending';
         }
-        if ((int) ($report->callback_status ?? 0) === 1 && ! $force) {
+        if (Schema::hasColumn('users', 'webhook_secret')) {
+            $userColumns[] = 'webhook_secret';
+        }
+        $user = DB::table('users')->where('id', $report->user_id)->first($userColumns);
+        if ($event === 'pending') {
+            $pendingOn = $user && (int) ($user->callback_send_pending ?? 0) === 1;
+            if (! $pendingOn) {
+                return false;
+            }
+            if (! $force && self::callbackEventDelivered((int) $report->id, 'pending')) {
+                return false;
+            }
+        } elseif ((int) ($report->callback_status ?? 0) === 1 && ! $force) {
             return false;
         }
 
-        $user = DB::table('users')->where('id', $report->user_id)->first(['callback_url', 'wallet_balance']);
-        $base = trim((string) ($user->callback_url ?? ''));
+        $base = $user ? trim((string) ($user->callback_url ?? '')) : '';
         if ($user === null || $base === '' || ! filter_var($base, FILTER_VALIDATE_URL) || self::isUnusableCallbackUrl($base)) {
             $reason = ($user === null || $base === '')
                 ? 'Partner callback URL missing'
@@ -1326,7 +1522,8 @@ class helpers
         ]);
         $sep = str_contains($base, '?') ? '&' : '?';
         $url = $base.$sep.$query;
-        $result = self::curl($url, 'GET', '', [], 'yes', 'USER_RECHARGE_CALLBACK', (string) ($report->order_id ?? $report->id), true);
+        $headers = self::callbackRequestHeaders((int) ($user->id ?? $report->user_id), $event);
+        $result = self::curl($url, 'GET', '', $headers, 'yes', 'USER_RECHARGE_CALLBACK', (string) ($report->order_id ?? $report->id), true);
 
         $respBody = $result['response'] ?? null;
         $respErr = trim((string) ($result['error'] ?? ''));
@@ -1340,13 +1537,26 @@ class helpers
             $storedResp = is_string($respBody) ? $respBody : json_encode($respBody);
         }
 
+        self::recordCallbackDelivery(
+            (int) ($user->id ?? $report->user_id),
+            (int) $report->id,
+            (string) ($report->order_id ?? ''),
+            $event,
+            $respCode,
+            $delivered,
+            $delivered ? 'Delivered' : ($respErr !== '' ? $respErr : 'HTTP '.$respCode)
+        );
+
         // Mark sent only when delivery reached the host; leave 0 on DNS/network so cron/resend can retry after URL fix.
-        try {
-            DB::table('reports')->where('id', $report->id)->update([
-                'callback_status' => $delivered ? 1 : 0,
-                'updated_at' => Carbon::now(),
-            ]);
-        } catch (\Throwable $e) {
+        // Pending stays unmarked so the later Success or Failed callback can still be sent.
+        if ($event !== 'pending') {
+            try {
+                DB::table('reports')->where('id', $report->id)->update([
+                    'callback_status' => $delivered ? 1 : 0,
+                    'updated_at' => Carbon::now(),
+                ]);
+            } catch (\Throwable $e) {
+            }
         }
 
         try {
@@ -1675,6 +1885,7 @@ class helpers
 
                 try {
                     DB::table('login_histories')->insert($row);
+                    \App\Services\AccountSecurity::noteIpChange($userId, $ip);
                 } catch (\Throwable $e) {
                 }
             }
@@ -3759,7 +3970,7 @@ class helpers
 
                     "txnid" => $txnid,
 
-                    "header" => json_encode($header),
+                    "header" => self::redactLoggedHeaders($header),
 
                     "request" => (function () use ($parameters, $url, $method) {
                         if (is_string($parameters) || $parameters === null || $parameters === '') {
@@ -4737,6 +4948,67 @@ if (! function_exists('user_company')) {
 
         $company = \Illuminate\Support\Facades\DB::table('companies')->where('status', '1')->first();
         return $company;
+    }
+}
+
+if (! function_exists('report_period_balances')) {
+    /**
+     * Wallet at the start and end of a report date range.
+     * Opening is the first row's opening balance. If the day has no rows,
+     * it is the last closing balance before that day.
+     *
+     * @return array{opening:float,closing:float}
+     */
+    function report_period_balances(int $userId, string $fromDt, string $toDt, string $table = 'reports'): array
+    {
+        $allowed = ['reports', 'backup_reports'];
+        if (! in_array($table, $allowed, true)) {
+            $table = 'reports';
+        }
+
+        $first = \Illuminate\Support\Facades\DB::table($table)
+            ->where('user_id', $userId)
+            ->whereBetween('created_at', [$fromDt, $toDt])
+            ->orderBy('id')
+            ->first(['opening_balance', 'closing_balance']);
+
+        if ($first) {
+            $lastClose = \Illuminate\Support\Facades\DB::table($table)
+                ->where('user_id', $userId)
+                ->whereBetween('created_at', [$fromDt, $toDt])
+                ->orderByDesc('id')
+                ->value('closing_balance');
+
+            return [
+                'opening' => (float) $first->opening_balance,
+                'closing' => (float) ($lastClose ?? $first->closing_balance),
+            ];
+        }
+
+        $before = \Illuminate\Support\Facades\DB::table($table)
+            ->where('user_id', $userId)
+            ->where('created_at', '<', $fromDt)
+            ->orderByDesc('id')
+            ->value('closing_balance');
+
+        if ($before !== null) {
+            return ['opening' => (float) $before, 'closing' => (float) $before];
+        }
+
+        $wallet = (float) \Illuminate\Support\Facades\DB::table('users')->where('id', $userId)->value('wallet_balance');
+
+        return ['opening' => $wallet, 'closing' => $wallet];
+    }
+}
+
+if (! function_exists('report_opening_banner')) {
+    function report_opening_banner(int $userId, string $fromDt, string $toDt, string $table = 'reports'): string
+    {
+        $balances = report_period_balances($userId, $fromDt, $toDt, $table);
+        $open = number_format($balances['opening'], 2);
+        $close = number_format($balances['closing'], 2);
+
+        return '<div class="alert alert-light border py-2 mb-3"><strong>Opening balance:</strong> ₹ '.$open.' &nbsp;&nbsp; <strong>Closing balance:</strong> ₹ '.$close.'</div>';
     }
 }
 

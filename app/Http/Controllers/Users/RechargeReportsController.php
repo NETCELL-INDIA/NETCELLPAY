@@ -3,18 +3,36 @@
 namespace App\Http\Controllers\Users;
 
 use App\Http\Controllers\Controller;
+use App\Services\PendingRechargeStatusService;
 use Illuminate\Http\Request;
 use Redirect;
 use Validator;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Session;
 use Illuminate\Support\Str;
 class RechargeReportsController extends Controller
 {
     public function index(Request $post)
     {
-        return view('users.user-reports.recharge-report');
+        return view('users.user-reports.recharge-report', [
+            'title' => 'Recharge History',
+            'lockedService' => 0,
+        ]);
+    }
+
+    public function dthIndex()
+    {
+        return view('users.user-reports.recharge-report', [
+            'title' => 'DTH History',
+            'lockedService' => 2,
+        ]);
+    }
+
+    public function hub()
+    {
+        return view('users.user-reports.transactions');
     }
 
     public function fetchAll(Request $post)
@@ -83,6 +101,7 @@ class RechargeReportsController extends Controller
         if($post->req_order_id != ""){
             $query->where('request_order_id', $post->req_order_id);
         }
+        $this->applyHistoryFilters($query, $post);
         $start= ($page-1) * $limit;
         $total_row = $query ->orderBy('id', 'DESC')->get();
         $total_row_count = $total_row->count();
@@ -115,7 +134,7 @@ class RechargeReportsController extends Controller
             }
         } catch (\Throwable $e) {
         }
-        $output = '';
+        $output = report_opening_banner((int) Session::get('user_id'), $from_date, $to_date, $table);
 		if ($list->count() > 0) {
 			$output .= '<div class="table-responsive">';
             $output .= '<div class="row">
@@ -147,6 +166,8 @@ class RechargeReportsController extends Controller
                 <th>Total Amount</th>
                 <th>Amount</th>
                 <th>Commission/Surcharge</th>
+                <th>Opening</th>
+                <th>Closing</th>
                 <th>Action</th>
               </tr>
             </thead>
@@ -160,6 +181,10 @@ class RechargeReportsController extends Controller
                 }
                 if (in_array($list->transaction_type ?? '', ['Recharge', 'Bill Pay'], true)) {
                     $action .= '<div class="mt-1"><a class="btn btn-sm btn-outline-primary" href="'.e(url('users/user-reports/recharge-receipt/'.$list->id)).'">PDF</a></div>';
+                }
+                $action .= '<div class="mt-1"><button type="button" class="btn btn-sm btn-outline-dark btn-api-log" data-id="'.e($list->id).'">API log</button></div>';
+                if (in_array((string) $list->status, ['Pending', 'Under Process', 'Under Proces', 'Processing'], true)) {
+                    $action .= '<div class="mt-1"><button type="button" class="btn btn-sm btn-outline-warning btn-status-check" data-id="'.e($list->id).'">Check status</button></div>';
                 }
                 if (($list->transaction_type ?? '') === 'Recharge' && $list->status === 'Success') {
                     if (isset($w2rStatus[$list->id])) {
@@ -198,7 +223,9 @@ class RechargeReportsController extends Controller
                 </td>
                 <td style="font-size: 18px;"> ₹ ' . $list->total_amount . '</td> 
                 <td style="font-size: 18px;"> ₹ ' . ($reportRow->amount ?? $list->amount) . '</td> 
-                <td style="font-size: 18px;"> ₹ ' . $list->commission . '</td> 
+                <td style="font-size: 18px;"> ₹ ' . $list->commission . '</td>
+                <td> ₹ ' . number_format((float) ($list->opening_balance ?? 0), 2) . '</td>
+                <td> ₹ ' . number_format((float) ($list->closing_balance ?? 0), 2) . '</td>
                 <td>
                 ' . $action .'
                 </td>
@@ -272,13 +299,18 @@ class RechargeReportsController extends Controller
         if (trim((string) $post->get('number')) !== '') {
             $query->where('number', trim((string) $post->get('number')));
         }
+        $this->applyHistoryFilters($query, $post);
 
         $rows = $query->orderByDesc('id')->limit(4000)->get([
             'created_at', 'number', 'request_order_id', 'order_id', 'operator_id',
             'status', 'total_amount', 'amount', 'commission', 'transaction_type',
+            'opening_balance', 'closing_balance',
         ]);
 
-        $csv = "date,number,request_order_id,order_id,operator_id,status,total_amount,amount,commission,type\n";
+        $period = report_period_balances((int) $user->id, $from.' 00:00:00', $to.' 23:59:59', $table);
+        $csv = "opening_balance,".number_format($period['opening'], 2, '.', '')."\n";
+        $csv .= "closing_balance,".number_format($period['closing'], 2, '.', '')."\n";
+        $csv .= "date,number,request_order_id,order_id,operator_id,status,total_amount,amount,commission,opening,closing,type\n";
         foreach ($rows as $row) {
             $line = [
                 (string) $row->created_at,
@@ -290,6 +322,8 @@ class RechargeReportsController extends Controller
                 (string) $row->total_amount,
                 (string) $row->amount,
                 (string) $row->commission,
+                number_format((float) $row->opening_balance, 2, '.', ''),
+                number_format((float) $row->closing_balance, 2, '.', ''),
                 (string) $row->transaction_type,
             ];
             $csv .= implode(',', array_map(function ($value) {
@@ -302,9 +336,196 @@ class RechargeReportsController extends Controller
             }, $line))."\n";
         }
 
+        if ((string) $post->get('format') === 'xls') {
+            return $this->excelResponse($rows, $period, 'recharge-report-'.$from.'-to-'.$to.'.xls', [
+                'date', 'number', 'request_order_id', 'order_id', 'operator_id', 'status', 'total_amount', 'amount', 'commission', 'opening', 'closing', 'type',
+            ], function ($row) {
+                return [
+                    (string) $row->created_at,
+                    (string) $row->number,
+                    (string) $row->request_order_id,
+                    (string) $row->order_id,
+                    (string) $row->operator_id,
+                    (string) $row->status,
+                    (string) $row->total_amount,
+                    (string) $row->amount,
+                    (string) $row->commission,
+                    number_format((float) $row->opening_balance, 2, '.', ''),
+                    number_format((float) $row->closing_balance, 2, '.', ''),
+                    (string) $row->transaction_type,
+                ];
+            });
+        }
+
         return response($csv, 200, [
             'Content-Type' => 'text/csv',
             'Content-Disposition' => 'attachment; filename="recharge-report-'.$from.'-to-'.$to.'.csv"',
+        ]);
+    }
+
+    public function statusCheck(Request $post)
+    {
+        $user = $this->sessionUser();
+        if (! $user) {
+            return response()->json(['type' => 'error', 'message' => 'Login required']);
+        }
+        $id = (int) $post->input('id');
+        $report = DB::table('reports')->where('id', $id)->where('user_id', $user->id)->first();
+        if (! $report || ! in_array((string) $report->transaction_type, ['Recharge', 'Bill Pay'], true)) {
+            return response()->json(['type' => 'error', 'message' => 'Transaction not found']);
+        }
+        $pending = ['Pending', 'Under Process', 'Under Proces', 'Processing'];
+        if (! in_array((string) $report->status, $pending, true)) {
+            return response()->json([
+                'type' => 'success',
+                'status' => (string) $report->status,
+                'operator_id' => (string) ($report->operator_id ?? ''),
+                'message' => 'Status is already '.$report->status.'. No second recharge was sent.',
+            ]);
+        }
+        if (! empty($report->status_checked_at)) {
+            try {
+                if (Carbon::parse($report->status_checked_at)->gt(Carbon::now()->subMinutes(3))) {
+                    return response()->json([
+                        'type' => 'success',
+                        'status' => (string) $report->status,
+                        'operator_id' => (string) ($report->operator_id ?? ''),
+                        'message' => 'Status was checked in the last 3 minutes. No second recharge was sent.',
+                    ]);
+                }
+            } catch (\Throwable $e) {
+            }
+        }
+        try {
+            $result = PendingRechargeStatusService::checkOne($id);
+        } catch (\Throwable $e) {
+            return response()->json([
+                'type' => 'error',
+                'status' => (string) $report->status,
+                'message' => 'Status check did not finish. The recharge was left pending.',
+            ]);
+        }
+        $fresh = DB::table('reports')->where('id', $id)->where('user_id', $user->id)->first(['status', 'operator_id']);
+
+        return response()->json([
+            'type' => 'success',
+            'status' => (string) ($fresh->status ?? $report->status),
+            'operator_id' => (string) ($fresh->operator_id ?? ''),
+            'message' => trim((string) ($result['message'] ?? 'Status checked')).' No second recharge was sent.',
+        ]);
+    }
+
+    public function apiLog(Request $post)
+    {
+        $user = $this->sessionUser();
+        if (! $user) {
+            return response()->json(['type' => 'error', 'message' => 'Login required']);
+        }
+        $report = DB::table('reports')->where('id', (int) $post->input('id'))->where('user_id', $user->id)->first();
+        if (! $report) {
+            return response()->json(['type' => 'error', 'message' => 'Transaction not found']);
+        }
+        $logs = [];
+        try {
+            if (Schema::hasTable('apilogs')) {
+                $keys = array_values(array_unique(array_filter([
+                    (string) ($report->order_id ?? ''),
+                    (string) $report->id,
+                    (string) ($report->request_order_id ?? ''),
+                ], function ($value) {
+                    return $value !== '' && $value !== 'none';
+                })));
+                if ($keys !== []) {
+                    $rows = DB::table('apilogs')
+                        ->whereIn('txnid', $keys)
+                        ->whereIn('modal', ['Recharge', 'Bill Pay', 'Bill Payment', 'REHIT', 'RESEND', 'StatusCheck'])
+                        ->orderByDesc('id')
+                        ->limit(8)
+                        ->get(['created_at', 'modal', 'txnid', 'url', 'request', 'response']);
+                    foreach ($rows as $row) {
+                        $logs[] = [
+                            'time' => (string) ($row->created_at ?? ''),
+                            'type' => (string) ($row->modal ?? ''),
+                            'transaction_id' => (string) ($row->txnid ?? ''),
+                            'request' => $this->redactLog((string) ($row->url ?? '')."\n".(string) ($row->request ?? '')),
+                            'response' => $this->redactLog((string) ($row->response ?? '')),
+                        ];
+                    }
+                }
+            }
+        } catch (\Throwable $e) {
+            $logs = [];
+        }
+
+        return response()->json([
+            'type' => 'success',
+            'order_id' => (string) ($report->order_id ?? ''),
+            'operator_id' => (string) ($report->operator_id ?? ''),
+            'logs' => $logs,
+            'message' => $logs === [] ? 'No API request or response is stored for this transaction.' : 'API log loaded.',
+        ]);
+    }
+
+    private function sessionUser(): ?object
+    {
+        return DB::table('users')
+            ->where('id', Session::get('user_id'))
+            ->where('login_key', Session::get('login_key'))
+            ->whereNotIn('role_id', [1, 2])
+            ->first(['id', 'role_id']);
+    }
+
+    private function applyHistoryFilters($query, Request $post): void
+    {
+        $status = (string) $post->input('status', '');
+        if (in_array($status, ['Success', 'Failed', 'Pending'], true)) {
+            $query->where('status', $status);
+        }
+        $service = (int) $post->input('service_id', 0);
+        if (in_array($service, [1, 2], true)) {
+            $query->where('service_id', $service);
+        }
+        $operator = trim((string) $post->input('operator_id', ''));
+        if ($operator !== '' && preg_match('/^[A-Za-z0-9._-]{1,40}$/', $operator)) {
+            $query->where('operator_id', $operator);
+        }
+    }
+
+    private function redactLog(string $text): string
+    {
+        $text = preg_replace('/([?&](?:api[_-]?key|apikey|token|password|pin|secret|authorization)=)[^&\s]*/i', '$1***', $text) ?? $text;
+        $text = preg_replace('/"(?:api[_-]?key|apikey|token|password|pin|secret|authorization)"\s*:\s*"[^"]*"/i', '"secret":"***"', $text) ?? $text;
+        $text = str_replace(["\r"], '', $text);
+
+        return mb_substr($text, 0, 4000);
+    }
+
+    private function excelResponse($rows, array $period, string $filename, array $head, callable $line)
+    {
+        $html = '<html><head><meta charset="UTF-8"></head><body><table border="1">';
+        $html .= '<tr><td>Opening balance</td><td>'.e(number_format($period['opening'], 2, '.', '')).'</td></tr>';
+        $html .= '<tr><td>Closing balance</td><td>'.e(number_format($period['closing'], 2, '.', '')).'</td></tr>';
+        $html .= '<tr>';
+        foreach ($head as $name) {
+            $html .= '<th>'.e($name).'</th>';
+        }
+        $html .= '</tr>';
+        foreach ($rows as $row) {
+            $html .= '<tr>';
+            foreach ($line($row) as $value) {
+                $value = str_replace(["\r", "\n"], ' ', (string) $value);
+                if ($value !== '' && in_array($value[0], ['=', '+', '-', '@'], true)) {
+                    $value = "'".$value;
+                }
+                $html .= '<td>'.e($value).'</td>';
+            }
+            $html .= '</tr>';
+        }
+        $html .= '</table></body></html>';
+
+        return response($html, 200, [
+            'Content-Type' => 'application/vnd.ms-excel; charset=UTF-8',
+            'Content-Disposition' => 'attachment; filename="'.$filename.'"',
         ]);
     }
 

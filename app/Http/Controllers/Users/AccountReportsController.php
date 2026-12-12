@@ -97,7 +97,7 @@ class AccountReportsController extends Controller
         ->offset($start)->limit($limit)->get();
         //echo "<pre>";print_r($list);die;
         $list_count = $list->count();
-        $output = '';
+        $output = report_opening_banner((int) Session::get('user_id'), $from_date, $to_date, $table);
 		if ($list->count() > 0) {
             $output .= '<div class="table-responsive">';
             $output .= '<div class="row">
@@ -231,8 +231,11 @@ class AccountReportsController extends Controller
 
         $filename = 'account-report-'.$from.'-to-'.$to.'.csv';
 
-        return response()->streamDownload(function () use ($query) {
+        return response()->streamDownload(function () use ($query, $userId, $from, $to, $table) {
             $out = fopen('php://output', 'w');
+            $period = report_period_balances($userId, $from.' 00:00:00', $to.' 23:59:59', $table);
+            fputcsv($out, ['Opening balance', number_format($period['opening'], 2, '.', ''), '', '', '', '', '', '']);
+            fputcsv($out, ['Closing balance', number_format($period['closing'], 2, '.', ''), '', '', '', '', '', '']);
             fputcsv($out, ['Date', 'Order Id', 'Type', 'Remark', 'Credit', 'Debit', 'Opening', 'Closing']);
             foreach ($query->orderByDesc('id')->limit(50000)->cursor() as $row) {
                 $amount = (float) $row->amount;

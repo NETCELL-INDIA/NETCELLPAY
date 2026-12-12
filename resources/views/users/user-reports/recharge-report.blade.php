@@ -1,5 +1,5 @@
 @extends('layouts.master')
-@section('title') Recharge Reports @endsection
+@section('title') {{ $title ?? 'Recharge History' }} @endsection
 @section('css')
 <!--datatable css-->
 <link href="https://cdn.datatables.net/1.11.5/css/dataTables.bootstrap5.min.css" rel="stylesheet" type="text/css" />
@@ -11,7 +11,7 @@
 @section('content')
 @component('components.breadcrumb')
 @slot('li_1') Reports @endslot
-@slot('title')Recharge Report @endslot
+@slot('title') {{ $title ?? 'Recharge History' }} @endslot
 @endcomponent
 <div class="alert alert-secondary py-2 mb-3">
     <strong>Recharge Report</strong> — operator, number, MRP, status. Credit / Debit / Fund wallet entries are in <a href="{{ URL::asset('users/user-reports/account-report') }}">Account Reports</a>.
@@ -71,6 +71,31 @@
                                 <input type="number" class="form-control" placeholder="Enter Number" name="number_text" value="" id="number_text">
                             </div>
                         </div>
+                        <div class="col-lg-2">
+                            <label class="form-label mb-0">Status</label>
+                            <select class="form-select" name="status" id="status">
+                                <option value="">All</option>
+                                <option value="Success">Success</option>
+                                <option value="Failed">Failed</option>
+                                <option value="Pending">Pending</option>
+                            </select>
+                        </div>
+                        @if((int) ($lockedService ?? 0) === 2)
+                            <input type="hidden" id="service_id" value="2">
+                        @else
+                        <div class="col-lg-2">
+                            <label class="form-label mb-0">Service</label>
+                            <select class="form-select" name="service_id" id="service_id">
+                                <option value="">All</option>
+                                <option value="1">Mobile</option>
+                                <option value="2">DTH</option>
+                            </select>
+                        </div>
+                        @endif
+                        <div class="col-lg-2">
+                            <label class="form-label mb-0">Operator Reference ID</label>
+                            <input type="text" class="form-control" name="operator_id" id="operator_id" maxlength="40" placeholder="Operator reference">
+                        </div>
                         <div class="col-lg-1">
                             <label class="form-label mb-0">Type </label>
                             <select class="form-select mb-3" name="tbl_type"  id="tbl_type">
@@ -82,7 +107,8 @@
                             <div>
                                 <label class="form-label mb-0"></label>
                                 <button type="button" id="search_btn" class="form-control btn btn-secondary bg-gradient waves-effect waves-light" onclick="fetchAll(1,10)">Search</button>
-                                <button type="button" class="form-control btn btn-outline-success mt-1" onclick="downloadRechargeCsv()">CSV</button>
+                                <button type="button" class="form-control btn btn-outline-success mt-1" onclick="downloadRechargeCsv('csv')">CSV</button>
+                                <button type="button" class="form-control btn btn-outline-success mt-1" onclick="downloadRechargeCsv('xls')">Excel</button>
                             </div>  
                         </div>
                     </div>                          
@@ -294,20 +320,41 @@
         </div>
     </div>
 
+    <div id="apiLogModal" class="modal" tabindex="-1" aria-hidden="true" style="display: none;">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">API Request and Response</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body" id="api_log_body"></div>
+            </div>
+        </div>
+    </div>
+
 @endsection
 @section('script')
 <script>
     fetchAll(1,10);
     $('#from_date, #to_date').on('change', function () { fetchAll(1,10); });
-    function downloadRechargeCsv() {
-        var q = new URLSearchParams({
+    function historyFilters() {
+        return {
             from_date: $('#from_date').val() || '',
             to_date: $('#to_date').val() || '',
             order_id: $('#order_id').val() || '',
             req_order_id: $('#req_order_id').val() || '',
             number: $('#number_text').val() || '',
+            status: $('#status').val() || '',
+            service_id: $('#service_id').val() || '',
+            operator_id: $('#operator_id').val() || '',
             tbl_type: $('#tbl_type').val() || '0'
-        });
+        };
+    }
+    function downloadRechargeCsv(format) {
+        var q = new URLSearchParams(historyFilters());
+        if (format === 'xls') {
+            q.set('format', 'xls');
+        }
         window.location = '{{ url('users/user-reports/recharge-report/download') }}?' + q.toString();
     }
 
@@ -380,7 +427,7 @@
         $.ajax({
             url: '{{ route('rechargeReportsList') }}',
             method: 'post',
-            data: {_token: '{{csrf_token()}}',from_date,to_date,order_id,req_order_id,number,page,limit},
+            data: Object.assign({_token: '{{csrf_token()}}', page: page, limit: limit}, historyFilters()),
             success: function(res) {
                 
                 $("#list_result").html(res);
@@ -503,6 +550,43 @@
             }
         });
     }
+
+    $(document).on('click', '.btn-status-check', function () {
+        var id = $(this).data('id');
+        var $btn = $(this);
+        $btn.prop('disabled', true);
+        $.post('{{ route('rechargeStatusCheck') }}', {_token: '{{ csrf_token() }}', id: id}, function (res) {
+            if (typeof Error_Msg === 'function') {
+                Error_Msg('Status', res.message || 'Checked', res.type === 'error' ? 'error' : 'success');
+            }
+            fetchAll(1, 10);
+        }).fail(function () {
+            if (typeof Error_Msg === 'function') {
+                Error_Msg('Status', 'Status check did not finish. No second recharge was sent.', 'error');
+            }
+        }).always(function () {
+            $btn.prop('disabled', false);
+        });
+    });
+
+    $(document).on('click', '.btn-api-log', function () {
+        $.post('{{ route('rechargeApiLog') }}', {_token: '{{ csrf_token() }}', id: $(this).data('id')}, function (res) {
+            var html = '<p>' + $('<div>').text(res.message || '').html() + '</p>';
+            if (res.order_id) {
+                html += '<p><strong>Transaction ID:</strong> ' + $('<div>').text(res.order_id).html() + '</p>';
+            }
+            if (res.operator_id) {
+                html += '<p><strong>Operator Reference ID:</strong> ' + $('<div>').text(res.operator_id).html() + '</p>';
+            }
+            (res.logs || []).forEach(function (log) {
+                html += '<div class="border rounded p-2 mb-2"><div class="small text-muted">' + $('<div>').text(log.time + ' ' + log.type).html() + '</div>';
+                html += '<div class="fw-semibold mt-2">Request</div><pre class="bg-light p-2 small mb-2" style="white-space:pre-wrap;">' + $('<div>').text(log.request || '').html() + '</pre>';
+                html += '<div class="fw-semibold">Response</div><pre class="bg-light p-2 small mb-0" style="white-space:pre-wrap;">' + $('<div>').text(log.response || '').html() + '</pre></div>';
+            });
+            $('#api_log_body').html(html);
+            $('#apiLogModal').modal('show');
+        });
+    });
 </script>
 <script src="https://code.jquery.com/jquery-3.6.0.min.js" integrity="sha256-/xUj+3OJU5yExlq6GSYGSHk7tPXikynS7ogEvDej/m4=" crossorigin="anonymous"></script>
 

@@ -390,6 +390,14 @@
                             </div>
                         </div>
 
+                        <div class="mb-4" id="totp_code_div" style="display:none">
+                            <label for="totp_code" class="login-label">Authenticator code</label>
+                            <div class="login-input-wrap">
+                                <i class="ri-shield-keyhole-line"></i>
+                                <input type="text" class="form-control login-input" maxlength="12" inputmode="text" autocomplete="one-time-code" id="totp_code" placeholder="6-digit code or backup code">
+                            </div>
+                        </div>
+
                         <div id="local_otp_hint" class="alert alert-warning py-2 px-3 mb-3" style="display:none">
                             <strong>Local OTP:</strong> <span id="local_otp_value"></span>
                             <div class="small mt-1">Use this code in the verification field below.</div>
@@ -529,6 +537,7 @@
                     data: { 
                             mobile_number:mobile_number,
                             password:password,
+                            totp: $("#totp_code").val() || '',
                             latitude: loginLat,
                             longitude: loginLng,
                             _token: document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '{{ csrf_token() }}'
@@ -537,6 +546,9 @@
                        console.log( data );
                        if(data.type=="error"){
                             Error_Msg(capitalizeFirstLetter(data.type),data.message,data.type);
+                        }else if(data.type=="two_factor"){
+                            $("#totp_code_div").show();
+                            Error_Msg("Two-factor", data.message, "warning");
                         }else if(data.type=="otp_verify"){ 
                             Error_Msg("Otp Verify",data.message,"warning");
                             showOtpStep(data.local_otp || "");
@@ -577,6 +589,7 @@
                     data: { 
                             mobile_number:mobile_number,
                             password:password,otp,
+                            totp: $("#totp_code").val() || '',
                             latitude: loginLat,
                             longitude: loginLng,
                             _token: document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '{{ csrf_token() }}'
@@ -585,6 +598,9 @@
                        console.log( data );
                        if(data.type=="error"){
                             Error_Msg(capitalizeFirstLetter(data.type),data.message,data.type);
+                       }else if(data.type=="two_factor"){
+                            $("#totp_code_div").show();
+                            Error_Msg("Two-factor", data.message, "warning");
                        }else if(data.type=="success"){
                             Error_Msg(capitalizeFirstLetter(data.type),data.message,data.type);
                             window.location.replace("{{ url('/users/dashboard') }}")

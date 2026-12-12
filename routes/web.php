@@ -5,17 +5,21 @@ use App\Http\Controllers\Users\AuthController;
 use App\Http\Controllers\Users\DashboardController;
 use App\Http\Controllers\Users\UserListController;
 use App\Http\Controllers\Users\FundController;
+use App\Http\Controllers\Users\WalletController;
 use App\Http\Controllers\Users\BillingController;
 use App\Http\Controllers\Users\UserFundRequstController;
 use App\Http\Controllers\Users\FundReportsController;
 use App\Http\Controllers\Users\RechargeController;
 use App\Http\Controllers\Users\AccountReportsController;
 use App\Http\Controllers\Users\RechargeReportsController;
+use App\Http\Controllers\Users\ReportDownloadsController;
 use App\Http\Controllers\Users\WrongRechargeController;
 use App\Http\Controllers\Users\RechargeReceiptController;
 use App\Http\Controllers\Users\ExtraReportsController;
 use App\Http\Controllers\Users\ComplaintController;
 use App\Http\Controllers\Users\ProfileController;
+use App\Http\Controllers\Users\ApiPricingController;
+use App\Http\Controllers\Users\SecurityController;
 use App\Http\Controllers\Users\ApiSettingsController;
 use App\Http\Controllers\Users\addMoneyController;
 use App\Http\Controllers\Users\allUpiMoneyController;
@@ -211,9 +215,16 @@ Route::group(['middleware' => userCheck::class], function () {
     //My Profile Recharge Routes
     Route::get('users/profile/logout',[AuthController::class,'Logout'])->name('usersLogout');
     Route::get('users/api-settings', [ApiSettingsController::class, 'index'])->name('apiSettings');
+    Route::get('users/api-settings/postman-collection', [ApiSettingsController::class, 'postman'])->name('apiSettingsPostman');
     Route::post('users/api-settings/save', [ApiSettingsController::class, 'store'])->name('apiSettingsStore');
     Route::post('users/api-settings/generate-key', [ApiSettingsController::class, 'generateKey'])->name('apiSettingsGenerateKey');
-    Route::post('users/api-settings/generate-key', [ApiSettingsController::class, 'generateKey'])->name('apiSettingsGenerateKey');
+    Route::post('users/api-settings/generate-secret', [ApiSettingsController::class, 'generateSecret'])->name('apiSettingsGenerateSecret');
+    Route::post('users/api-settings/clear-secret', [ApiSettingsController::class, 'clearSecret'])->name('apiSettingsClearSecret');
+    Route::post('users/api-settings/sandbox-test', [ApiSettingsController::class, 'sandboxTest'])->name('apiSettingsSandboxTest');
+    Route::post('users/api-settings/webhook-secret', [ApiSettingsController::class, 'generateWebhookSecret'])->name('apiSettingsWebhookSecret');
+    Route::post('users/api-settings/clear-webhook-secret', [ApiSettingsController::class, 'clearWebhookSecret'])->name('apiSettingsClearWebhookSecret');
+    Route::post('users/api-settings/test-webhook', [ApiSettingsController::class, 'testWebhook'])->middleware('throttle:6,1')->name('apiSettingsTestWebhook');
+    Route::post('users/api-settings/retry-callback', [ApiSettingsController::class, 'retryCallback'])->middleware('throttle:6,1')->name('apiSettingsRetryCallback');
     Route::get('users/profile/my-profile',[ProfileController::class,'myProfile'])->name('myProfile');
     Route::get('users/profile/my-profile-data',[ProfileController::class,'myProfileData'])->name('myProfileData');
     Route::post('users/profile/my-profile-password-change',[ProfileController::class,'myProfilePasswordChange'])->name('myProfilePasswordChange');
@@ -221,6 +232,13 @@ Route::group(['middleware' => userCheck::class], function () {
     Route::post('users/profile/my-profile-generate-key',[ProfileController::class,'myProfileGenerateKey'])->name('myProfileGenerateKey');
     Route::post('users/profile/kyc-upload',[ProfileController::class,'uploadKyc'])->name('profileKycUpload');
     Route::get('users/profile/my-profile-my-commission',[ProfileController::class,'myProfileCommission'])->name('myProfileCommission');
+    Route::get('users/profile/api-pricing',[ApiPricingController::class,'index'])->name('userApiPricing');
+    Route::get('users/profile/security',[SecurityController::class,'index'])->name('userSecurity');
+    Route::post('users/profile/security/two-factor/begin',[SecurityController::class,'beginTwoFactor'])->name('userSecurityTwoFactorBegin');
+    Route::post('users/profile/security/two-factor/confirm',[SecurityController::class,'confirmTwoFactor'])->name('userSecurityTwoFactorConfirm');
+    Route::post('users/profile/security/two-factor/disable',[SecurityController::class,'disableTwoFactor'])->name('userSecurityTwoFactorDisable');
+    Route::post('users/profile/security/sign-out-others',[SecurityController::class,'signOutOthers'])->name('userSecuritySignOutOthers');
+    Route::post('users/profile/security/rate',[SecurityController::class,'saveRate'])->name('userSecurityRate');
     Route::post('users/profile/my-profile-my-commission-list',[ProfileController::class,'myProfileCommissionList'])->name('myProfileCommissionList');
 
     //Mobile Recharge Routes
@@ -272,6 +290,8 @@ Route::group(['middleware' => userCheck::class], function () {
     Route::post('users/users/banks/get',[BankController::class,'getData'])->name('userBankGet');
     Route::post('users/users/banks/update',[BankController::class,'updateData'])->name('userBankUpdate');
     //Fund Request Routes 
+    Route::get('users/fund/wallet',[WalletController::class,'index'])->name('userWallet');
+    Route::post('users/fund/wallet/alert',[WalletController::class,'saveAlert'])->name('userWalletAlert');
     Route::get('users/fund/fund-request',[FundController::class,'index']);
     Route::get('users/fund/add-money',[FundController::class,'addMoney'])->name('userAddMoney');
     Route::post('users/fund/fund-request/list',[FundController::class,'fetchAll'])->name('fundRequestList');
@@ -297,9 +317,15 @@ Route::group(['middleware' => userCheck::class], function () {
     Route::post('users/user-reports/account-report/list',[AccountReportsController::class,'fetchAll'])->name('accountReportsList');
     Route::get('users/user-reports/account-report/download',[AccountReportsController::class,'download'])->name('accountReportsDownload');
     //Recharge Reports Routes 
+    Route::get('users/user-reports/transactions',[RechargeReportsController::class,'hub'])->name('userTransactions');
+    Route::get('users/user-reports/downloads',[ReportDownloadsController::class,'index'])->name('userReportDownloads');
+    Route::get('users/user-reports/downloads/file',[ReportDownloadsController::class,'file'])->name('userReportDownloadFile');
+    Route::get('users/user-reports/dth-report',[RechargeReportsController::class,'dthIndex'])->name('userDthHistory');
     Route::get('users/user-reports/recharge-report',[RechargeReportsController::class,'index']);
     Route::post('users/user-reports/recharge-report/list',[RechargeReportsController::class,'fetchAll'])->name('rechargeReportsList');
     Route::get('users/user-reports/recharge-report/download',[RechargeReportsController::class,'download'])->name('rechargeReportsDownload');
+    Route::post('users/user-reports/recharge-report/status-check',[RechargeReportsController::class,'statusCheck'])->middleware('throttle:6,1')->name('rechargeStatusCheck');
+    Route::post('users/user-reports/recharge-report/api-log',[RechargeReportsController::class,'apiLog'])->middleware('throttle:20,1')->name('rechargeApiLog');
     Route::get('users/user-reports/recharge-receipt/{id}',[RechargeReceiptController::class,'download'])->whereNumber('id')->name('rechargeReceiptPdf');
     Route::post('users/user-reports/wrong-recharge',[WrongRechargeController::class,'store'])->middleware('throttle:6,1')->name('wrongRechargeStore');
     Route::get('users/user-reports/bill-payment-report',[ExtraReportsController::class,'billIndex']);
@@ -319,6 +345,9 @@ Route::group(['middleware' => userCheck::class], function () {
     Route::get('users/support/complaint',[ComplaintController::class,'index']);
     Route::post('users/support/complaint/list',[ComplaintController::class,'fetchAll'])->name('ComplaintsList');
     Route::post('users/support/complaint/get-report',[ComplaintController::class,'getReport'])->name('ComplaintsGetReport');
+    Route::post('users/support/complaint/ticket',[ComplaintController::class,'storeTicket'])->middleware('throttle:6,1')->name('supportTicketStore');
+    Route::post('users/support/complaint/thread',[ComplaintController::class,'thread'])->name('supportTicketThread');
+    Route::post('users/support/complaint/reply',[ComplaintController::class,'reply'])->middleware('throttle:6,1')->name('supportTicketReply');
 //Support Routes
 Route::get(
     'users/admin-reports/login-history',

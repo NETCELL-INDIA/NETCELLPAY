@@ -86,7 +86,17 @@ class ProfileController extends Controller
             $data['data']['login_history'] = $login_history;
             $data['data']['company'] = $company;
             $data['data']['announcements'] = $announcements;
-            $data['data']['balance_alert_below'] = (float) \App\Services\SystemSettingService::get('balance_alert_below', 500);
+            try {
+                $alertUser = DB::table('users')->where('id', Session::get('user_id'))->first(['id', 'wallet_balance']);
+                if ($alertUser && \Illuminate\Support\Facades\Schema::hasColumn('users', 'wallet_alert_below')) {
+                    $alertUser->wallet_alert_below = DB::table('users')->where('id', Session::get('user_id'))->value('wallet_alert_below');
+                }
+                $data['data']['balance_alert_below'] = $alertUser
+                    ? \App\Services\WalletAlert::effective($alertUser)
+                    : \App\Services\WalletAlert::company();
+            } catch (\Throwable $e) {
+                $data['data']['balance_alert_below'] = (float) \App\Services\SystemSettingService::get('balance_alert_below', 500);
+            }
         } else {
             $data['type'] = 'error';
             $data['message'] = "Something went wrong!";

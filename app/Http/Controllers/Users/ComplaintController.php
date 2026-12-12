@@ -8,6 +8,7 @@ use Redirect;
 use Validator;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Session;
 use Illuminate\Support\Str;
 class ComplaintController extends Controller
@@ -110,6 +111,9 @@ class ComplaintController extends Controller
             $i=1;
 			foreach ($list as $list) {
                 $service = DB::table('services')->where('id', $list->service_id)->first();
+                $serviceName = ($service && isset($service->service_name) && $service->service_name !== '')
+                    ? Str::of($service->service_name)->upper()
+                    : 'SUPPORT';
                 $action_user = DB::table('users')->where('id', $list->decision_by)->first();
                 if($action_user){
                     $d_first_name = $action_user->first_name;
@@ -137,8 +141,9 @@ class ComplaintController extends Controller
                     <td>' . $i . '</td>
                     <td>' . $list->request_id . '</td>
                     <td>' . $list->created_at . '</td>
-                    <td>' . Str::of($service->service_name)->upper() . '</td>
-                    <td><button type="submit" class="btn btn-secondary" id="report_view_btn" onclick="reportsView(`' . $list->report_id . '`)"><i class="ri-file-list-3-line"></i> Check Transaction</button></td>
+                    <td>' . $serviceName . '</td>
+                    <td><button type="button" class="btn btn-secondary" id="report_view_btn" onclick="reportsView(`' . (int) $list->report_id . '`)"><i class="ri-file-list-3-line"></i> Check Transaction</button>
+                        <button type="button" class="btn btn-primary btn-sm" onclick="openTicketChat(' . (int) $list->id . ')">Chat</button></td>
                     <td>' . $list->subject . '</td>
                     <td>
                         Name : '.$d_first_name.' '.$d_middle_name.' '.$d_last_name.' </br>
@@ -259,6 +264,194 @@ class ComplaintController extends Controller
         }
 
         return $output;
+    }
+
+    public function storeTicket(Request $post)
+    {
+        $user = $this->sessionUser();
+        if (! $user || (int) $user->status !== 1) {
+            return response()->json(['type' => 'error', 'message' => 'Account not active.']);
+        }
+
+        $kinds = [
+            'pending_recharge' => 'Pending Recharge Complaint',
+            'refund' => 'Refund Complaint',
+            'api_support' => 'API Technical Support',
+            'dispute' => 'Transaction Dispute',
+        ];
+        $kind = (string) $post->input('kind');
+        if (! isset($kinds[$kind])) {
+            return response()->json(['type' => 'error', 'message' => 'Choose a support type.']);
+        }
+        $message = trim(strip_tags((string) $post->input('message')));
+        if ($message === '' || mb_strlen($message) > 1000) {
+            return response()->json(['type' => 'error', 'message' => 'Message is required and must be under 1000 characters.']);
+        }
+
+        $report = null;
+        if ($kind !== 'api_support') {
+            $report = DB::table('reports')
+                ->where('id', (int) $post->input('report_id'))
+                ->where('user_id', $user->id)
+                ->first();
+            if (! $report) {
+                return response()->json(['type' => 'error', 'message' => 'Transaction not found.']);
+            }
+            if ($kind === 'pending_recharge') {
+                $pending = \helpers::rechargePendingStatuses();
+                if ((string) $report->transaction_type !== 'Recharge' || ! in_array((string) $report->status, $pending, true)) {
+                    return response()->json(['type' => 'error', 'message' => 'Pending recharge complaint is only for your own pending recharge.']);
+                }
+            }
+            if ($kind === 'refund' && (string) $report->transaction_type !== 'Refund') {
+                return response()->json(['type' => 'error', 'message' => 'Refund complaint is only for your own refund row.']);
+            }
+        }
+
+        $reportId = $report ? (int) $report->id : 0;
+        $open = DB::table('complaints')
+            ->where('user_id', $user->id)
+            ->where('report_id', $reportId)
+            ->whereIn('status', ['Open', 'Under Review']);
+        if (Schema::hasColumn('complaints', 'category')) {
+            $open->where('category', $kind);
+        } else {
+            $open->where('subject', $kinds[$kind]);
+        }
+        if ($open->exists()) {
+            return response()->json(['type' => 'error', 'message' => 'An open ticket already exists for this request.']);
+        }
+
+        $now = Carbon::now();
+        $requestId = 'ST'.date('YmdHis').rand(11111, 999999);
+        $row = [
+            'user_id' => $user->id,
+            'service_id' => $report ? (int) $report->service_id : 0,
+            'order_id' => $report ? (string) $report->order_id : '',
+            'report_id' => $reportId,
+            'request_id' => $requestId,
+            'subject' => $kinds[$kind],
+            'status' => 'Open',
+            'path' => 'Web',
+            'callback_status' => 0,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ];
+        if (Schema::hasColumn('complaints', 'category')) {
+            $row['category'] = $kind;
+        }
+        if (Schema::hasColumn('complaints', 'description')) {
+            $row['description'] = $message;
+        }
+
+        try {
+            $id = DB::table('complaints')->insertGetId($row);
+            if (Schema::hasTable('complaint_messages')) {
+                DB::table('complaint_messages')->insert([
+                    'complaint_id' => $id,
+                    'sender_role' => 'customer',
+                    'sender_id' => $user->id,
+                    'body' => $message,
+                    'visibility' => 'customer',
+                    'delivery_status' => null,
+                    'delivery_error' => null,
+                    'created_at' => $now,
+                ]);
+            }
+        } catch (\Throwable $e) {
+            return response()->json(['type' => 'error', 'message' => 'Unable to create the ticket. Please try again.']);
+        }
+
+        return response()->json([
+            'type' => 'success',
+            'message' => 'Ticket '.$requestId.' created. Wallet was not changed.',
+            'request_id' => $requestId,
+            'status' => 'Open',
+        ]);
+    }
+
+    public function thread(Request $post)
+    {
+        $user = $this->sessionUser();
+        $complaint = $this->ownedTicket($user, (int) $post->input('complaint_id'));
+        if (! $complaint) {
+            return response()->json(['type' => 'error', 'message' => 'Ticket not found.']);
+        }
+        $messages = [];
+        if (Schema::hasTable('complaint_messages')) {
+            $messages = DB::table('complaint_messages')
+                ->where('complaint_id', $complaint->id)
+                ->where('visibility', 'customer')
+                ->orderBy('id')
+                ->get(['sender_role', 'body', 'created_at']);
+        }
+
+        return response()->json([
+            'type' => 'success',
+            'request_id' => $complaint->request_id,
+            'status' => \helpers::complaintDisplayStatus((string) $complaint->status),
+            'messages' => $messages,
+        ]);
+    }
+
+    public function reply(Request $post)
+    {
+        $user = $this->sessionUser();
+        $complaint = $this->ownedTicket($user, (int) $post->input('complaint_id'));
+        if (! $complaint) {
+            return response()->json(['type' => 'error', 'message' => 'Ticket not found.']);
+        }
+        $shown = \helpers::complaintDisplayStatus((string) $complaint->status);
+        if ($shown === 'Clear' || strcasecmp((string) $complaint->status, 'Rejected') === 0) {
+            return response()->json(['type' => 'error', 'message' => 'This ticket is closed.']);
+        }
+        $body = trim(strip_tags((string) $post->input('message')));
+        if ($body === '' || mb_strlen($body) > 1000) {
+            return response()->json(['type' => 'error', 'message' => 'Message is required and must be under 1000 characters.']);
+        }
+        if (! Schema::hasTable('complaint_messages')) {
+            return response()->json(['type' => 'error', 'message' => 'Support chat is not ready.']);
+        }
+        $existing = DB::table('complaint_messages')
+            ->where('complaint_id', $complaint->id)
+            ->where('sender_role', 'customer')
+            ->where('body', $body)
+            ->where('created_at', '>=', Carbon::now()->subMinute())
+            ->exists();
+        if ($existing) {
+            return response()->json(['type' => 'error', 'message' => 'This reply was already received.']);
+        }
+        DB::table('complaint_messages')->insert([
+            'complaint_id' => $complaint->id,
+            'sender_role' => 'customer',
+            'sender_id' => $user->id,
+            'body' => $body,
+            'visibility' => 'customer',
+            'delivery_status' => null,
+            'delivery_error' => null,
+            'created_at' => Carbon::now(),
+        ]);
+
+        return response()->json(['type' => 'success', 'message' => 'Reply saved.']);
+    }
+
+    private function sessionUser(): ?object
+    {
+        return DB::table('users')
+            ->where('id', Session::get('user_id'))
+            ->where('login_key', Session::get('login_key'))
+            ->whereNotIn('role_id', [1, 2])
+            ->where('deleted_at', 0)
+            ->first();
+    }
+
+    private function ownedTicket(?object $user, int $id): ?object
+    {
+        if (! $user || $id < 1) {
+            return null;
+        }
+
+        return DB::table('complaints')->where('id', $id)->where('user_id', $user->id)->first();
     }
 
 }

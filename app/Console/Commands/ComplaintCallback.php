@@ -39,6 +39,7 @@ class ComplaintCallback extends Command
             ->take(100)
             ->get([
                 'c.id',
+                'c.user_id',
                 'c.status',
                 'c.decision_remark',
                 'c.request_id',
@@ -58,7 +59,8 @@ class ComplaintCallback extends Command
                 'decision_date' => (string) $row->decision_date,
             ]);
             $url = $base.(str_contains($base, '?') ? '&' : '?').$query;
-            $result = helpers::curl($url, 'GET', '', [], 'yes', 'USER_COMPLAINT_CALLBACK', (string) $row->request_id, true);
+            $headers = helpers::callbackRequestHeaders((int) $row->user_id, 'complaint');
+            $result = helpers::curl($url, 'GET', '', $headers, 'yes', 'USER_COMPLAINT_CALLBACK', (string) $row->request_id, true);
             $code = (int) ($result['code'] ?? 0);
             $err = trim((string) ($result['error'] ?? ''));
             if ($err === '' && $code >= 200 && $code < 300) {

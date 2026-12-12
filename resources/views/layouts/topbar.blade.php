@@ -61,8 +61,19 @@
                 </button>
 
                 @php
-                    $headerWallet = (float) DB::table('users')->where('id', Session::get('user_id'))->value('wallet_balance');
-                    $headerAlert = (float) \App\Services\SystemSettingService::get('balance_alert_below', 500);
+                    try {
+                        \App\Services\WalletAlert::ensure();
+                        $headerCols = ['wallet_balance'];
+                        if (\Illuminate\Support\Facades\Schema::hasColumn('users', 'wallet_alert_below')) {
+                            $headerCols[] = 'wallet_alert_below';
+                        }
+                        $headerUser = DB::table('users')->where('id', Session::get('user_id'))->first($headerCols);
+                        $headerWallet = (float) ($headerUser->wallet_balance ?? 0);
+                        $headerAlert = $headerUser ? \App\Services\WalletAlert::effective($headerUser) : 0;
+                    } catch (\Throwable $e) {
+                        $headerWallet = (float) DB::table('users')->where('id', Session::get('user_id'))->value('wallet_balance');
+                        $headerAlert = (float) \App\Services\SystemSettingService::get('balance_alert_below', 500);
+                    }
                     $headerLowBalance = $headerAlert > 0 && $headerWallet < $headerAlert;
                 @endphp
                 <form class="app-search nc-wallet-form mb-0">

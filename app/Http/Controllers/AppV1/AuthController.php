@@ -289,7 +289,10 @@ class AuthController extends Controller
                             $data['message'] = "otp limit exhausted login after 10 minutes.";
                         }
                     }else{
-                        
+                        $twoFactor = \App\Services\AccountSecurity::loginBlock($user, $post);
+                        if ($twoFactor !== null) {
+                            return response()->json($twoFactor);
+                        }
                         ////
                         $random = Str::random(40);
                         $update = DB::table('users')->where("id",$user->id)->update(['login_key'=>$random]);
@@ -594,6 +597,10 @@ class AuthController extends Controller
 
                 if($user->status==1){
                     if($this->verifyMobileLoginOtp($post->otp, $user)){
+                        $twoFactor = \App\Services\AccountSecurity::loginBlock($user, $post);
+                        if ($twoFactor !== null) {
+                            return response()->json($twoFactor);
+                        }
                         ////
                         $random = Str::random(40);
                         $update = DB::table('users')->where("id",$user->id)->update([

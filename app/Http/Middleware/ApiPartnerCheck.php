@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Services\ApiPartnerAccess;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -33,11 +34,45 @@ class ApiPartnerCheck
             )); 
         }
 
+        ApiPartnerAccess::ensureColumns();
+        $user = DB::table('users')->where('id', $user->id)->first() ?: $user;
+        $endpoint = ApiPartnerAccess::endpoint($post);
+        $clientIpEarly = (string) \helpers::getIp();
+
+        if (! ApiPartnerAccess::enabled($user)) {
+            ApiPartnerAccess::log((int) $user->id, $endpoint, $clientIpEarly, 'rejected', 'API disabled');
+
+            return response()->json([
+                'type' => 'error',
+                'message' => 'API is disabled',
+            ]);
+        }
+
+        $rateBlock = \App\Services\AccountSecurity::apiRateBlock($user);
+        if ($rateBlock !== null) {
+            ApiPartnerAccess::log((int) $user->id, $endpoint, $clientIpEarly, 'rejected', 'rate limit');
+
+            return response()->json($rateBlock);
+        }
+
+        if (ApiPartnerAccess::secretRequired($user)) {
+            $given = (string) $post->input('api_secret', '');
+            if (! ApiPartnerAccess::secretMatches($user, $given)) {
+                ApiPartnerAccess::log((int) $user->id, $endpoint, $clientIpEarly, 'rejected', 'invalid api secret');
+
+                return response()->json([
+                    'type' => 'error',
+                    'message' => $given === '' ? 'api secret is required' : 'invaild api secret',
+                ]);
+            }
+        }
+
         $configuredIp = trim((string) $user->ip_address);
         $clientIp = (string) \helpers::getIp();
 
         if ($configuredIp === '' || in_array($configuredIp, ['0.0.0.0', '1.1.1.1'], true)) {
             self::recordRejectedIp((int) $user->id, $clientIp, 'IP not approved');
+            ApiPartnerAccess::log((int) $user->id, $endpoint, $clientIp, 'rejected', 'IP not approved');
             return response()->json(array(
                 'type' => 'error',
                 'message' => "ip not approved, contact admin to approve your ip " . $clientIp,
@@ -46,12 +81,19 @@ class ApiPartnerCheck
 
         if (!self::isIpAllowed($configuredIp, $clientIp)) {
             self::recordRejectedIp((int) $user->id, $clientIp, 'IP not in whitelist');
+            ApiPartnerAccess::log((int) $user->id, $endpoint, $clientIp, 'rejected', 'IP not in whitelist');
             return response()->json(array(
                 'type' => 'error',
                 'message' => "invaild ip address your ip is " . $clientIp,
             ));
         }
-        // //return "shiba";
+
+        if (ApiPartnerAccess::sandbox($user)) {
+            return ApiPartnerAccess::sandboxResponse($post, $user);
+        }
+
+        ApiPartnerAccess::log((int) $user->id, $endpoint, $clientIp, 'allowed', 'production');
+
         return $next($post);
     }
 

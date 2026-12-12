@@ -529,14 +529,10 @@
                                 <div class="d-flex flex-column flex-sm-row mb-4 mb-sm-0">
                                     <div class="flex-grow-1">
                                         <h6 class="fs-13 mb-1">Two-factor Authentication</h6>
-                                        <p class="text-muted">Two-factor authentication is an enhanced
-                                            security meansur. Once enabled, you'll be required to give
-                                            two types of identification when you log into Google
-                                            Authentication and SMS are Supported.</p>
+                                        <p class="text-muted">Optional authenticator code. It stays off until you confirm a code on the security page.</p>
                                     </div>
                                     <div class="flex-shrink-0 ms-sm-3">
-                                        <a href="javascript:void(0);" class="btn btn-sm btn-primary">Enable Two-facor
-                                            Authentication</a>
+                                        <a href="{{ route('userSecurity') }}" class="btn btn-sm btn-primary">Open security</a>
                                     </div>
                                 </div>
                                 <div class="d-flex flex-column flex-sm-row mb-4 mb-sm-0 mt-2">

@@ -14,11 +14,6 @@ class RetailerNoticeService
             return;
         }
         self::ensureColumn();
-        $threshold = (float) SystemSettingService::get('balance_alert_below', 500);
-        if ($threshold <= 0) {
-            return;
-        }
-
         $user = DB::table('users')->where('id', $userId)->first();
         if (! $user || in_array((int) ($user->role_id ?? 0), [1, 2], true)) {
             return;
@@ -29,6 +24,14 @@ class RetailerNoticeService
 
         $today = Carbon::today()->toDateString();
         $balance = (float) $user->wallet_balance;
+        try {
+            \App\Services\WalletAlert::recordPortalNotice($user, $balance);
+        } catch (\Throwable $e) {
+        }
+        $threshold = (float) SystemSettingService::get('balance_alert_below', 500);
+        if ($threshold <= 0) {
+            return;
+        }
         if ($balance >= $threshold) {
             if (! empty($user->low_balance_notified_on)) {
                 DB::table('users')->where('id', $userId)->update(['low_balance_notified_on' => null]);
