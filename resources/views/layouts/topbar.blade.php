@@ -5,7 +5,8 @@
 .header-profile-menu { min-width: 300px; padding-top: 0; }
 .header-profile-card { padding: 16px 16px 12px; }
 .header-profile-head { display: flex; gap: 12px; align-items: center; margin-bottom: 12px; }
-.header-profile-head img { width: 46px; height: 46px; object-fit: cover; }
+.header-profile-head img,
+.header-profile-head .nc-user-initial { width: 46px; height: 46px; object-fit: cover; }
 .header-profile-head h6 { color: #0f172a; font-weight: 700; }
 .header-profile-role { display: inline-block; padding: 4px 10px; color: #635bff; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .3px; background: rgba(99, 91, 255, .1); border-radius: 999px; }
 .header-profile-details { display: grid; gap: 8px; }
@@ -51,19 +52,10 @@
                     </a>
                 </div>
 
-                <button type="button" class="btn btn-sm px-3 fs-16 header-item vertical-menu-btn topnav-hamburger"
-                    id="topnav-hamburger-icon">
-                    <span class="hamburger-icon">
-                        <span></span>
-                        <span></span>
-                        <span></span>
-                    </span>
-                </button>
-
                 @php
                     try {
                         \App\Services\WalletAlert::ensure();
-                        $headerCols = ['wallet_balance'];
+                        $headerCols = ['wallet_balance', 'first_name'];
                         if (\Illuminate\Support\Facades\Schema::hasColumn('users', 'wallet_alert_below')) {
                             $headerCols[] = 'wallet_alert_below';
                         }
@@ -71,14 +63,16 @@
                         $headerWallet = (float) ($headerUser->wallet_balance ?? 0);
                         $headerAlert = $headerUser ? \App\Services\WalletAlert::effective($headerUser) : 0;
                     } catch (\Throwable $e) {
+                        $headerUser = null;
                         $headerWallet = (float) DB::table('users')->where('id', Session::get('user_id'))->value('wallet_balance');
                         $headerAlert = (float) \App\Services\SystemSettingService::get('balance_alert_below', 500);
                     }
                     $headerLowBalance = $headerAlert > 0 && $headerWallet < $headerAlert;
+                    $headerInitial = strtoupper(substr(trim((string) ($headerUser?->first_name ?? '')), 0, 1));
+                    if ($headerInitial === '') {
+                        $headerInitial = 'U';
+                    }
                 @endphp
-            </div>
-
-            <div class="nc-header-right d-flex align-items-center">
                 <form class="app-search nc-wallet-form mb-0">
                     <div class="position-relative">
                         <a href="{{ route('userAddMoney') }}" class="btn nc-wallet-btn LoadWallet {{ $headerLowBalance ? 'is-low-balance' : '' }}" title="Add Money">
@@ -90,6 +84,22 @@
                         </a>
                     </div>
                 </form>
+
+                <button type="button" class="btn btn-sm px-3 fs-16 header-item vertical-menu-btn topnav-hamburger"
+                    id="topnav-hamburger-icon">
+                    <span class="hamburger-icon">
+                        <span></span>
+                        <span></span>
+                        <span></span>
+                    </span>
+                </button>
+            </div>
+
+            <div class="nc-header-greet d-none d-xl-flex" aria-live="polite">
+                <span id="dayMessage"></span>
+            </div>
+
+            <div class="nc-header-right d-flex align-items-center">
                 <div class="nc-header-actions d-none d-sm-flex">
                 <div class="dropdown ms-1 topbar-head-dropdown header-item d-none">
                     <button type="button" class="btn btn-icon btn-topbar btn-ghost-secondary rounded-circle"
@@ -176,14 +186,14 @@
 
                 <div class="ms-1 header-item d-none d-sm-flex">
                     <button type="button" class="btn btn-icon btn-topbar btn-ghost-secondary rounded-circle"
-                        data-toggle="fullscreen">
+                        data-toggle="fullscreen" title="Fullscreen">
                         <i class='bx bx-fullscreen fs-22'></i>
                     </button>
                 </div>
 
                 <div class="ms-1 header-item d-none d-sm-flex">
                     <button type="button"
-                        class="btn btn-icon btn-topbar btn-ghost-secondary rounded-circle light-dark-mode">
+                        class="btn btn-icon btn-topbar btn-ghost-secondary rounded-circle light-dark-mode" title="Dark mode">
                         <i class='bx bx-moon fs-22'></i>
                     </button>
                 </div>
@@ -193,8 +203,7 @@
                     <button type="button" class="btn" id="page-header-user-dropdown" data-bs-toggle="dropdown"
                         aria-haspopup="true" aria-expanded="false">
                         <span class="d-flex align-items-center">
-                            <img class="rounded-circle header-profile-user"
-                                src="" id="nav_profile_pic" alt="Header Avatar">
+                            <span class="nc-user-initial header-profile-user" id="nav_profile_pic">{{ $headerInitial }}</span>
                             <span class="text-start">
                                 <span class="d-none d-lg-block fw-medium user-name-text">—</span>
                                 <span class="d-none d-lg-block user-name-sub-text">—</span>
@@ -204,7 +213,7 @@
                     <div class="dropdown-menu dropdown-menu-end header-profile-menu">
                         <div class="header-profile-card">
                             <div class="header-profile-head">
-                                <img class="rounded-circle" src="" id="nav_profile_pic_menu" alt="Profile">
+                                <span class="nc-user-initial" id="nav_profile_pic_menu">{{ $headerInitial }}</span>
                                 <div>
                                     <h6 class="mb-1" id="nav_full_name">—</h6>
                                     <span class="header-profile-role" id="nav_role_name">—</span>

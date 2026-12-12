@@ -71,13 +71,14 @@ Dashboard
                 <div class="dash-card-body p-2">
                     <div class="slideshow-container">
                         @foreach($sliderSlides as $index => $list)
-                            <div class="mySlides fade" @if($sliderCount === 1) style="display:block" @endif>
+                            @php $slideTitle = trim((string) ($list->title ?? '')); @endphp
+                            <div class="mySlides" @if($sliderCount === 1) style="display:block" @endif>
                                 @if($sliderCount > 1)
                                     <div class="numbertext">{{ $index + 1 }} / {{ $sliderCount }}</div>
                                 @endif
-                                <img src="{{ admin_slider_image_url($list->image) }}" alt="{{ $list->title }}">
-                                @if(trim((string) ($list->title ?? '')) !== '')
-                                    <div class="text">{{ $list->title }}</div>
+                                <img src="{{ admin_slider_image_url($list->image) }}" alt="{{ $slideTitle !== '' ? $slideTitle : 'Banner' }}">
+                                @if($slideTitle !== '' && !preg_match('/^\d+$/', $slideTitle))
+                                    <div class="text">{{ $slideTitle }}</div>
                                 @endif
                             </div>
                         @endforeach

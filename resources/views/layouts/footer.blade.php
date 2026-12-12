@@ -74,6 +74,9 @@
     function updateProfileUI(user) {
         if (!user) return;
         var fullName = [user.first_name, user.last_name].filter(Boolean).join(' ') || '—';
+        var initialName = String(user.first_name || user.last_name || user.outlet_name || 'U').trim();
+        var initial = initialName ? initialName.charAt(0).toUpperCase() : 'U';
+        $("#nav_profile_pic, #nav_profile_pic_menu").text(initial);
         $(".user-name-text").text(user.first_name || '—');
         $(".user-name-sub-text").text(user.role_name || '—');
         $("#nav_first_name").text("Welcome " + (user.first_name || '') + "!");
@@ -144,9 +147,6 @@
                     var alertBelow = Number((data.data && data.data.balance_alert_below) || 0);
                     $(".nc-wallet-btn").toggleClass("is-low-balance", alertBelow > 0 && Number(u.wallet_balance) < alertBelow);
                     admin_url = '{{env('ADMIN_HOST')}}';
-                    var profilePic = admin_url+"/public/profile_pic/"+u.profile_pic;
-                    $("#nav_profile_pic").attr("src", profilePic);
-                    $("#nav_profile_pic_menu").attr("src", profilePic);
                     updateProfileUI(u);
                     if ($("#da_announcements_data").length) {
                         $("#da_announcements_data").text(data.data.announcements || '');
