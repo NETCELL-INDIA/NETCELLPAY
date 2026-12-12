@@ -130,9 +130,6 @@
 
                 @endif
 
-                
-
-                
                 <li class="nav-item">
                     <a class="nav-link menu-link" href="#sidebarUserReports" data-bs-toggle="collapse" role="button" aria-expanded="false" aria-controls="sidebarUserReports">
                         <i class='bx bxs-report'></i> <span>Reports</span>
@@ -150,6 +147,12 @@
                             </li>
                             <li class="nav-item">
                                 <a href="{{ URL::asset('users/user-reports/daybook') }}" class="nav-link">Daybook</a>
+                            </li>
+                            <li class="nav-item">
+                                <a href="{{ URL::asset('users/user-reports/profit-report') }}" class="nav-link">Profit Report</a>
+                            </li>
+                            <li class="nav-item">
+                                <a href="{{ URL::asset('users/user-reports/fund-receive') }}" class="nav-link">Fund Receive</a>
                             </li>
                         </ul>
                     </div>

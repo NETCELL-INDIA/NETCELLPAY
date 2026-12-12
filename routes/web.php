@@ -307,7 +307,14 @@ Route::group(['middleware' => userCheck::class], function () {
     Route::get('users/user-reports/bill-payment-report/download',[ExtraReportsController::class,'billDownload'])->name('billPaymentReportsDownload');
     Route::get('users/user-reports/daybook',[ExtraReportsController::class,'daybookIndex']);
     Route::post('users/user-reports/daybook/list',[ExtraReportsController::class,'daybookList'])->name('daybookReportsList');
+    Route::post('users/user-reports/daybook/summary',[ExtraReportsController::class,'summary'])->name('daybookReportsSummary');
+    Route::post('users/user-reports/daybook/rows',[ExtraReportsController::class,'rows'])->name('daybookReportsRows');
     Route::get('users/user-reports/daybook/download',[ExtraReportsController::class,'daybookDownload'])->name('daybookReportsDownload');
+    Route::get('users/user-reports/profit-report',[ExtraReportsController::class,'profitIndex']);
+    Route::get('users/user-reports/profit-report/download',[ExtraReportsController::class,'profitDownload'])->name('profitReportsDownload');
+    Route::get('users/user-reports/fund-receive',[ExtraReportsController::class,'fundReceiveIndex']);
+    Route::post('users/user-reports/fund-receive/list',[ExtraReportsController::class,'fundReceiveList'])->name('fundReceiveReportsList');
+    Route::get('users/user-reports/fund-receive/download',[ExtraReportsController::class,'fundReceiveDownload'])->name('fundReceiveReportsDownload');
     //Support Routes 
     Route::get('users/support/complaint',[ComplaintController::class,'index']);
     Route::post('users/support/complaint/list',[ComplaintController::class,'fetchAll'])->name('ComplaintsList');
