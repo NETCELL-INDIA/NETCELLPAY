@@ -34,6 +34,34 @@
 
 }
 
+#edit_details_form textarea.form-control {
+    min-height: 96px;
+    height: auto;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+    line-height: 1.45;
+}
+
+#edit_details_form label.col-form-label {
+    display: block;
+    white-space: normal;
+    line-height: 1.4;
+}
+
+#list_result td {
+    color: #212529;
+    white-space: normal;
+    word-break: break-word;
+    vertical-align: middle;
+}
+
+#list_result td:last-child a.badge {
+    display: inline-block;
+    margin: 2px 2px 0 0;
+    white-space: nowrap;
+}
+
 </style>
 
 
@@ -242,7 +270,7 @@
 
                                     <label for="api_url" class="col-form-label">Api URL: {API_USERNAME},{API_KEY},{NUMBER},{AMOUNT},{PROVIDER_CODE},{ORDER_ID},{STATE_CODE},{CIRCLE},{OUTLET_NAME},{USER_MOBILE},{AGENT_NAME},{USER_ID}</label>
 
-                                    <textarea class="form-control" name="api_url" id="api_url"></textarea>
+                                    <textarea class="form-control" name="api_url" id="api_url" rows="4"></textarea>
 
                                 </div>
 
@@ -254,7 +282,7 @@
 
                                     <label for="balance_check_url" class="col-form-label">Balance Check URL: {API_USERNAME},{API_PASSWORD},{API_KEY}. MRobotics Lapu: https://mrobotics.in/api/lapu_balance?lapu_id=1 — the saved API Key is sent as api_token by POST.</label>
 
-                                    <textarea class="form-control" name="balance_check_url" id="balance_check_url"></textarea>
+                                    <textarea class="form-control" name="balance_check_url" id="balance_check_url" rows="3"></textarea>
 
                                 </div>
 
@@ -266,7 +294,7 @@
 
                                     <label for="status_check_url" class="col-form-label">Status Check URL (optional): {REQID},{ORDER_ID},{NUMBER},{AMOUNT},{API_KEY}. RealCharge can stay empty. Do not paste the recharge URL here.</label>
 
-                                    <textarea class="form-control" name="status_check_url" id="status_check_url"></textarea>
+                                    <textarea class="form-control" name="status_check_url" id="status_check_url" rows="3"></textarea>
 
                                 </div>
 
@@ -298,7 +326,7 @@
 
                                     <label for="complaint_api_url" class="col-form-label">Complaint Api URL: {REQID},{ORDER_ID},{SUBJECT}. RealCharge can stay empty.</label>
 
-                                    <textarea class="form-control" name="complaint_api_url" id="complaint_api_url"></textarea>
+                                    <textarea class="form-control" name="complaint_api_url" id="complaint_api_url" rows="3"></textarea>
 
                                 </div>
 

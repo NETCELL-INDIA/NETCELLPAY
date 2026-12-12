@@ -44,7 +44,7 @@
                         <div class="col-lg-2">
                             <div>
                                 <label class="form-label mb-0">From Date</label>
-                                <input type="date" class="form-control" name="from_date" value="{{\Carbon\Carbon::today()->format('Y-m-d')}}" id="from_date">
+                                <input type="date" class="form-control" name="from_date" value="{{\Carbon\Carbon::today()->subYear()->format('Y-m-d')}}" id="from_date">
                             </div>
                         </div>
                         <div class="col-lg-2">

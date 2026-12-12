@@ -99,7 +99,7 @@ class ApiController extends Controller
                         <input type="text" class="form-control" id="searchValueTable" placeholder="Enter Search Value">
                     </div>
                 </div><br>';
-            $output .= '<table class="table table-bordered table-nowrap align-middle" id="pagination_table"><thead>
+            $output .= '<div class="table-responsive"><table class="table table-bordered align-middle" id="pagination_table"><thead>
               <tr>
                 <th>#</th>
                 <th>Name</th>
@@ -162,7 +162,7 @@ class ApiController extends Controller
               </tr>';
               $i++;
 			}
-			$output .= '</tbody></table>';
+			$output .= '</tbody></table></div>';
             $output .= '<div class="row">
                 <div class="col-sm-2">
                         <span>Showing '.($start + 1).' to '.($start + $list_count).' of '.$list_count.' entries ('.$total_row_count.' entries)</span>

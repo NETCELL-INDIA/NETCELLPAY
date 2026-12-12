@@ -69,7 +69,7 @@
 
                                 <label class="form-label mb-0" for="from_date">From Date</label>
 
-                                <input type="date" class="form-control" id="from_date" name="from_date" value="{{\Carbon\Carbon::today()->subDays(29)->format('Y-m-d')}}" autocomplete="off">
+                                <input type="date" class="form-control" id="from_date" name="from_date" value="{{\Carbon\Carbon::today()->subYear()->format('Y-m-d')}}" autocomplete="off">
 
                             </div>
 

@@ -20,18 +20,28 @@
         <div class="navbar-header nc-navbar-header">
             <div class="nc-header-left d-flex align-items-center">
                 @php
-                    $adminHost = rtrim(env('ADMIN_HOST', ''), '/');
-                    if (app()->environment('local') && $adminHost !== 'http://127.0.0.1:8001') {
-                        $adminHost = 'http://127.0.0.1:8001';
-                    }
                     $brandName = $company->company_name ?? config('app.name', 'NETCELL PAY');
-                    $brandLogoFile = $company->company_logo ?? $company->company_icon ?? null;
-                    $brandLogo = $brandLogoFile ? $adminHost . '/company_logo/' . $brandLogoFile . '?v=hd2' : null;
+                    $logoFile = ltrim((string) ($company->company_logo ?? $company->company_icon ?? ''), '/');
+                    $brandLogo = null;
+                    if ($logoFile !== '') {
+                        $localLogo = public_path('company_logo/'.$logoFile);
+                        if (is_file($localLogo)) {
+                            $brandLogo = asset('company_logo/'.$logoFile).'?v='.filemtime($localLogo);
+                        } else {
+                            $adminHost = rtrim((string) env('ADMIN_HOST', ''), '/');
+                            if ($adminHost !== '') {
+                                $brandLogo = $adminHost.'/company_logo/'.$logoFile.'?v=hd2';
+                            }
+                        }
+                    }
                 @endphp
                 <div class="navbar-brand-box horizontal-logo">
                     <a href="{{ URL::asset('users/dashboard') }}" class="nc-brand-link" title="{{ $brandName }}">
                         @if($brandLogo)
-                            <img src="{{ $brandLogo }}" alt="{{ $brandName }}" class="nc-brand-logo">
+                            <img src="{{ $brandLogo }}" alt="{{ $brandName }}" class="nc-brand-logo" onerror="this.hidden=true; var n=this.nextElementSibling; if(n) n.hidden=false;">
+                            <span class="nc-brand-text" hidden>
+                                <strong>{{ $brandName }}</strong>
+                            </span>
                         @else
                             <span class="nc-brand-mark">{{ strtoupper(substr($brandName, 0, 2)) }}</span>
                             <span class="nc-brand-text">

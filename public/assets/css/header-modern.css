@@ -57,13 +57,14 @@
 .nc-brand-logo {
     flex-shrink: 0;
     width: auto;
-    height: 48px;
-    max-width: 280px;
-    padding: 0;
+    height: 46px;
+    max-width: 240px;
+    padding: 3px 8px;
     object-fit: contain;
     image-rendering: auto;
-    background: transparent;
-    border-radius: 0;
+    background: #fff;
+    border-radius: 8px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, .22);
 }
 
 .nc-brand-mark {

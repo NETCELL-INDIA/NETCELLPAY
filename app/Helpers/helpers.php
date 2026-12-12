@@ -4746,7 +4746,7 @@ if (! function_exists('user_build_serial')) {
      */
     function user_build_serial(): string
     {
-        return '20261018-WEB-035';
+        return '20261212-WEB-036';
     }
 }
 
