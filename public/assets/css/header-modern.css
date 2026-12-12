@@ -35,11 +35,15 @@
 }
 
 .nc-header-left .horizontal-logo .logo-dark {
-    display: none;
+    display: none !important;
 }
 
 .nc-header-left .horizontal-logo .logo-light {
-    display: block;
+    display: block !important;
+}
+
+.nc-topbar .hamburger-icon span {
+    background-color: #fff !important;
 }
 
 .nc-brand-link {

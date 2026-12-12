@@ -321,3 +321,152 @@
         font-size: 20px;
     }
 }
+
+/* Locked light and dark colors. These load last so a saved theme cannot wash them out. */
+[data-layout=horizontal] .navbar-menu {
+    background: #111936 !important;
+}
+
+[data-layout=horizontal] .navbar-menu .navbar-nav > .nav-item > .nav-link,
+[data-layout=horizontal] .navbar-menu .navbar-nav > .nav-item > .nav-link i,
+[data-layout=horizontal] .navbar-menu .navbar-nav > .nav-item > .nav-link.active,
+[data-layout=horizontal] .navbar-menu .navbar-nav > .nav-item > .nav-link:hover,
+[data-layout=horizontal] .navbar-menu .navbar-nav > .nav-item > .nav-link:focus {
+    color: #fff !important;
+}
+
+html:not([data-layout-mode=dark]) [data-layout=horizontal] .navbar-menu .menu-dropdown {
+    background: #fff !important;
+    border-color: #e7ebf1 !important;
+}
+
+html:not([data-layout-mode=dark]) [data-layout=horizontal] .navbar-menu .menu-dropdown .nav-link,
+html:not([data-layout-mode=dark]) [data-layout=horizontal] .navbar-menu .menu-dropdown .nav-link i {
+    color: #172033 !important;
+    background: transparent !important;
+}
+
+html:not([data-layout-mode=dark]) [data-layout=horizontal] .navbar-menu .menu-dropdown .nav-link:hover,
+html:not([data-layout-mode=dark]) [data-layout=horizontal] .navbar-menu .menu-dropdown .nav-link.active {
+    color: #2458c9 !important;
+    background: #f4f7fb !important;
+}
+
+[data-layout-mode=dark] .page-content:has(.dash-page),
+[data-layout-mode=dark] .page-content.portal-content {
+    background: #121826 !important;
+    color: #e8eef7;
+}
+
+[data-layout-mode=dark] .dash-outlet-bar,
+[data-layout-mode=dark] .dash-card,
+[data-layout-mode=dark] .dash-stat-card,
+[data-layout-mode=dark] .dash-recharge-panel,
+[data-layout-mode=dark] .dash-recharge-card,
+[data-layout-mode=dark] .dash-recharge-example,
+[data-layout-mode=dark] .mini-stats-wid,
+[data-layout-mode=dark] .portal-shell .bg-light,
+[data-layout-mode=dark] .portal-shell pre,
+[data-layout-mode=dark] .portal-shell code,
+[data-layout-mode=dark] .portal-shell .list-group-item,
+[data-layout-mode=dark] .portal-shell .page-title-box {
+    background: #1c2433 !important;
+    color: #e8eef7 !important;
+    border-color: #2c3548 !important;
+}
+
+[data-layout-mode=dark] .dash-outlet-bar h3,
+[data-layout-mode=dark] .dash-header h4,
+[data-layout-mode=dark] .dash-card-head h4,
+[data-layout-mode=dark] .dash-stat-hit,
+[data-layout-mode=dark] .dash-stat-amount,
+[data-layout-mode=dark] .dash-recharge-head h4,
+[data-layout-mode=dark] .dash-recharge-card strong,
+[data-layout-mode=dark] .dash-recharge-example h5,
+[data-layout-mode=dark] .page-title-box .page-title,
+[data-layout-mode=dark] .portal-shell .breadcrumb,
+[data-layout-mode=dark] .portal-shell .breadcrumb-item,
+[data-layout-mode=dark] .portal-shell .breadcrumb-item a,
+[data-layout-mode=dark] .portal-shell .text-muted,
+[data-layout-mode=dark] .dash-header p,
+[data-layout-mode=dark] .dash-stat-label,
+[data-layout-mode=dark] .dash-recharge-head p,
+[data-layout-mode=dark] .dash-recharge-card span {
+    color: #e8eef7 !important;
+}
+
+[data-layout-mode=dark] .portal-shell .text-muted,
+[data-layout-mode=dark] .dash-header p,
+[data-layout-mode=dark] .dash-stat-label,
+[data-layout-mode=dark] .dash-recharge-head p,
+[data-layout-mode=dark] .dash-recharge-card span {
+    color: #b7c3d4 !important;
+}
+
+[data-layout-mode=dark] .portal-shell .page-link,
+[data-layout-mode=dark] .dropdown-menu,
+[data-layout-mode=dark] .header-profile-menu {
+    background: #1c2433 !important;
+    color: #e8eef7 !important;
+    border-color: #2c3548 !important;
+}
+
+[data-layout-mode=dark] .dropdown-item,
+[data-layout-mode=dark] .header-profile-head h6,
+[data-layout-mode=dark] .header-profile-row strong {
+    color: #e8eef7 !important;
+}
+
+[data-layout-mode=dark] .dropdown-item:hover,
+[data-layout-mode=dark] .dropdown-item:focus {
+    background: rgba(54, 123, 245, .28) !important;
+    color: #fff !important;
+}
+
+[data-layout-mode=dark] .header-profile-row span {
+    color: #b7c3d4 !important;
+}
+
+[data-layout-mode=dark] .portal-shell .complaint-page .form-label,
+[data-layout-mode=dark] .portal-shell .complaint-page .form-control:not(.btn),
+[data-layout-mode=dark] .portal-shell .complaint-page .form-select,
+[data-layout-mode=dark] .portal-shell .complaint-page .table tbody td,
+[data-layout-mode=dark] .portal-shell .complaint-page #list_result,
+[data-layout-mode=dark] .portal-shell .complaint-page #list_result h4,
+[data-layout-mode=dark] .portal-shell .complaint-page input[type="date"]::-webkit-datetime-edit,
+[data-layout-mode=dark] .portal-shell .complaint-page input[type="date"]::-webkit-datetime-edit-fields-wrapper,
+[data-layout-mode=dark] .portal-shell .complaint-page input[type="date"]::-webkit-datetime-edit-text,
+[data-layout-mode=dark] .portal-shell .complaint-page input[type="date"]::-webkit-datetime-edit-month-field,
+[data-layout-mode=dark] .portal-shell .complaint-page input[type="date"]::-webkit-datetime-edit-day-field,
+[data-layout-mode=dark] .portal-shell .complaint-page input[type="date"]::-webkit-datetime-edit-year-field {
+    color: #e8eef7 !important;
+}
+
+[data-layout-mode=dark] .portal-shell .complaint-page .form-control:not(.btn),
+[data-layout-mode=dark] .portal-shell .complaint-page .form-select {
+    background: #121826 !important;
+    border-color: #2c3548 !important;
+}
+
+[data-layout-mode=dark] .portal-shell .complaint-page .table thead th {
+    background: #0d1424 !important;
+    color: #fff !important;
+}
+
+[data-layout-mode=dark] .portal-shell .table,
+[data-layout-mode=dark] .dash-reports-card .table,
+[data-layout-mode=dark] .dash-reports-card .table tbody td {
+    color: #e8eef7 !important;
+    border-color: #2c3548 !important;
+}
+
+[data-layout-mode=dark] .nc-topbar,
+[data-layout-mode=dark][data-layout=horizontal] .navbar-menu {
+    background: #0d1424 !important;
+}
+
+[data-layout-mode=dark] .nc-topbar .user-name-text,
+[data-layout-mode=dark] .nc-topbar .btn-topbar,
+[data-layout-mode=dark] .nc-brand-text strong {
+    color: #fff !important;
+}
