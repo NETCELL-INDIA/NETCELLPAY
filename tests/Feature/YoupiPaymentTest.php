@@ -121,6 +121,25 @@ class YoupiPaymentTest extends TestCase
         $this->assertSame(0.0, (float) DB::table('users')->where('id', 7)->value('wallet_balance'));
     }
 
+    public function test_add_money_stays_on_netcell_pg_when_the_merchant_key_is_missing(): void
+    {
+        config([
+            'youpi.merchant_id' => '',
+            'youpi.merchant_key' => '',
+        ]);
+
+        $response = $this->postJson('/api/v1/instant-add-money', [
+            'login_key' => 'youpi-login',
+            'user_id' => 7,
+            'amount' => 499,
+        ]);
+
+        $response->assertStatus(503)
+            ->assertJsonPath('type', 'error');
+        $this->assertStringNotContainsString('pay/upi', $response->getContent());
+        $this->assertStringNotContainsString('upi://', $response->getContent());
+    }
+
     public function test_webhook_rejects_a_bad_signature_before_crediting(): void
     {
         $this->seedOrder('YPBAD', 'pay_bad12345');

@@ -25,7 +25,7 @@ class YoupiPaymentService
     public function createForUser(object $user, mixed $amountInput): array
     {
         if (! YoupiClient::configured()) {
-            return $this->error(503, 'UPI checkout is not configured.');
+            return $this->error(503, 'NETCELL-PG is not configured. Set the merchant id and merchant key on the server.');
         }
         if (! Schema::hasTable('youpi_payments')) {
             return $this->error(503, 'Add money is not ready yet. Payment setup is still pending.');

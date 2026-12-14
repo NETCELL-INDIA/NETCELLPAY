@@ -15,10 +15,8 @@
         </div>
     </div>
 </footer>
-@if(\App\Services\Youpi\YoupiClient::configured())
 <script src="{{ rtrim((string) config('youpi.base_url'), '/') }}/youpi.js"></script>
 <script src="{{ asset('assets/js/youpi-checkout.js') }}?v={{ user_build_serial() }}"></script>
-@endif
 <script>
 
     $("#helpSupport").click(function(){
@@ -34,11 +32,10 @@
     $("#addMoney_details_form").submit(function(e) {
         e.preventDefault();
         const fd = new FormData(this);
-        var youpiOn = @json(\App\Services\Youpi\YoupiClient::configured());
         $("#addMoney_details_btn").text('Please wait...');
         $('#addMoney_details_btn').prop('disabled', true);
         $.ajax({
-          url: youpiOn ? @json(route('youpiPay')) : '{{ route('addMoneyRequestSubmit') }}',
+          url: @json(route('youpiPay')),
           method: 'post',
           data: fd,
           cache: false,

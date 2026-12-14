@@ -38,76 +38,12 @@ class allUpiMoneyController extends Controller
         } else {
             $youpiUser = DB::table('users')->where('id', Session::get('user_id'))->first();
         }
-        if (\App\Services\Youpi\YoupiClient::configured()) {
-            if (! $youpiUser) {
-                return response()->json(['type' => 'error', 'message' => 'Login details were not found.']);
-            }
-            $checkout = app(\App\Services\Youpi\YoupiPaymentService::class)->appCheckout($youpiUser, $post->input('amount'));
-
-            return response()->json($checkout['body'], $checkout['http']);
-        }
-
-        $company = $this->gatewayCompany();
-
-        $upiId = $this->resolveQrUpiId($company);
-        if (! $company || $upiId === '') {
-            return response()->json([
-                'type' => 'error',
-                'message' => 'QR payment is off. Set a UPI ID in Payment Gateway settings.',
-            ]);
-        }
-
-        $minimum = (float) ($company->payment_gateway2_min ?? $company->payment_gateway_min ?? 1);
-        $maximum = (float) ($company->payment_gateway2_max ?? $company->payment_gateway_max ?? 0);
-        if ($minimum <= 0) {
-            $minimum = 1;
-        }
-        $amount = (float) $post->input('amount');
-        if ($amount < $minimum || ($maximum > 0 && $amount > $maximum)) {
-            return response()->json([
-                'type' => 'error',
-                'message' => 'Amount must be between '.$minimum.' and '.$maximum.'.',
-            ]);
-        }
-
-        if (isset($post->login_key)) {
-            $user = DB::table('users')->where('login_key', $post->login_key)->where('id', $post->user_id)->first();
-        } else {
-            $user = DB::table('users')->where('id', Session::get('user_id'))->first();
-        }
-        if (! $user) {
+        if (! $youpiUser) {
             return response()->json(['type' => 'error', 'message' => 'Login details were not found.']);
         }
+        $checkout = app(\App\Services\Youpi\YoupiPaymentService::class)->appCheckout($youpiUser, $post->input('amount'));
 
-        $orderId = 'QR'.date('YmdHis').rand(11111, 999999);
-        DB::table('fund_requests')->insert([
-            'user_id' => $user->id,
-            'request_to' => 1,
-            'bank_id' => 1,
-            'amount' => $amount,
-            'request_date' => Carbon::now(),
-            'status' => 'Pending',
-            'transfer_mode' => 'UPI QR',
-            'transaction_number' => '',
-            'remark' => 'Pay QR to '.$upiId,
-            'slip_image' => 'slip_image.png',
-            'order_id' => $orderId,
-            'upi' => 2,
-            'created_at' => Carbon::now(),
-            'updated_at' => Carbon::now(),
-        ]);
-
-        $upiUrl = $this->upiIntentUrl($upiId, $amount, $orderId);
-
-        return response()->json([
-            'type' => 'success',
-            'message' => 'Scan QR and pay '.$amount.' to '.$upiId,
-            'pay_url' => url('pay/upi/'.$orderId),
-            'upi_url' => $upiUrl,
-            'upi_id' => $upiId,
-            'order_id' => $orderId,
-            'qr_data' => $upiUrl,
-        ]);
+        return response()->json($checkout['body'], $checkout['http']);
     }
 
     public function AddMoneyStatus(Request $post, $order_id)

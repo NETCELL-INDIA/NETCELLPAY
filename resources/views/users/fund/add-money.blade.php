@@ -31,41 +31,21 @@
     <div class="col-lg-5">
         <div class="card">
             <div class="card-header">
-                <h4 class="card-title mb-0">Add Money Online</h4>
+                <h4 class="card-title mb-0">Add Money — NETCELL-PG</h4>
             </div>
             <div class="card-body">
-                @if(!empty($youpiEnabled))
-                    <form id="youpiPayForm">
-                        @csrf
-                        <div class="mb-3">
-                            <label class="form-label" for="youpiAmount">Amount</label>
-                            <input type="number" name="amount" id="youpiAmount" class="form-control" min="1" step="0.01" required placeholder="Enter amount">
-                        </div>
-                        <button type="submit" class="btn btn-primary" id="youpiPayBtn">Pay now</button>
-                        <p class="text-muted mt-3 mb-0" id="youpiPayMsg">Wallet is credited only after the bank payment is confirmed.</p>
-                    </form>
-                @elseif(!$upiOn)
-                    <div class="alert alert-warning mb-0">Payment gateway is off. Use Fund Request, or contact support.</div>
-                @else
-                    <form id="addMoneyPageForm">
-                        @csrf
-                        <div class="mb-3">
-                            <label class="form-label">Payment method</label>
-                            <div class="form-check">
-                                <input class="form-check-input" type="radio" name="gateway" id="gwUpi" value="upi" checked>
-                                <label class="form-check-label" for="gwUpi">
-                                    UPI — ₹{{ $company->payment_gateway_min }} to ₹{{ $company->payment_gateway_max }}
-                                </label>
-                            </div>
-                        </div>
-                        <div class="mb-3">
-                            <label class="form-label">Amount</label>
-                            <input type="number" name="amount" class="form-control" min="1" step="1" required placeholder="Enter amount">
-                        </div>
-                        <button type="submit" class="btn btn-primary" id="addMoneyPageBtn">Pay now</button>
-                        <a href="{{ url('users/fund/fund-request') }}" class="btn btn-light">Fund Request</a>
-                    </form>
+                @if(empty($youpiEnabled))
+                    <div class="alert alert-warning">NETCELL-PG merchant key is not set on the server, so Pay now cannot open checkout.</div>
                 @endif
+                <form id="youpiPayForm">
+                    @csrf
+                    <div class="mb-3">
+                        <label class="form-label" for="youpiAmount">Amount</label>
+                        <input type="number" name="amount" id="youpiAmount" class="form-control" min="1" step="0.01" required placeholder="Enter amount">
+                    </div>
+                    <button type="submit" class="btn btn-primary" id="youpiPayBtn">Pay now</button>
+                    <p class="text-muted mt-3 mb-0" id="youpiPayMsg">This opens NETCELL-PG. The wallet is credited only after the bank payment is confirmed.</p>
+                </form>
             </div>
         </div>
     </div>
@@ -104,7 +84,7 @@
                                 <tr>
                                     <td>{{ $row->order_id }}</td>
                                     <td>₹{{ number_format((float) $row->amount, 2) }}</td>
-                                    <td>YouPI</td>
+                                    <td>NETCELL-PG</td>
                                     <td>{{ $row->status }}</td>
                                     <td>{{ $row->created_at }}</td>
                                 </tr>
@@ -118,33 +98,6 @@
 </div>
 @endsection
 @section('script')
-<script>
-$('#addMoneyPageForm').on('submit', function (e) {
-    e.preventDefault();
-    var url = '{{ route('addMoneyRequestSubmit') }}';
-    var btn = $('#addMoneyPageBtn');
-    btn.prop('disabled', true).text('Please wait...');
-    $.ajax({
-        url: url,
-        method: 'POST',
-        data: $(this).serialize(),
-        dataType: 'json',
-        success: function (data) {
-            btn.prop('disabled', false).text('Pay now');
-            if (data.type === 'success' && data.pay_url) {
-                window.location.href = data.pay_url;
-                return;
-            }
-            Error_Msg(data.type === 'error' ? 'Error' : 'Done', data.message || 'Unable to start payment.', data.type || 'error');
-        },
-        error: function () {
-            btn.prop('disabled', false).text('Pay now');
-            Error_Msg('Error', 'Unable to start payment.', 'error');
-        }
-    });
-});
-</script>
-@if(!empty($youpiEnabled))
 <script src="{{ rtrim(config('youpi.base_url'), '/') }}/youpi.js"></script>
 <script src="{{ asset('assets/js/youpi-checkout.js') }}?v={{ user_build_serial() }}"></script>
 <script>
@@ -231,5 +184,4 @@ $('#addMoneyPageForm').on('submit', function (e) {
     });
 })();
 </script>
-@endif
 @endsection

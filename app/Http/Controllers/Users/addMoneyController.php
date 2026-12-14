@@ -39,52 +39,10 @@ class addMoneyController extends Controller
         if (! $user) {
             return response()->json(['type' => 'error', 'message' => 'Login details were not found.']);
         }
-        if (\App\Services\Youpi\YoupiClient::configured()) {
-            $checkout = app(\App\Services\Youpi\YoupiPaymentService::class)->appCheckout($user, $post->input('amount'));
 
-            return response()->json($checkout['body'], $checkout['http']);
-        }
-        $company = $this->gatewayCompany();
-        $upiId = \helpers::upiVpa($company ? (string) ($company->payment_gateway_key ?? '') : '');
-        if (! $company || (int) ($company->payment_gateway ?? 0) !== 1 || $upiId === '') {
-            return response()->json(['type' => 'error', 'message' => 'UPI payment is off. Set a UPI ID in Payment Gateway settings.']);
-        }
+        $checkout = app(\App\Services\Youpi\YoupiPaymentService::class)->appCheckout($user, $post->input('amount'));
 
-        $minimum = (float) ($company->payment_gateway_min ?? 1);
-        $maximum = (float) ($company->payment_gateway_max ?? 0);
-        $amount = (float) $post->input('amount');
-        if ($amount < $minimum || ($maximum > 0 && $amount > $maximum)) {
-            return response()->json(['type' => 'error', 'message' => 'Amount must be between '.$minimum.' and '.$maximum.'.']);
-        }
-
-        $orderId = 'PG'.date('YmdHis').rand(11111, 999999);
-        DB::table('fund_requests')->insert([
-            'user_id' => $user->id,
-            'request_to' => 1,
-            'bank_id' => 1,
-            'amount' => $amount,
-            'request_date' => Carbon::now(),
-            'status' => 'Pending',
-            'transfer_mode' => 'UPI',
-            'transaction_number' => '',
-            'remark' => 'Pay to '.$upiId,
-            'slip_image' => 'slip_image.png',
-            'order_id' => $orderId,
-            'upi' => 1,
-            'created_at' => Carbon::now(),
-            'updated_at' => Carbon::now(),
-        ]);
-
-        $upiUrl = $this->upiIntentUrl($upiId, $amount, $orderId);
-
-        return response()->json([
-            'type' => 'success',
-            'message' => 'Pay '.$amount.' to '.$upiId,
-            'pay_url' => url('pay/upi/'.$orderId),
-            'upi_url' => $upiUrl,
-            'upi_id' => $upiId,
-            'order_id' => $orderId,
-        ]);
+        return response()->json($checkout['body'], $checkout['http']);
     }
 
     public function upiPayPage(string $order_id)
