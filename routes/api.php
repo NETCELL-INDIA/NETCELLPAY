@@ -36,7 +36,11 @@ Route::any('/all-upi-add-money/redirect-status', function (Request $post) {
 Route::any('add-money/callback-status',[addMoneyController::class,'AddMoneyCallback'])->name('AddMoneyCallback');
 Route::any('all-upi-add-money/callback-status',[allUpiMoneyController::class,'AddMoneyCallback'])->name('AllUpiAddMoneyCallback');
 
-// YouPI signs this body. It is not a browser session and must not share the add-money callbacks.
+// NETCELL-PG signs this body. It is not a browser session and must not share the add-money callbacks.
+Route::post('/netcell-pg-webhook', [YoupiPaymentController::class, 'webhook'])
+    ->withoutMiddleware('throttle:api')
+    ->middleware('throttle:180,1')
+    ->name('netcellPgWebhook');
 Route::post('/youpi-webhook', [YoupiPaymentController::class, 'webhook'])
     ->withoutMiddleware('throttle:api')
     ->middleware('throttle:180,1')
@@ -114,6 +118,8 @@ Route::group(['middleware' => AppUserCheck::class], function () {
     Route::post('/v1/instant-add-money-qr-code',[allUpiMoneyController::class,'addMoneyRequestSubmit']);
     Route::post('/v1/youpi/payments',[YoupiPaymentController::class,'createApi']);
     Route::post('/v1/youpi/payments/status',[YoupiPaymentController::class,'statusApi']);
+    Route::post('/v1/netcell-pg/payments',[YoupiPaymentController::class,'createApi']);
+    Route::post('/v1/netcell-pg/payments/status',[YoupiPaymentController::class,'statusApi']);
     // Manual UTR / payment request (Android Add Money → Submit Payment Request)
     Route::post('/v1/save-payment-request',[\App\Http\Controllers\AppV1\PaymentRequestController::class,'store']);
     Route::post('/v1/payment-request',[\App\Http\Controllers\AppV1\PaymentRequestController::class,'store']);

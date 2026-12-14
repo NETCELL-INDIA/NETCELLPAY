@@ -3726,6 +3726,47 @@ class helpers
         })->filter()->implode(' | ');
     }
 
+    /** Pull a UPI ID out of a plain VPA or a upi:// link. */
+    public static function upiVpa(string $raw): string
+    {
+        $raw = strtolower(trim($raw));
+        if ($raw === '') {
+            return '';
+        }
+        if (preg_match('/(?:^|[?&])pa=([^&\s]+)/', $raw, $matches)) {
+            $raw = strtolower(trim(rawurldecode($matches[1])));
+        }
+        if (preg_match('/^[a-z0-9][a-z0-9.\-_]{0,255}@[a-z0-9][a-z0-9.\-]{1,64}$/', $raw)) {
+            return $raw;
+        }
+
+        return '';
+    }
+
+    /** Buttons the retailer app already knows how to open. */
+    public static function retailerPayMethods(int $upiOn, int $qrOn): array
+    {
+        $methods = [];
+        if ($upiOn === 1) {
+            $methods[] = [
+                'title' => 'PAY VIA UPI APP',
+                'url' => 'payment_one_gateway',
+                'back_path' => 'done',
+                'r_type' => '_system',
+            ];
+        }
+        if ($qrOn === 1) {
+            $methods[] = [
+                'title' => 'PAY VIA QR CODE',
+                'url' => 'payment_upi_gateway',
+                'back_path' => 'done',
+                'r_type' => '_system',
+            ];
+        }
+
+        return $methods;
+    }
+
     /** UPI id saved in Payment Gateway settings. A value without @ is not a UPI ID and is not sent to the app. */
     public static function appPaymentIds(): array
     {
@@ -3738,24 +3779,36 @@ class helpers
             'upi_max' => '',
             'qr_min' => '',
             'qr_max' => '',
+            'youpi' => 0,
+            'pay_method' => [],
         ];
         try {
             $company = DB::table('companies')->where('id', 1)->first();
             if (! $company) {
+                if (\App\Services\Youpi\YoupiClient::configured()) {
+                    return array_merge($empty, [
+                        'upi_on' => 1,
+                        'qr_on' => 1,
+                        'youpi' => 1,
+                        'pay_method' => self::retailerPayMethods(1, 1),
+                    ]);
+                }
+
                 return $empty;
             }
             $upiKey = trim((string) ($company->payment_gateway_key ?? ''));
-            $vpa = str_contains($upiKey, '@') ? $upiKey : '';
-            // Instant UPI intent only when gateway flag is ON; QR is offered whenever a VPA exists
-            // so Add Money still works when Instant is off.
-            $upiOn = $vpa !== '' && (int) ($company->payment_gateway ?? 0) === 1 ? 1 : 0;
-            $qrOn = $vpa !== '' ? 1 : 0;
+            $vpa = self::upiVpa($upiKey);
+            $youpi = \App\Services\Youpi\YoupiClient::configured();
+            $upiOn = ($youpi || ($vpa !== '' && (int) ($company->payment_gateway ?? 0) === 1)) ? 1 : 0;
+            $qrOn = ($youpi || $vpa !== '') ? 1 : 0;
 
             return [
                 'upi_id' => $vpa,
                 'qr_upi_id' => $vpa,
                 'upi_on' => $upiOn,
                 'qr_on' => $qrOn,
+                'youpi' => $youpi ? 1 : 0,
+                'pay_method' => self::retailerPayMethods($upiOn, $qrOn),
                 'upi_min' => (string) ($company->payment_gateway_min ?? ''),
                 'upi_max' => (string) ($company->payment_gateway_max ?? ''),
                 'qr_min' => (string) ($company->payment_gateway2_min ?? $company->payment_gateway_min ?? ''),

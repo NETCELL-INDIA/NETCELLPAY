@@ -67,7 +67,7 @@ class YoupiPaymentService
                 'name' => $name,
                 'phoneNumber' => $phone,
             ],
-            'metadata' => ['source' => 'netcellpay'],
+            'metadata' => ['source' => 'netcellpay', 'gateway' => 'NETCELL-PG'],
             'returnUrl' => url('users/fund/add-money'),
         ];
 
@@ -114,6 +114,95 @@ class YoupiPaymentService
                 'amount' => (float) $this->money($amount),
                 'status' => $status,
             ],
+        ];
+    }
+
+    /**
+     * Shape used by the retailer app add-money calls. pay_url is what those screens already open.
+     *
+     * @return array{http: int, body: array<string, mixed>}
+     */
+    public function appCheckout(object $user, mixed $amountInput): array
+    {
+        $result = $this->createForUser($user, $amountInput);
+        if (($result['body']['type'] ?? '') !== 'success') {
+            return [
+                'http' => $result['http'],
+                'body' => [
+                    'type' => 'error',
+                    'message' => $result['body']['message'] ?? 'Unable to start UPI payment.',
+                ],
+            ];
+        }
+
+        $body = $result['body'];
+
+        return [
+            'http' => 200,
+            'body' => [
+                'type' => 'success',
+                'message' => 'Complete the UPI payment. Wallet is credited after the bank confirms it.',
+                'pay_url' => $body['checkoutUrl'],
+                'checkoutUrl' => $body['checkoutUrl'],
+                'paymentId' => $body['paymentId'],
+                'upi_url' => $body['checkoutUrl'],
+                'order_id' => $body['orderId'],
+                'orderId' => $body['orderId'],
+                'amount' => $body['amount'],
+                'status' => $body['status'],
+            ],
+        ];
+    }
+
+    /**
+     * Status shape the retailer app already reads from add-money-status.
+     *
+     * @return array<string, mixed>|null
+     */
+    public function appOrderStatus(string $orderId): ?array
+    {
+        $orderId = trim($orderId);
+        if ($orderId === '' || ! Schema::hasTable('youpi_payments')) {
+            return null;
+        }
+
+        $order = DB::table('youpi_payments')->where('order_id', $orderId)->first();
+        if (! $order) {
+            return null;
+        }
+
+        if ($order->status !== 'PAID' && trim((string) ($order->payment_id ?? '')) !== '') {
+            try {
+                $this->syncStatus((int) $order->user_id, (string) $order->payment_id);
+            } catch (\Throwable $e) {
+                Log::error('youpi app status sync failed', ['order' => $orderId]);
+            }
+            $order = DB::table('youpi_payments')->where('id', $order->id)->first() ?: $order;
+        }
+
+        if ($order->status === 'PAID') {
+            return [
+                'status' => 'Success',
+                'type' => 'success',
+                'message' => 'Payment successful. Wallet has been credited.',
+                'amount' => (float) $order->amount,
+                'order_id' => (string) $order->order_id,
+                'transaction_number' => (string) ($order->utr ?? ''),
+            ];
+        }
+
+        if (in_array($order->status, self::CLOSED_EVENTS, true)) {
+            return [
+                'status' => 'Failed',
+                'type' => 'success',
+                'message' => 'transaction is failed.',
+            ];
+        }
+
+        return [
+            'status' => 'Pending',
+            'type' => 'success',
+            'message' => 'Waiting for the payment company to confirm this payment.',
         ];
     }
 

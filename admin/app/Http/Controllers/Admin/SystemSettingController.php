@@ -129,9 +129,12 @@ class SystemSettingController extends Controller
         } elseif ($page === 'payment-gateway') {
             $upiOn = (int) $post->payment_gateway === 1 ? 1 : 0;
             $upiId = strtolower(trim((string) $post->payment_gateway_key));
+            if (preg_match('/(?:^|[?&])pa=([^&\s]+)/', $upiId, $upiMatch)) {
+                $upiId = strtolower(trim(rawurldecode($upiMatch[1])));
+            }
             $min = (float) $post->payment_gateway_min;
             $max = (float) $post->payment_gateway_max;
-            if ($upiOn === 1 && ! preg_match('/^[a-z0-9][a-z0-9.\-_]{1,48}@[a-z]{2,30}$/', $upiId)) {
+            if ($upiOn === 1 && ! preg_match('/^[a-z0-9][a-z0-9.\-_]{0,255}@[a-z0-9][a-z0-9.\-]{1,64}$/', $upiId)) {
                 return response()->json(['type' => 'error', 'message' => 'Enter a UPI ID such as name@bank.']);
             }
             if ($upiOn === 1 && ($min < 1 || $max < $min)) {

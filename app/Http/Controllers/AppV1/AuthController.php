@@ -117,7 +117,8 @@ class AuthController extends Controller
         $compan_data['ifsc'] = $firstBank['ifsc_code'] ?? '';
         $compan_data['account_type'] = $firstBank['account_type'] ?? '';
         $compan_data['bank_details'] = $depositBanks;
-        $compan_data = array_merge($compan_data, \helpers::appPaymentIds());
+        $paymentIds = \helpers::appPaymentIds();
+        $compan_data = array_merge($compan_data, $paymentIds);
 
         $walletBal = round((float) ($user->wallet_balance ?? 0), 2);
         $errors = [
@@ -158,7 +159,8 @@ class AuthController extends Controller
             'parent_id' =>  $user->parent_id,
             'bank_details' => $depositBanks,
             'banks' => $depositBanks,
-            'payment' => \helpers::appPaymentIds(),
+            'payment' => $paymentIds,
+            'pay_method' => $paymentIds['pay_method'] ?? [],
             'whatsapp' =>'whatsapp://send/?phone=+919337692413&text=Hii',
             //   'pay_method' => [
             //   [
@@ -316,6 +318,7 @@ class AuthController extends Controller
                             'bank_details' => \helpers::depositBankDetails(),
                             'banks' => \helpers::depositBankDetails(),
                             'payment' => \helpers::appPaymentIds(),
+                            'pay_method' => \helpers::appPaymentIds()['pay_method'] ?? [],
                             'interval_recharge_minute' => (int) \App\Services\DuplicateRechargeGuard::intervalMinutes(),
                             'interval_recharge_enabled' => \App\Services\DuplicateRechargeGuard::intervalMinutes() > 0 ? 1 : 0,
                         ];
@@ -629,6 +632,7 @@ class AuthController extends Controller
                             'bank_details' => \helpers::depositBankDetails(),
                             'banks' => \helpers::depositBankDetails(),
                             'payment' => \helpers::appPaymentIds(),
+                            'pay_method' => \helpers::appPaymentIds()['pay_method'] ?? [],
                             'interval_recharge_minute' => (int) \App\Services\DuplicateRechargeGuard::intervalMinutes(),
                             'interval_recharge_enabled' => \App\Services\DuplicateRechargeGuard::intervalMinutes() > 0 ? 1 : 0,
                         ];
@@ -841,6 +845,7 @@ class AuthController extends Controller
                         'bank_details' => \helpers::depositBankDetails(),
                         'banks' => \helpers::depositBankDetails(),
                         'payment' => \helpers::appPaymentIds(),
+                        'pay_method' => \helpers::appPaymentIds()['pay_method'] ?? [],
                         'interval_recharge_minute' => (int) \App\Services\DuplicateRechargeGuard::intervalMinutes(),
                         'interval_recharge_enabled' => \App\Services\DuplicateRechargeGuard::intervalMinutes() > 0 ? 1 : 0,
                     ];

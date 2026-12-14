@@ -30,6 +30,8 @@ class YoupiWebhookVerifierTest extends TestCase
 
         $this->assertStringNotContainsString('YOUPI_MERCHANT_KEY', $combined);
         $this->assertStringNotContainsString('YOUPI_WEBHOOK_SECRET', $combined);
+        $this->assertStringNotContainsString('NETCELL_PG_MERCHANT_KEY', $combined);
+        $this->assertStringNotContainsString('NETCELL_PG_WEBHOOK_SECRET', $combined);
         $this->assertStringNotContainsString('mk_live_', $combined);
         $this->assertStringNotContainsString('whsec_', $combined);
     }

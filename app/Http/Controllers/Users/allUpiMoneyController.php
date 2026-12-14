@@ -29,11 +29,25 @@ class allUpiMoneyController extends Controller
             return app(addMoneyController::class)->addMoneyRequestSubmit($post);
         }
 
-        $company = $this->gatewayCompany();
         $stopped = \App\Services\SystemSettingService::blockedMessage();
         if ($stopped) {
             return response()->json(['type' => 'error', 'message' => $stopped]);
         }
+        if (isset($post->login_key)) {
+            $youpiUser = DB::table('users')->where('login_key', $post->login_key)->where('id', $post->user_id)->first();
+        } else {
+            $youpiUser = DB::table('users')->where('id', Session::get('user_id'))->first();
+        }
+        if (\App\Services\Youpi\YoupiClient::configured()) {
+            if (! $youpiUser) {
+                return response()->json(['type' => 'error', 'message' => 'Login details were not found.']);
+            }
+            $checkout = app(\App\Services\Youpi\YoupiPaymentService::class)->appCheckout($youpiUser, $post->input('amount'));
+
+            return response()->json($checkout['body'], $checkout['http']);
+        }
+
+        $company = $this->gatewayCompany();
 
         $upiId = $this->resolveQrUpiId($company);
         if (! $company || $upiId === '') {
@@ -102,8 +116,15 @@ class allUpiMoneyController extends Controller
         if ($lookupId === '') {
             return response()->json(['type' => 'error', 'message' => 'order id not found.']);
         }
-        $report = DB::table('fund_requests')->where('order_id', $lookupId)->first();
+        $report = \Illuminate\Support\Facades\Schema::hasTable('fund_requests')
+            ? DB::table('fund_requests')->where('order_id', $lookupId)->first()
+            : null;
         if (! $report) {
+            $youpiStatus = app(\App\Services\Youpi\YoupiPaymentService::class)->appOrderStatus($lookupId);
+            if ($youpiStatus !== null) {
+                return response()->json($youpiStatus);
+            }
+
             return response()->json(['type' => 'error', 'message' => 'record not found.']);
         }
         if ($report->status == 'Transferred') {
@@ -257,14 +278,14 @@ class allUpiMoneyController extends Controller
         }
         // Prefer dedicated QR gateway key when enabled and looks like a VPA.
         if ((int) ($company->payment_gateway2 ?? 0) === 1) {
-            $key2 = strtolower(trim((string) ($company->payment_gateway2_key ?? '')));
-            if (preg_match('/^[a-z0-9][a-z0-9.\-_]{1,48}@[a-z]{2,30}$/', $key2)) {
+            $key2 = \helpers::upiVpa((string) ($company->payment_gateway2_key ?? ''));
+            if ($key2 !== '') {
                 return $key2;
             }
         }
         // Fallback: same Instant UPI VPA — QR works even when Instant intent is off.
-        $key = strtolower(trim((string) ($company->payment_gateway_key ?? '')));
-        if (preg_match('/^[a-z0-9][a-z0-9.\-_]{1,48}@[a-z]{2,30}$/', $key)) {
+        $key = \helpers::upiVpa((string) ($company->payment_gateway_key ?? ''));
+        if ($key !== '') {
             return $key;
         }
 
@@ -281,14 +302,18 @@ class allUpiMoneyController extends Controller
 
     private function gatewayCompany()
     {
-        $company = DB::table('companies')->where('id', 1)->first();
-        if ($company) {
-            return $company;
-        }
-        $host = (string) (request()->getHost() ?: ($_SERVER['HTTP_HOST'] ?? ''));
-        $company = DB::table('companies')->where('status', '1')->where('domain', $host)->first();
+        try {
+            $company = DB::table('companies')->where('id', 1)->first();
+            if ($company) {
+                return $company;
+            }
+            $host = (string) (request()->getHost() ?: ($_SERVER['HTTP_HOST'] ?? ''));
+            $company = DB::table('companies')->where('status', '1')->where('domain', $host)->first();
 
-        return $company ?: DB::table('companies')->where('status', '1')->first();
+            return $company ?: DB::table('companies')->where('status', '1')->first();
+        } catch (\Throwable $e) {
+            return null;
+        }
     }
 
     private function callbackValue(Request $post, array $keys): string

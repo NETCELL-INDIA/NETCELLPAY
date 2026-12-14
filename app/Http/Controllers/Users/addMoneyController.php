@@ -27,13 +27,26 @@ class addMoneyController extends Controller
             return $this->saveUtrForAdminApproval($post, $utr);
         }
 
-        $company = $this->gatewayCompany();
         $stopped = \App\Services\SystemSettingService::blockedMessage();
         if ($stopped) {
             return response()->json(['type' => 'error', 'message' => $stopped]);
         }
-        $upiId = strtolower(trim((string) ($company->payment_gateway_key ?? '')));
-        if (! $company || (int) ($company->payment_gateway ?? 0) !== 1 || ! preg_match('/^[a-z0-9][a-z0-9.\-_]{1,48}@[a-z]{2,30}$/', $upiId)) {
+        if (isset($post->login_key)) {
+            $user = DB::table('users')->where('login_key', $post->login_key)->where('id', $post->user_id)->first();
+        } else {
+            $user = DB::table('users')->where('id', Session::get('user_id'))->first();
+        }
+        if (! $user) {
+            return response()->json(['type' => 'error', 'message' => 'Login details were not found.']);
+        }
+        if (\App\Services\Youpi\YoupiClient::configured()) {
+            $checkout = app(\App\Services\Youpi\YoupiPaymentService::class)->appCheckout($user, $post->input('amount'));
+
+            return response()->json($checkout['body'], $checkout['http']);
+        }
+        $company = $this->gatewayCompany();
+        $upiId = \helpers::upiVpa($company ? (string) ($company->payment_gateway_key ?? '') : '');
+        if (! $company || (int) ($company->payment_gateway ?? 0) !== 1 || $upiId === '') {
             return response()->json(['type' => 'error', 'message' => 'UPI payment is off. Set a UPI ID in Payment Gateway settings.']);
         }
 
@@ -42,15 +55,6 @@ class addMoneyController extends Controller
         $amount = (float) $post->input('amount');
         if ($amount < $minimum || ($maximum > 0 && $amount > $maximum)) {
             return response()->json(['type' => 'error', 'message' => 'Amount must be between '.$minimum.' and '.$maximum.'.']);
-        }
-
-        if (isset($post->login_key)) {
-            $user = DB::table('users')->where('login_key', $post->login_key)->where('id', $post->user_id)->first();
-        } else {
-            $user = DB::table('users')->where('id', Session::get('user_id'))->first();
-        }
-        if (! $user) {
-            return response()->json(['type' => 'error', 'message' => 'Login details were not found.']);
         }
 
         $orderId = 'PG'.date('YmdHis').rand(11111, 999999);
@@ -85,17 +89,14 @@ class addMoneyController extends Controller
 
     public function upiPayPage(string $order_id)
     {
-        if (! preg_match('/^PG[0-9]{12,30}$/', $order_id)) {
+        if (! preg_match('/^(?:PG|QR)[0-9]{12,30}$/', $order_id)) {
             abort(404);
         }
         // Instant UPI uses upi=1; QR add-money uses upi=2 — both share this pay page.
         $row = DB::table('fund_requests')->where('order_id', $order_id)->whereIn('upi', [1, 2])->first();
         $company = $this->gatewayCompany();
-        $upiId = strtolower(trim((string) ($company->payment_gateway_key ?? '')));
-        $gatewayOn = (int) ($company->payment_gateway ?? 0) === 1
-            || (int) ($company->payment_gateway2 ?? 0) === 1
-            || preg_match('/^[a-z0-9][a-z0-9.\-_]{1,48}@[a-z]{2,30}$/', $upiId);
-        if (! $row || ! $company || ! $gatewayOn || ! preg_match('/^[a-z0-9][a-z0-9.\-_]{1,48}@[a-z]{2,30}$/', $upiId)) {
+        $upiId = \helpers::upiVpa($company ? (string) ($company->payment_gateway_key ?? '') : '');
+        if (! $row || ! $company || $upiId === '') {
             abort(404);
         }
         $amount = number_format((float) $row->amount, 2, '.', '');
@@ -122,7 +123,9 @@ class addMoneyController extends Controller
 
         $lookupId = trim((string) ($order_id !== '' ? $order_id : $post->input('order_id')));
         if($lookupId !== ''){
-            $report = DB::table('fund_requests')->where('order_id', $lookupId)->first();
+            $report = \Illuminate\Support\Facades\Schema::hasTable('fund_requests')
+                ? DB::table('fund_requests')->where('order_id', $lookupId)->first()
+                : null;
             if($report){
                 if($report->status == "Transferred"){
                     try {
@@ -151,6 +154,11 @@ class addMoneyController extends Controller
                     ));
                 }    
             }else{
+                $youpiStatus = app(\App\Services\Youpi\YoupiPaymentService::class)->appOrderStatus($lookupId);
+                if ($youpiStatus !== null) {
+                    return response()->json($youpiStatus);
+                }
+
                 return response()->json(array(
                     'type' => 'error',  
                     'message' => "record not found."
@@ -391,14 +399,18 @@ class addMoneyController extends Controller
 
     private function gatewayCompany()
     {
-        $company = DB::table('companies')->where('id', 1)->first();
-        if ($company) {
-            return $company;
-        }
-        $host = (string) (request()->getHost() ?: ($_SERVER['HTTP_HOST'] ?? ''));
-        $company = DB::table('companies')->where('status', '1')->where('domain', $host)->first();
+        try {
+            $company = DB::table('companies')->where('id', 1)->first();
+            if ($company) {
+                return $company;
+            }
+            $host = (string) (request()->getHost() ?: ($_SERVER['HTTP_HOST'] ?? ''));
+            $company = DB::table('companies')->where('status', '1')->where('domain', $host)->first();
 
-        return $company ?: DB::table('companies')->where('status', '1')->first();
+            return $company ?: DB::table('companies')->where('status', '1')->first();
+        } catch (\Throwable $e) {
+            return null;
+        }
     }
 
     private function callbackValue(Request $post, array $keys): string

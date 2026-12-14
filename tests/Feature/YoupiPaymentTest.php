@@ -52,7 +52,7 @@ class YoupiPaymentTest extends TestCase
             ], 201),
         ]);
 
-        $response = $this->postJson('/api/v1/youpi/payments', [
+        $response = $this->postJson('/api/v1/netcell-pg/payments', [
             'login_key' => 'youpi-login',
             'user_id' => 7,
             'amount' => 499,
@@ -78,12 +78,46 @@ class YoupiPaymentTest extends TestCase
                 && ($data['currency'] ?? '') === 'INR'
                 && ($data['customerName'] ?? '') === 'Ravi'
                 && ($data['customerPhone'] ?? '') === '9876543210'
-                && ($data['metadata']['source'] ?? '') === 'netcellpay';
+                && ($data['metadata']['source'] ?? '') === 'netcellpay'
+                && ($data['metadata']['gateway'] ?? '') === 'NETCELL-PG';
         });
 
         $order = DB::table('youpi_payments')->where('payment_id', 'pay_abc12345')->first();
         $this->assertNotNull($order);
         $this->assertSame('INITIATED', $order->status);
+        $this->assertSame(0.0, (float) DB::table('users')->where('id', 7)->value('wallet_balance'));
+    }
+
+    public function test_retailer_add_money_opens_youpi_checkout(): void
+    {
+        Http::preventStrayRequests();
+        Http::fake([
+            'https://netcellupi.in/api/v1/payments' => Http::response([
+                'paymentId' => 'pay_retailer1',
+                'checkoutUrl' => 'https://netcellupi.in/checkout/pay_retailer1',
+                'orderId' => 'ignored',
+                'amount' => '499.00',
+                'status' => 'INITIATED',
+            ], 201),
+        ]);
+
+        $this->postJson('/api/v1/instant-add-money', [
+            'login_key' => 'youpi-login',
+            'user_id' => 7,
+            'amount' => 499,
+        ])->assertOk()
+            ->assertJsonPath('type', 'success')
+            ->assertJsonPath('paymentId', 'pay_retailer1')
+            ->assertJsonPath('pay_url', 'https://netcellupi.in/checkout/pay_retailer1');
+
+        $this->postJson('/api/v1/instant-add-money-qr-code', [
+            'login_key' => 'youpi-login',
+            'user_id' => 7,
+            'amount' => 499,
+        ])->assertOk()
+            ->assertJsonPath('type', 'success')
+            ->assertJsonPath('pay_url', 'https://netcellupi.in/checkout/pay_retailer1');
+
         $this->assertSame(0.0, (float) DB::table('users')->where('id', 7)->value('wallet_balance'));
     }
 
@@ -95,6 +129,8 @@ class YoupiPaymentTest extends TestCase
         $this->postWebhook($raw, 'sha256='.str_repeat('ab', 32), 'del-bad')
             ->assertStatus(401)
             ->assertJsonPath('message', 'Invalid signature');
+        $this->postWebhook($raw, 'sha256='.str_repeat('ab', 32), 'del-bad', '/api/youpi-webhook')
+            ->assertStatus(401);
 
         $this->assertSame('INITIATED', DB::table('youpi_payments')->where('order_id', 'YPBAD')->value('status'));
         $this->assertSame(0.0, (float) DB::table('users')->where('id', 7)->value('wallet_balance'));
@@ -281,7 +317,7 @@ class YoupiPaymentTest extends TestCase
         return 'sha256='.hash_hmac('sha256', $raw, self::SECRET);
     }
 
-    private function postWebhook(string $raw, ?string $signature, ?string $deliveryId)
+    private function postWebhook(string $raw, ?string $signature, ?string $deliveryId, string $path = '/api/netcell-pg-webhook')
     {
         $server = [
             'CONTENT_TYPE' => 'application/json',
@@ -294,6 +330,6 @@ class YoupiPaymentTest extends TestCase
             $server['HTTP_X_GATEWAY_DELIVERY_ID'] = $deliveryId;
         }
 
-        return $this->call('POST', '/api/youpi-webhook', [], [], [], $server, $raw);
+        return $this->call('POST', $path, [], [], [], $server, $raw);
     }
 }

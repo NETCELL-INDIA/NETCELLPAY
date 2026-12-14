@@ -46,10 +46,9 @@ class FundController extends Controller
             $youpiRecent = collect();
         }
 
-        $upiId = strtolower(trim((string) ($company->payment_gateway_key ?? '')));
-        $upiOn = $company
-            && (int) ($company->payment_gateway ?? 0) === 1
-            && preg_match('/^[a-z0-9][a-z0-9.\-_]{1,48}@[a-z]{2,30}$/', $upiId) === 1;
+        $upiId = \helpers::upiVpa((string) (is_object($company) ? ($company->payment_gateway_key ?? '') : ''));
+        $upiOn = YoupiClient::configured()
+            || ($company && (int) ($company->payment_gateway ?? 0) === 1 && $upiId !== '');
 
         return view('users.fund.add-money', [
             'company' => $company,

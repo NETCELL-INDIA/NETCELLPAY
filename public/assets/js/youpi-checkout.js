@@ -1,4 +1,4 @@
-// Opens YouPI checkout. This file must never contain merchant keys or webhook secrets.
+// Opens NETCELL-PG checkout (youpi.js). This file must never contain merchant keys or webhook secrets.
 // Browser events are UI only. The server marks an order paid from the signed webhook.
 window.YoupiCheckout = {
     open: function (data) {
