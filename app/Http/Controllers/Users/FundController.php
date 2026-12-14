@@ -7,7 +7,9 @@ use Illuminate\Http\Request;
 use Redirect;
 use Validator;
 use Carbon\Carbon;
+use App\Services\Youpi\YoupiClient;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Session;
 class FundController extends Controller
 {
@@ -31,12 +33,32 @@ class FundController extends Controller
             ->limit(15)
             ->get(['order_id', 'amount', 'status', 'upi', 'created_at', 'decision_remark']);
 
+        $youpiRecent = collect();
+        try {
+            if (Schema::hasTable('youpi_payments')) {
+                $youpiRecent = DB::table('youpi_payments')
+                    ->where('user_id', Session::get('user_id'))
+                    ->orderByDesc('id')
+                    ->limit(15)
+                    ->get(['order_id', 'amount', 'status', 'created_at']);
+            }
+        } catch (\Throwable $e) {
+            $youpiRecent = collect();
+        }
+
+        $upiId = strtolower(trim((string) ($company->payment_gateway_key ?? '')));
+        $upiOn = $company
+            && (int) ($company->payment_gateway ?? 0) === 1
+            && preg_match('/^[a-z0-9][a-z0-9.\-_]{1,48}@[a-z]{2,30}$/', $upiId) === 1;
+
         return view('users.fund.add-money', [
             'company' => $company,
             'recent' => $recent,
+            'youpiRecent' => $youpiRecent,
             'banks' => \helpers::depositBankDetails(),
-            'upiOn' => false,
+            'upiOn' => $upiOn,
             'qrOn' => false,
+            'youpiEnabled' => YoupiClient::configured(),
         ]);
     }
 

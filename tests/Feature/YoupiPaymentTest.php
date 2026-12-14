@@ -1,0 +1,299 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Services\SystemSettingService;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Schema;
+use Tests\TestCase;
+
+class YoupiPaymentTest extends TestCase
+{
+    private const SECRET = 'whsec_test_secret';
+
+    private const MERCHANT_KEY = 'mk_live_test_secret_key';
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->useMemorySqlite();
+        SystemSettingService::forgetCache();
+        config([
+            'youpi.base_url' => 'https://netcellupi.in',
+            'youpi.merchant_id' => 'merchant-uuid',
+            'youpi.merchant_key' => self::MERCHANT_KEY,
+            'youpi.webhook_secret' => self::SECRET,
+        ]);
+        $this->migrate();
+        DB::table('users')->insert([
+            'id' => 7,
+            'login_key' => 'youpi-login',
+            'role_id' => 3,
+            'first_name' => 'Ravi',
+            'mobile_number' => '9876543210',
+            'wallet_balance' => 0,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+    }
+
+    public function test_create_payment_calls_gateway_and_hides_the_merchant_key(): void
+    {
+        Http::preventStrayRequests();
+        Http::fake([
+            'https://netcellupi.in/api/v1/payments' => Http::response([
+                'paymentId' => 'pay_abc12345',
+                'checkoutUrl' => 'https://netcellupi.in/checkout/pay_abc12345',
+                'orderId' => 'ignored',
+                'amount' => '499.00',
+                'status' => 'INITIATED',
+            ], 201),
+        ]);
+
+        $response = $this->postJson('/api/v1/youpi/payments', [
+            'login_key' => 'youpi-login',
+            'user_id' => 7,
+            'amount' => 499,
+        ]);
+
+        $response->assertCreated()
+            ->assertJsonPath('paymentId', 'pay_abc12345')
+            ->assertJsonPath('checkoutUrl', 'https://netcellupi.in/checkout/pay_abc12345')
+            ->assertJsonPath('amount', 499)
+            ->assertJsonPath('status', 'INITIATED');
+        $this->assertStringNotContainsString(self::MERCHANT_KEY, $response->getContent());
+        $this->assertStringNotContainsString(self::SECRET, $response->getContent());
+
+        Http::assertSent(function ($request) {
+            $data = $request->data();
+
+            return $request->method() === 'POST'
+                && $request->url() === 'https://netcellupi.in/api/v1/payments'
+                && $request->hasHeader('X-Merchant-Key', self::MERCHANT_KEY)
+                && $request->hasHeader('X-Merchant-Id', 'merchant-uuid')
+                && $request->hasHeader('Idempotency-Key', $data['orderId'] ?? '')
+                && ($data['amount'] ?? '') === '499.00'
+                && ($data['currency'] ?? '') === 'INR'
+                && ($data['customerName'] ?? '') === 'Ravi'
+                && ($data['customerPhone'] ?? '') === '9876543210'
+                && ($data['metadata']['source'] ?? '') === 'netcellpay';
+        });
+
+        $order = DB::table('youpi_payments')->where('payment_id', 'pay_abc12345')->first();
+        $this->assertNotNull($order);
+        $this->assertSame('INITIATED', $order->status);
+        $this->assertSame(0.0, (float) DB::table('users')->where('id', 7)->value('wallet_balance'));
+    }
+
+    public function test_webhook_rejects_a_bad_signature_before_crediting(): void
+    {
+        $this->seedOrder('YPBAD', 'pay_bad12345');
+        $raw = $this->payload('YPBAD', 'SUCCESS', 'UPI', '499.00', '123456789012');
+
+        $this->postWebhook($raw, 'sha256='.str_repeat('ab', 32), 'del-bad')
+            ->assertStatus(401)
+            ->assertJsonPath('message', 'Invalid signature');
+
+        $this->assertSame('INITIATED', DB::table('youpi_payments')->where('order_id', 'YPBAD')->value('status'));
+        $this->assertSame(0.0, (float) DB::table('users')->where('id', 7)->value('wallet_balance'));
+        $this->assertSame(0, DB::table('reports')->count());
+    }
+
+    public function test_webhook_marks_upi_paid_once_and_ignores_a_duplicate_delivery(): void
+    {
+        $this->seedOrder('YPOK', 'pay_ok123456');
+        $raw = $this->payload('YPOK', 'SUCCESS', 'UPI', '499.00', '123456789012', 'pay_ok123456');
+        $signature = $this->sign($raw);
+
+        $this->postWebhook($raw, $signature, 'del-ok')
+            ->assertOk()
+            ->assertJsonPath('status', 'PAID')
+            ->assertJsonPath('duplicate', false);
+
+        $this->postWebhook($raw, $signature, 'del-ok')
+            ->assertOk()
+            ->assertJsonPath('duplicate', true);
+
+        $this->assertSame('PAID', DB::table('youpi_payments')->where('order_id', 'YPOK')->value('status'));
+        $this->assertSame('123456789012', DB::table('youpi_payments')->where('order_id', 'YPOK')->value('utr'));
+        $this->assertSame(499.0, (float) DB::table('users')->where('id', 7)->value('wallet_balance'));
+        $this->assertSame(1, DB::table('reports')->where('order_id', 'YPOK')->where('status', 'Success')->count());
+        $this->assertSame(1, DB::table('youpi_webhook_deliveries')->where('delivery_id', 'del-ok')->count());
+    }
+
+    public function test_webhook_does_not_treat_cod_as_paid(): void
+    {
+        $this->seedOrder('YPCOD', 'pay_cod12345');
+        $raw = $this->payload('YPCOD', 'SUCCESS', 'COD', '499.00', '999999999999');
+
+        $this->postWebhook($raw, $this->sign($raw), 'del-cod')->assertOk();
+
+        $this->assertSame('INITIATED', DB::table('youpi_payments')->where('order_id', 'YPCOD')->value('status'));
+        $this->assertSame(0.0, (float) DB::table('users')->where('id', 7)->value('wallet_balance'));
+    }
+
+    public function test_status_check_credits_a_reconciled_upi_payment_once(): void
+    {
+        $this->seedOrder('YPSYNC', 'pay_sync1234');
+        Http::preventStrayRequests();
+        Http::fake([
+            'https://netcellupi.in/api/v1/payments/pay_sync1234' => Http::response([
+                'paymentId' => 'pay_sync1234',
+                'orderId' => 'YPSYNC',
+                'amount' => '499.00',
+                'currency' => 'INR',
+                'status' => 'RECONCILED',
+                'method' => 'UPI',
+                'utr' => '555666777888',
+            ], 200),
+        ]);
+
+        $this->postJson('/api/v1/youpi/payments/status', [
+            'login_key' => 'youpi-login',
+            'user_id' => 7,
+            'paymentId' => 'pay_sync1234',
+        ])->assertOk()->assertJsonPath('status', 'PAID')->assertJsonPath('utr', '555666777888');
+
+        $this->postJson('/api/v1/youpi/payments/status', [
+            'login_key' => 'youpi-login',
+            'user_id' => 7,
+            'paymentId' => 'pay_sync1234',
+        ])->assertOk()->assertJsonPath('status', 'PAID');
+
+        $this->assertSame(499.0, (float) DB::table('users')->where('id', 7)->value('wallet_balance'));
+        $this->assertSame(1, DB::table('reports')->where('order_id', 'YPSYNC')->count());
+
+        Http::assertSent(function ($request) {
+            return $request->method() === 'GET'
+                && $request->hasHeader('X-Merchant-Key', self::MERCHANT_KEY);
+        });
+    }
+
+    private function useMemorySqlite(): void
+    {
+        config([
+            'database.default' => 'sqlite',
+            'database.connections.sqlite' => [
+                'driver' => 'sqlite',
+                'database' => ':memory:',
+                'prefix' => '',
+                'foreign_key_constraints' => false,
+            ],
+        ]);
+        DB::purge('mysql');
+        DB::purge('sqlite');
+        DB::setDefaultConnection('sqlite');
+
+        $driver = DB::connection()->getDriverName();
+        $configured = config('database.connections.sqlite.database');
+        if ($driver !== 'sqlite' || $configured !== ':memory:') {
+            $this->fail('Refusing YouPI tests on '.$driver.'/'.$configured);
+        }
+    }
+
+    private function migrate(): void
+    {
+        Schema::connection('sqlite')->create('users', function (Blueprint $table) {
+            $table->id();
+            $table->string('login_key')->nullable();
+            $table->unsignedInteger('role_id')->default(3);
+            $table->string('first_name')->nullable();
+            $table->string('mobile_number')->nullable();
+            $table->decimal('wallet_balance', 12, 2)->default(0);
+            $table->timestamps();
+        });
+        Schema::connection('sqlite')->create('reports', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('user_id');
+            $table->unsignedBigInteger('credit_user_id')->default(0);
+            $table->unsignedBigInteger('debit_user_id')->default(0);
+            $table->decimal('amount', 12, 2);
+            $table->decimal('total_amount', 12, 2);
+            $table->string('fund_type')->nullable();
+            $table->string('transaction_type')->nullable();
+            $table->string('remark')->nullable();
+            $table->string('order_id')->nullable();
+            $table->string('status')->nullable();
+            $table->decimal('opening_balance', 12, 2)->default(0);
+            $table->decimal('closing_balance', 12, 2)->default(0);
+            $table->string('transaction_date')->nullable();
+            $table->timestamps();
+        });
+        Schema::connection('sqlite')->create('youpi_payments', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('user_id')->index();
+            $table->string('order_id', 64)->unique();
+            $table->string('payment_id', 80)->nullable()->index();
+            $table->decimal('amount', 12, 2);
+            $table->string('currency', 3)->default('INR');
+            $table->string('status', 32)->default('INITIATED');
+            $table->string('method', 16)->nullable();
+            $table->string('utr', 64)->nullable();
+            $table->string('customer_name', 120)->nullable();
+            $table->string('customer_phone', 15)->nullable();
+            $table->text('checkout_url')->nullable();
+            $table->string('gateway_event', 32)->nullable();
+            $table->timestamp('paid_at')->nullable();
+            $table->timestamps();
+        });
+        Schema::connection('sqlite')->create('youpi_webhook_deliveries', function (Blueprint $table) {
+            $table->id();
+            $table->string('delivery_id', 128)->unique();
+            $table->string('order_id', 64)->index();
+            $table->string('event', 32)->nullable();
+            $table->timestamp('created_at')->nullable();
+        });
+    }
+
+    private function seedOrder(string $orderId, string $paymentId): void
+    {
+        DB::table('youpi_payments')->insert([
+            'user_id' => 7,
+            'order_id' => $orderId,
+            'payment_id' => $paymentId,
+            'amount' => 499,
+            'currency' => 'INR',
+            'status' => 'INITIATED',
+            'customer_name' => 'Ravi',
+            'customer_phone' => '9876543210',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+    }
+
+    private function payload(string $orderId, string $event, string $method, string $amount, string $utr, string $paymentId = 'pay_bad12345'): string
+    {
+        return json_encode([
+            'event' => $event,
+            'paymentId' => $paymentId,
+            'orderId' => $orderId,
+            'amount' => $amount,
+            'currency' => 'INR',
+            'method' => $method,
+            'utr' => $utr,
+        ], JSON_UNESCAPED_SLASHES);
+    }
+
+    private function sign(string $raw): string
+    {
+        return 'sha256='.hash_hmac('sha256', $raw, self::SECRET);
+    }
+
+    private function postWebhook(string $raw, ?string $signature, ?string $deliveryId)
+    {
+        $server = [
+            'CONTENT_TYPE' => 'application/json',
+            'HTTP_ACCEPT' => 'application/json',
+        ];
+        if ($signature !== null) {
+            $server['HTTP_X_GATEWAY_SIGNATURE'] = $signature;
+        }
+        if ($deliveryId !== null) {
+            $server['HTTP_X_GATEWAY_DELIVERY_ID'] = $deliveryId;
+        }
+
+        return $this->call('POST', '/api/youpi-webhook', [], [], [], $server, $raw);
+    }
+}

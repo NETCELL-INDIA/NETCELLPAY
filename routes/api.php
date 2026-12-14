@@ -6,6 +6,7 @@ use App\Http\Controllers\ApiPartner\ApiController;
 use App\Http\Controllers\Users\RechargeController;
 use App\Http\Controllers\Users\addMoneyController;
 use App\Http\Controllers\Users\allUpiMoneyController;
+use App\Http\Controllers\Users\YoupiPaymentController;
 use App\Http\Middleware\ApiPartnerCheck;
 use App\Http\Middleware\AppUserCheck;
 ////App APis Controllers Start
@@ -34,6 +35,12 @@ Route::any('/all-upi-add-money/redirect-status', function (Request $post) {
 
 Route::any('add-money/callback-status',[addMoneyController::class,'AddMoneyCallback'])->name('AddMoneyCallback');
 Route::any('all-upi-add-money/callback-status',[allUpiMoneyController::class,'AddMoneyCallback'])->name('AllUpiAddMoneyCallback');
+
+// YouPI signs this body. It is not a browser session and must not share the add-money callbacks.
+Route::post('/youpi-webhook', [YoupiPaymentController::class, 'webhook'])
+    ->withoutMiddleware('throttle:api')
+    ->middleware('throttle:180,1')
+    ->name('youpiWebhook');
 
 Route::group(['middleware' => ApiPartnerCheck::class], function () {
     Route::get('/ApiPartner/V1/Recharge',[RechargeController::class,'rechargeCall']);
@@ -105,6 +112,8 @@ Route::group(['middleware' => AppUserCheck::class], function () {
     Route::post('/v1/bill-pay',[ServicesController::class,'billPay']);
     Route::post('/v1/instant-add-money',[addMoneyController::class,'addMoneyRequestSubmit']);
     Route::post('/v1/instant-add-money-qr-code',[allUpiMoneyController::class,'addMoneyRequestSubmit']);
+    Route::post('/v1/youpi/payments',[YoupiPaymentController::class,'createApi']);
+    Route::post('/v1/youpi/payments/status',[YoupiPaymentController::class,'statusApi']);
     // Manual UTR / payment request (Android Add Money → Submit Payment Request)
     Route::post('/v1/save-payment-request',[\App\Http\Controllers\AppV1\PaymentRequestController::class,'store']);
     Route::post('/v1/payment-request',[\App\Http\Controllers\AppV1\PaymentRequestController::class,'store']);

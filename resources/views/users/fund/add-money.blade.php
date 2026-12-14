@@ -34,7 +34,17 @@
                 <h4 class="card-title mb-0">Add Money Online</h4>
             </div>
             <div class="card-body">
-                @if(!$upiOn)
+                @if(!empty($youpiEnabled))
+                    <form id="youpiPayForm">
+                        @csrf
+                        <div class="mb-3">
+                            <label class="form-label" for="youpiAmount">Amount</label>
+                            <input type="number" name="amount" id="youpiAmount" class="form-control" min="1" step="0.01" required placeholder="Enter amount">
+                        </div>
+                        <button type="submit" class="btn btn-primary" id="youpiPayBtn">Pay now</button>
+                        <p class="text-muted mt-3 mb-0" id="youpiPayMsg">Wallet is credited only after the bank payment is confirmed.</p>
+                    </form>
+                @elseif(!$upiOn)
                     <div class="alert alert-warning mb-0">Payment gateway is off. Use Fund Request, or contact support.</div>
                 @else
                     <form id="addMoneyPageForm">
@@ -86,8 +96,19 @@
                                     <td>{{ $row->created_at }}</td>
                                 </tr>
                             @empty
+                                @if(($youpiRecent ?? collect())->isEmpty())
                                 <tr><td colspan="5" class="text-muted text-center">No online payments yet.</td></tr>
+                                @endif
                             @endforelse
+                            @foreach(($youpiRecent ?? collect()) as $row)
+                                <tr>
+                                    <td>{{ $row->order_id }}</td>
+                                    <td>₹{{ number_format((float) $row->amount, 2) }}</td>
+                                    <td>YouPI</td>
+                                    <td>{{ $row->status }}</td>
+                                    <td>{{ $row->created_at }}</td>
+                                </tr>
+                            @endforeach
                         </tbody>
                     </table>
                 </div>
@@ -123,4 +144,92 @@ $('#addMoneyPageForm').on('submit', function (e) {
     });
 });
 </script>
+@if(!empty($youpiEnabled))
+<script src="{{ rtrim(config('youpi.base_url'), '/') }}/youpi.js"></script>
+<script src="{{ asset('assets/js/youpi-checkout.js') }}?v={{ user_build_serial() }}"></script>
+<script>
+(function () {
+    var watching = false;
+    function watchYoupi(data) {
+        if (watching || !data || !data.paymentId) {
+            return;
+        }
+        watching = true;
+        var tries = 0;
+        var timer = setInterval(function () {
+            tries += 1;
+            $.ajax({
+                url: @json(route('youpiStatus')),
+                method: 'POST',
+                dataType: 'json',
+                data: {
+                    _token: @json(csrf_token()),
+                    paymentId: data.paymentId
+                },
+                success: function (res) {
+                    var status = (res && res.status) ? String(res.status) : '';
+                    if (status === 'PAID') {
+                        clearInterval(timer);
+                        $('#youpiPayMsg').text('Payment confirmed. Wallet credited.');
+                        window.location.reload();
+                        return;
+                    }
+                    if (status === 'FAILED' || status === 'EXPIRED' || status === 'CANCELLED') {
+                        clearInterval(timer);
+                        watching = false;
+                        $('#youpiPayBtn').prop('disabled', false).text('Pay now');
+                        $('#youpiPayMsg').text('Payment was not completed.');
+                    }
+                }
+            });
+            if (tries >= 12) {
+                clearInterval(timer);
+                watching = false;
+                $('#youpiPayBtn').prop('disabled', false).text('Pay now');
+                $('#youpiPayMsg').text('Still waiting for bank confirmation. Refresh this page in a minute.');
+            }
+        }, 5000);
+    }
+    window.youpiOnCheckoutEvent = function (data) {
+        $('#youpiPayMsg').text('Checking payment status...');
+        watchYoupi(data);
+    };
+    window.youpiOnCheckoutClose = function (data) {
+        $('#youpiPayMsg').text('Payment window closed. Waiting for bank confirmation.');
+        watchYoupi(data);
+    };
+    $('#youpiPayForm').on('submit', function (e) {
+        e.preventDefault();
+        var btn = $('#youpiPayBtn');
+        btn.prop('disabled', true).text('Please wait...');
+        $('#youpiPayMsg').text('Starting payment...');
+        $.ajax({
+            url: @json(route('youpiPay')),
+            method: 'POST',
+            data: $(this).serialize(),
+            dataType: 'json',
+            success: function (data) {
+                if (data && data.paymentId) {
+                    $('#youpiPayMsg').text('Complete the UPI payment. The wallet is credited after confirmation.');
+                    if (window.YoupiCheckout) {
+                        window.YoupiCheckout.open(data);
+                    } else if (data.checkoutUrl) {
+                        window.location.href = data.checkoutUrl;
+                    }
+                    watchYoupi(data);
+                    return;
+                }
+                btn.prop('disabled', false).text('Pay now');
+                $('#youpiPayMsg').text((data && data.message) ? data.message : 'Unable to start payment.');
+            },
+            error: function (xhr) {
+                btn.prop('disabled', false).text('Pay now');
+                var message = (xhr.responseJSON && xhr.responseJSON.message) ? xhr.responseJSON.message : 'Unable to start payment.';
+                $('#youpiPayMsg').text(message);
+            }
+        });
+    });
+})();
+</script>
+@endif
 @endsection

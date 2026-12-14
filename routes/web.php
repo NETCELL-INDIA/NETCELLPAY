@@ -23,6 +23,7 @@ use App\Http\Controllers\Users\SecurityController;
 use App\Http\Controllers\Users\ApiSettingsController;
 use App\Http\Controllers\Users\addMoneyController;
 use App\Http\Controllers\Users\allUpiMoneyController;
+use App\Http\Controllers\Users\YoupiPaymentController;
 use App\Http\Controllers\Users\BankController;
 use App\Http\Controllers\Users\CallBackController;
 use App\Http\Controllers\Users\BillPaymentsController;
@@ -308,6 +309,8 @@ Route::group(['middleware' => userCheck::class], function () {
     Route::post('users/fund/add-money/submit',[addMoneyController::class,'addMoneyRequestSubmit'])->name('addMoneyRequestSubmit');
 
     Route::post('users/fund/add-money-qr-code/submit',[allUpiMoneyController::class,'addMoneyRequestSubmit'])->name('allUpiAddMoneyRequestSubmit');
+    Route::post('users/fund/youpi/pay',[YoupiPaymentController::class,'create'])->name('youpiPay');
+    Route::post('users/fund/youpi/status',[YoupiPaymentController::class,'status'])->name('youpiStatus');
 
     
     //Route::post('users/fund/fund-report/search_user',[FundReportsController::class,'searchUuser'])->name('fundsearchUuser');

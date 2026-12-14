@@ -15,6 +15,10 @@
         </div>
     </div>
 </footer>
+@if(\App\Services\Youpi\YoupiClient::configured())
+<script src="{{ rtrim((string) config('youpi.base_url'), '/') }}/youpi.js"></script>
+<script src="{{ asset('assets/js/youpi-checkout.js') }}?v={{ user_build_serial() }}"></script>
+@endif
 <script>
 
     $("#helpSupport").click(function(){
@@ -30,10 +34,11 @@
     $("#addMoney_details_form").submit(function(e) {
         e.preventDefault();
         const fd = new FormData(this);
+        var youpiOn = @json(\App\Services\Youpi\YoupiClient::configured());
         $("#addMoney_details_btn").text('Please wait...');
         $('#addMoney_details_btn').prop('disabled', true);
         $.ajax({
-          url: '{{ route('addMoneyRequestSubmit') }}',
+          url: youpiOn ? @json(route('youpiPay')) : '{{ route('addMoneyRequestSubmit') }}',
           method: 'post',
           data: fd,
           cache: false,
@@ -45,7 +50,17 @@
                 Error_Msg(capitalizeFirstLetter(data.type),data.message,data.type);
                 $("#addMoney_details_btn").text('Submit');
                 $('#addMoney_details_btn').prop('disabled', false);
-            }else if(data.type=="success"){  
+            }else if(data.paymentId || data.checkoutUrl){
+                $("#addMoney_details_btn").text('Submit');
+                $('#addMoney_details_btn').prop('disabled', false);
+                $("#addMoney_details_form")[0].reset();
+                $("#addMoneyModal").modal('hide');
+                if (window.YoupiCheckout) {
+                    window.YoupiCheckout.open(data);
+                } else if (data.checkoutUrl) {
+                    window.location.href = data.checkoutUrl;
+                }
+            }else if(data.type=="success" && data.pay_url){
                 Error_Msg(data.type,data.message,"success");
                 $("#addMoney_details_btn").text('Submit');
                 $('#addMoney_details_btn').prop('disabled', false);
@@ -53,18 +68,53 @@
                 $("#addMoneyModal").modal('hide');
                 window.location.replace(data.pay_url);
             }else{
-                Error_Msg("Oops...","Something went wrong!","error");
+                Error_Msg("Oops...", (data && data.message) ? data.message : "Something went wrong!","error");
                 $("#addMoney_details_btn").text('Submit');
                 $('#addMoney_details_btn').prop('disabled', false);
             }
           },
-          error: function( jqXhr, textStatus, errorThrown ){
-            Error_Msg("Oops...","Something went wrong!","error");
+          error: function(jqXhr){
+            var message = (jqXhr.responseJSON && jqXhr.responseJSON.message) ? jqXhr.responseJSON.message : 'Something went wrong!';
+            Error_Msg("Oops...", message, "error");
             $("#addMoney_details_btn").text('Submit');
             $('#addMoney_details_btn').prop('disabled', false);
          }
         });
-    }); 
+    });
+
+    window.youpiOnCheckoutEvent = function (data) { watchYoupiPayment(data); };
+    window.youpiOnCheckoutClose = function (data) { watchYoupiPayment(data); };
+    function watchYoupiPayment(data) {
+        if (!data || !data.paymentId || window.youpiWatching) {
+            return;
+        }
+        window.youpiWatching = true;
+        var tries = 0;
+        var timer = setInterval(function () {
+            tries += 1;
+            $.ajax({
+                url: @json(route('youpiStatus')),
+                method: 'POST',
+                dataType: 'json',
+                data: { _token: @json(csrf_token()), paymentId: data.paymentId },
+                success: function (res) {
+                    var status = (res && res.status) ? String(res.status) : '';
+                    if (status === 'PAID') {
+                        clearInterval(timer);
+                        window.location.reload();
+                    } else if (status === 'FAILED' || status === 'EXPIRED' || status === 'CANCELLED') {
+                        clearInterval(timer);
+                        window.youpiWatching = false;
+                        Error_Msg('Payment', 'Payment was not completed.', 'error');
+                    }
+                }
+            });
+            if (tries >= 12) {
+                clearInterval(timer);
+                window.youpiWatching = false;
+            }
+        }, 5000);
+    } 
 
     function parseDateTime(dt) {
         
