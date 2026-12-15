@@ -35,6 +35,7 @@ class FundController extends Controller
 
         $youpiRecent = collect();
         try {
+            app(\App\Services\Youpi\YoupiPaymentService::class)->syncRecentForUser((int) Session::get('user_id'));
             if (Schema::hasTable('youpi_payments')) {
                 $youpiRecent = DB::table('youpi_payments')
                     ->where('user_id', Session::get('user_id'))

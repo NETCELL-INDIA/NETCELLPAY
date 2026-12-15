@@ -205,6 +205,20 @@ class YoupiPaymentTest extends TestCase
         $this->assertSame(1, DB::table('youpi_webhook_deliveries')->where('delivery_id', 'del-ok')->count());
     }
 
+    public function test_observed_success_upi_credits_the_wallet(): void
+    {
+        $this->seedOrder('YPOBS', 'pay_obs12345');
+        $raw = $this->payload('YPOBS', 'OBSERVED_SUCCESS', 'UPI', '499.00', '', 'pay_obs12345');
+
+        $this->postWebhook($raw, $this->sign($raw), 'del-obs')
+            ->assertOk()
+            ->assertJsonPath('status', 'PAID');
+
+        $this->assertSame('PAID', DB::table('youpi_payments')->where('order_id', 'YPOBS')->value('status'));
+        $this->assertSame(499.0, (float) DB::table('users')->where('id', 7)->value('wallet_balance'));
+        $this->assertSame(1, DB::table('reports')->where('order_id', 'YPOBS')->where('transaction_type', 'Upi Add Money')->count());
+    }
+
     public function test_webhook_does_not_treat_cod_as_paid(): void
     {
         $this->seedOrder('YPCOD', 'pay_cod12345');
@@ -251,6 +265,29 @@ class YoupiPaymentTest extends TestCase
             return $request->method() === 'GET'
                 && $request->hasHeader('X-Merchant-Key', self::MERCHANT_KEY);
         });
+    }
+
+    public function test_portal_sync_credits_a_successful_upi_payment(): void
+    {
+        $this->seedOrder('YPPORTAL', 'pay_portal12');
+        Http::preventStrayRequests();
+        Http::fake([
+            'https://netcellupi.in/api/v1/payments/pay_portal12' => Http::response([
+                'paymentId' => 'pay_portal12',
+                'orderId' => 'YPPORTAL',
+                'amount' => '499.00',
+                'currency' => 'INR',
+                'status' => 'SUCCESS',
+                'method' => 'UPI',
+                'utr' => '444555666777',
+            ], 200),
+        ]);
+
+        app(\App\Services\Youpi\YoupiPaymentService::class)->syncRecentForUser(7);
+
+        $this->assertSame('PAID', DB::table('youpi_payments')->where('order_id', 'YPPORTAL')->value('status'));
+        $this->assertSame(499.0, (float) DB::table('users')->where('id', 7)->value('wallet_balance'));
+        $this->assertSame(1, DB::table('reports')->where('order_id', 'YPPORTAL')->where('transaction_type', 'Upi Add Money')->count());
     }
 
     private function useMemorySqlite(): void

@@ -9,6 +9,7 @@ use Redirect;
 use Validator;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Session;
 class FundController extends Controller
 {
@@ -589,6 +590,79 @@ class FundController extends Controller
             'from' => $from,
             'to' => $to,
             'status' => isset($statusMap[$status]) ? $status : 'All',
+            'orderId' => $orderId,
+            'mobile' => $mobile,
+        ]);
+    }
+
+    public function gatewayHistory(Request $post)
+    {
+        $today = Carbon::today()->format('Y-m-d');
+        $from = (string) $post->get('from_date');
+        $to = (string) $post->get('to_date');
+        if (! preg_match('/^\d{4}-\d{2}-\d{2}$/', $from)) {
+            $from = $today;
+        }
+        if (! preg_match('/^\d{4}-\d{2}-\d{2}$/', $to)) {
+            $to = $from;
+        }
+        $status = (string) $post->get('status', 'All');
+        if (! in_array($status, ['All', 'Paid', 'Pending', 'Failed'], true)) {
+            $status = 'All';
+        }
+        $orderId = substr(trim((string) $post->get('order_id')), 0, 80);
+        $mobile = substr(preg_replace('/\D/', '', (string) $post->get('mobile')) ?? '', 0, 15);
+
+        $ready = Schema::hasTable('youpi_payments');
+        $summary = (object) [
+            'paid_amt' => 0, 'paid_cnt' => 0,
+            'pending_amt' => 0, 'pending_cnt' => 0,
+            'failed_amt' => 0, 'failed_cnt' => 0,
+        ];
+        $rows = collect();
+
+        if ($ready) {
+            $query = DB::table('youpi_payments as p')
+                ->leftJoin('users as u', 'u.id', '=', 'p.user_id')
+                ->whereBetween('p.created_at', [$from.' 00:00:00', $to.' 23:59:59']);
+            if ($orderId !== '') {
+                $query->where('p.order_id', 'like', '%'.$orderId.'%');
+            }
+            if ($mobile !== '') {
+                $query->where('u.mobile_number', 'like', '%'.$mobile.'%');
+            }
+
+            $summary = (clone $query)->selectRaw("
+                SUM(CASE WHEN p.status = 'PAID' THEN p.amount ELSE 0 END) as paid_amt,
+                SUM(CASE WHEN p.status = 'PAID' THEN 1 ELSE 0 END) as paid_cnt,
+                SUM(CASE WHEN p.status IN ('FAILED','EXPIRED','CANCELLED') THEN p.amount ELSE 0 END) as failed_amt,
+                SUM(CASE WHEN p.status IN ('FAILED','EXPIRED','CANCELLED') THEN 1 ELSE 0 END) as failed_cnt,
+                SUM(CASE WHEN p.status NOT IN ('PAID','FAILED','EXPIRED','CANCELLED') THEN p.amount ELSE 0 END) as pending_amt,
+                SUM(CASE WHEN p.status NOT IN ('PAID','FAILED','EXPIRED','CANCELLED') THEN 1 ELSE 0 END) as pending_cnt
+            ")->first();
+
+            $list = clone $query;
+            if ($status === 'Paid') {
+                $list->where('p.status', 'PAID');
+            } elseif ($status === 'Failed') {
+                $list->whereIn('p.status', ['FAILED', 'EXPIRED', 'CANCELLED']);
+            } elseif ($status === 'Pending') {
+                $list->whereNotIn('p.status', ['PAID', 'FAILED', 'EXPIRED', 'CANCELLED']);
+            }
+            $rows = $list->orderByDesc('p.id')->limit(200)->get([
+                'p.order_id', 'p.payment_id', 'p.amount', 'p.status', 'p.method', 'p.utr',
+                'p.created_at', 'p.paid_at',
+                'u.first_name', 'u.last_name', 'u.outlet_name', 'u.mobile_number',
+            ]);
+        }
+
+        return view('admin.fund.gateway-history', [
+            'ready' => $ready,
+            'rows' => $rows,
+            'summary' => $summary,
+            'from' => $from,
+            'to' => $to,
+            'status' => $status,
             'orderId' => $orderId,
             'mobile' => $mobile,
         ]);

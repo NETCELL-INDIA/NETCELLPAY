@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\Schema;
 
 class YoupiPaymentService
 {
-    private const PAID_EVENTS = ['SUCCESS', 'RECONCILED'];
+    private const PAID_EVENTS = ['SUCCESS', 'RECONCILED', 'OBSERVED_SUCCESS'];
 
     private const CLOSED_EVENTS = ['FAILED', 'EXPIRED', 'CANCELLED'];
 
@@ -294,6 +294,31 @@ class YoupiPaymentService
      *
      * @return array{http: int, body: array<string, mixed>}
      */
+    public function syncRecentForUser(int $userId): void
+    {
+        if ($userId <= 0 || ! YoupiClient::configured() || ! Schema::hasTable('youpi_payments')) {
+            return;
+        }
+
+        $paymentIds = DB::table('youpi_payments')
+            ->where('user_id', $userId)
+            ->whereNotNull('payment_id')
+            ->where('payment_id', '!=', '')
+            ->whereNotIn('status', array_merge(['PAID'], self::CLOSED_EVENTS))
+            ->where('created_at', '>=', Carbon::now()->subHours(6))
+            ->orderByDesc('id')
+            ->limit(3)
+            ->pluck('payment_id');
+
+        foreach ($paymentIds as $paymentId) {
+            try {
+                $this->syncStatus($userId, (string) $paymentId);
+            } catch (\Throwable $e) {
+                Log::warning('youpi recent sync skipped', ['payment' => (string) $paymentId]);
+            }
+        }
+    }
+
     public function syncStatus(int $userId, string $paymentId): array
     {
         if (! preg_match('/^[A-Za-z0-9_-]{8,80}$/', $paymentId)) {

@@ -882,6 +882,7 @@ Route::group(['middleware' => AdminCheck::class], function () {
 
     Route::get('admin/fund/fund-request',[FundController::class,'index']);
     Route::get('admin/fund/online-payments',[FundController::class,'onlinePayments'])->name('adminOnlinePayments');
+    Route::get('admin/fund/gateway-history',[FundController::class,'gatewayHistory'])->name('adminGatewayHistory');
     Route::get('admin/billing', [BillingController::class, 'dashboard'])->name('adminBilling');
     Route::get('admin/billing/receipts', [BillingController::class, 'receipts'])->name('adminBillingReceipts');
     Route::get('admin/billing/invoices', [BillingController::class, 'invoices'])->name('adminBillingInvoices');
