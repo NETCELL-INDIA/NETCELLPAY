@@ -50,23 +50,31 @@ class YoupiPaymentService
             return $this->error(422, 'Amount must be between '.$this->money($min).' and '.$this->money($max).'.');
         }
 
-        $phone = $this->phone($user->mobile_number ?? '');
+        $phone = $this->phone(data_get($user, 'mobile_number'));
         if ($phone === null) {
             return $this->error(422, 'A 10-digit mobile number is required on the profile.');
         }
         $name = $this->customerName($user);
+        $email = $this->customerEmail($user);
 
         $orderId = $this->insertOrder((int) $user->id, $amount, $name, $phone);
+        $customer = [
+            'name' => $name,
+            'phone' => $phone,
+            'phoneNumber' => $phone,
+        ];
+        if ($email !== '') {
+            $customer['email'] = $email;
+        }
         $payload = [
             'orderId' => $orderId,
             'amount' => $this->money($amount),
             'currency' => 'INR',
+            'skipCustomerAuth' => true,
             'customerName' => $name,
             'customerPhone' => $phone,
-            'customer' => [
-                'name' => $name,
-                'phoneNumber' => $phone,
-            ],
+            'customer' => $customer,
+            'returnUrl' => route('userAddMoney'),
             'metadata' => ['source' => 'netcellpay', 'gateway' => 'NETCELL-PG'],
         ];
 
@@ -626,15 +634,29 @@ class YoupiPaymentService
 
     private function customerName(object $user): string
     {
-        $name = trim((string) ($user->first_name ?? ''));
+        $name = trim((string) data_get($user, 'first_name', ''));
+        $last = trim((string) data_get($user, 'last_name', ''));
+        if ($last !== '') {
+            $name = trim($name.' '.$last);
+        }
         if ($name === '') {
-            $name = trim((string) ($user->outlet_name ?? ''));
+            $name = trim((string) data_get($user, 'outlet_name', ''));
         }
         if ($name === '') {
             $name = 'Customer';
         }
 
         return substr($name, 0, 80);
+    }
+
+    private function customerEmail(object $user): string
+    {
+        $email = trim((string) data_get($user, 'email', ''));
+        if (! filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            return '';
+        }
+
+        return substr($email, 0, 120);
     }
 
     /**

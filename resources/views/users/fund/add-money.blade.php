@@ -99,7 +99,7 @@
 @endsection
 @section('script')
 <script src="{{ rtrim(config('youpi.base_url'), '/') }}/youpi.js"></script>
-<script src="{{ asset('assets/js/youpi-checkout.js') }}?v={{ user_build_serial() }}"></script>
+<script src="{{ asset('assets/js/youpi-checkout.js') }}?v=20261215-page"></script>
 <script>
 (function () {
     var watching = false;

@@ -32,7 +32,8 @@ class YoupiPaymentTest extends TestCase
             'login_key' => 'youpi-login',
             'role_id' => 3,
             'first_name' => 'Ravi',
-            'mobile_number' => '9876543210',
+            'email' => 'ravi@example.com',
+            'mobile_number' => '+91 98765 43210',
             'wallet_balance' => 0,
             'created_at' => now(),
             'updated_at' => now(),
@@ -76,11 +77,15 @@ class YoupiPaymentTest extends TestCase
                 && $request->hasHeader('Idempotency-Key', $data['orderId'] ?? '')
                 && ($data['amount'] ?? '') === '499.00'
                 && ($data['currency'] ?? '') === 'INR'
+                && ($data['skipCustomerAuth'] ?? false) === true
                 && ($data['customerName'] ?? '') === 'Ravi'
                 && ($data['customerPhone'] ?? '') === '9876543210'
+                && ($data['customer']['name'] ?? '') === 'Ravi'
+                && ($data['customer']['email'] ?? '') === 'ravi@example.com'
+                && ($data['customer']['phone'] ?? '') === '9876543210'
+                && str_contains((string) ($data['returnUrl'] ?? ''), 'users/fund/add-money')
                 && ($data['metadata']['source'] ?? '') === 'netcellpay'
-                && ($data['metadata']['gateway'] ?? '') === 'NETCELL-PG'
-                && ! array_key_exists('returnUrl', $data);
+                && ($data['metadata']['gateway'] ?? '') === 'NETCELL-PG';
         });
 
         $order = DB::table('youpi_payments')->where('payment_id', 'pay_abc12345')->first();
@@ -277,6 +282,7 @@ class YoupiPaymentTest extends TestCase
             $table->string('login_key')->nullable();
             $table->unsignedInteger('role_id')->default(3);
             $table->string('first_name')->nullable();
+            $table->string('email')->nullable();
             $table->string('mobile_number')->nullable();
             $table->decimal('wallet_balance', 12, 2)->default(0);
             $table->timestamps();
