@@ -81,7 +81,7 @@ class YoupiClient
                 'ok' => false,
                 'status' => $response->status(),
                 'json' => $json,
-                'message' => $this->publicError($response->status()),
+                'message' => $this->gatewayMessage($response->status(), $json),
             ];
         }
 
@@ -91,6 +91,16 @@ class YoupiClient
             'json' => $json,
             'message' => '',
         ];
+    }
+
+    private function gatewayMessage(int $status, array $json): string
+    {
+        $gateway = trim((string) ($json['error'] ?? ''));
+        if ($gateway !== '' && strlen($gateway) <= 180 && ! preg_match('/mk_(live|test)_|whsec_/i', $gateway)) {
+            return $gateway;
+        }
+
+        return $this->publicError($status);
     }
 
     private function publicError(int $status): string

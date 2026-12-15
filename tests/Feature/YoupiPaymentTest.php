@@ -79,13 +79,35 @@ class YoupiPaymentTest extends TestCase
                 && ($data['customerName'] ?? '') === 'Ravi'
                 && ($data['customerPhone'] ?? '') === '9876543210'
                 && ($data['metadata']['source'] ?? '') === 'netcellpay'
-                && ($data['metadata']['gateway'] ?? '') === 'NETCELL-PG';
+                && ($data['metadata']['gateway'] ?? '') === 'NETCELL-PG'
+                && ! array_key_exists('returnUrl', $data);
         });
 
         $order = DB::table('youpi_payments')->where('payment_id', 'pay_abc12345')->first();
         $this->assertNotNull($order);
         $this->assertSame('INITIATED', $order->status);
         $this->assertSame(0.0, (float) DB::table('users')->where('id', 7)->value('wallet_balance'));
+    }
+
+    public function test_localhost_checkout_url_is_rewritten_to_the_public_gateway(): void
+    {
+        Http::preventStrayRequests();
+        Http::fake([
+            'https://netcellupi.in/api/v1/payments' => Http::response([
+                'paymentId' => 'f88ba6cb-524d-4606-8408-07ec4384d9d1',
+                'checkoutUrl' => 'http://localhost:7000/checkout/f88ba6cb-524d-4606-8408-07ec4384d9d1',
+                'orderId' => 'ignored',
+                'amount' => '100.00',
+                'status' => 'INITIATED',
+            ], 201),
+        ]);
+
+        $this->postJson('/api/v1/netcell-pg/payments', [
+            'login_key' => 'youpi-login',
+            'user_id' => 7,
+            'amount' => 100,
+        ])->assertCreated()
+            ->assertJsonPath('checkoutUrl', 'https://netcellupi.in/checkout/f88ba6cb-524d-4606-8408-07ec4384d9d1');
     }
 
     public function test_retailer_add_money_opens_youpi_checkout(): void

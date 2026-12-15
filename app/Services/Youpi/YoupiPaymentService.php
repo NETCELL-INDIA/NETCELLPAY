@@ -68,7 +68,6 @@ class YoupiPaymentService
                 'phoneNumber' => $phone,
             ],
             'metadata' => ['source' => 'netcellpay', 'gateway' => 'NETCELL-PG'],
-            'returnUrl' => url('users/fund/add-money'),
         ];
 
         $remote = $this->client->createPayment($payload, $orderId);
@@ -92,6 +91,9 @@ class YoupiPaymentService
         }
 
         $checkoutUrl = $this->safeCheckoutUrl($remote['json']['checkoutUrl'] ?? null);
+        if ($checkoutUrl === null) {
+            $checkoutUrl = rtrim((string) config('youpi.base_url'), '/').'/checkout/'.$paymentId;
+        }
         $status = strtoupper(trim((string) ($remote['json']['status'] ?? 'INITIATED')));
         if (! in_array($status, ['INITIATED', 'ACTIVE', 'QUEUED', 'PROCESSING'], true)) {
             $status = 'INITIATED';
