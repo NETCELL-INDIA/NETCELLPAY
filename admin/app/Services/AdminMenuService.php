@@ -137,7 +137,7 @@ class AdminMenuService
                 ['key' => 'system.amount_block', 'label' => 'Amount Block', 'paths' => ['admin/system/amount-block', 'admin/system/operator-denomination-block', 'admin/system/user-operator-denomination-block', 'admin/system/denomination-block']],
                 ['key' => 'system.operator_denomination_block', 'label' => 'Operator Denomination Block', 'paths' => ['admin/system/operator-denomination-block', 'admin/system/denomination-block']],
                 ['key' => 'system.user_operator_denomination_block', 'label' => 'User Operator Denomination Block', 'paths' => ['admin/system/user-operator-denomination-block', 'admin/system/denomination-block']],
-                ['key' => 'system.amount_switch', 'label' => 'Amount Wise Switch', 'paths' => ['admin/system/amount-wize-switch']],
+                ['key' => 'system.amount_switch', 'label' => 'Amount Wise Switch', 'paths' => ['admin/system/amount-wize-switch', 'admin/system/denomination-wize-switch', 'admin/system/amount-range-switch']],
                 ['key' => 'system.state_switch', 'label' => 'State Wise Switch', 'paths' => ['admin/system/state-wize-switch']],
                 ['key' => 'system.user_switch', 'label' => 'User Wise Switch', 'paths' => ['admin/system/user-wize-switch']],
                 ['key' => 'system.role', 'label' => 'Role / Permissions', 'paths' => ['admin/system/role']],

@@ -145,6 +145,7 @@ use App\Http\Controllers\Admin\AmountBlockController;
 use App\Http\Controllers\Admin\DenominationBlockController;
 
 use App\Http\Controllers\Admin\AmountWizeSwitchController;
+use App\Http\Controllers\Admin\PackSwitchController;
 
 use App\Http\Controllers\Admin\StateWizeSwitchController;
 
@@ -603,6 +604,18 @@ Route::group(['middleware' => AdminCheck::class], function () {
 
 
     Route::post('admin/system/amount-wize-switch/delete',[AmountWizeSwitchController::class,'deleteData'])->name('amountWizeSwitchDelete');
+
+    Route::get('admin/system/denomination-wize-switch',[PackSwitchController::class,'denomination']);
+    Route::post('admin/system/denomination-wize-switch/list',[PackSwitchController::class,'fetchAll'])->name('denominationWizeSwitchList');
+    Route::post('admin/system/denomination-wize-switch/get',[PackSwitchController::class,'getData'])->name('denominationWizeSwitchGet');
+    Route::post('admin/system/denomination-wize-switch/update',[PackSwitchController::class,'updateData'])->name('denominationWizeSwitchUpdate');
+    Route::post('admin/system/denomination-wize-switch/delete',[PackSwitchController::class,'deleteData'])->name('denominationWizeSwitchDelete');
+
+    Route::get('admin/system/amount-range-switch',[PackSwitchController::class,'range']);
+    Route::post('admin/system/amount-range-switch/list',[PackSwitchController::class,'fetchAll'])->name('amountRangeSwitchList');
+    Route::post('admin/system/amount-range-switch/get',[PackSwitchController::class,'getData'])->name('amountRangeSwitchGet');
+    Route::post('admin/system/amount-range-switch/update',[PackSwitchController::class,'updateData'])->name('amountRangeSwitchUpdate');
+    Route::post('admin/system/amount-range-switch/delete',[PackSwitchController::class,'deleteData'])->name('amountRangeSwitchDelete');
 
     //State Wize Switch
 

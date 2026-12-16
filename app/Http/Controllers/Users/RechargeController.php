@@ -112,6 +112,11 @@ class RechargeController extends Controller
             $array_routes = ['amount_wize', 'user_wize', 'state_wize', 'provider'];
         }
 
+        $packApi = \App\Services\RechargeAmountRoute::apiId((int) ($post->provider_id ?? 0), (float) ($post->amount ?? 0));
+        if ($packApi > 0) {
+            return $packApi;
+        }
+
         foreach ($array_routes as $route) {
             $route_api_id = \helpers::checkApis($route, $post, $user);
             if ($route_api_id != 0) {

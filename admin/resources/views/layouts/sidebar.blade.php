@@ -408,6 +408,8 @@
                             @if(admin_can('system.amount_block') || admin_can('system.operator_denomination_block'))<li class="nav-item"><a href="{{ URL::asset('admin/system/operator-denomination-block') }}" class="nav-link">Operator Denomination Block</a></li>@endif
                             @if(admin_can('system.amount_block') || admin_can('system.user_operator_denomination_block'))<li class="nav-item"><a href="{{ URL::asset('admin/system/user-operator-denomination-block') }}" class="nav-link">User Operator Denomination Block</a></li>@endif
                             @if(admin_can('system.amount_switch'))<li class="nav-item"><a href="{{ URL::asset('admin/system/amount-wize-switch') }}" class="nav-link">Amount Wise Switch</a></li>@endif
+                            @if(admin_can('system.amount_switch'))<li class="nav-item"><a href="{{ URL::asset('admin/system/denomination-wize-switch') }}" class="nav-link">Denomination Wise Switch</a></li>@endif
+                            @if(admin_can('system.amount_switch'))<li class="nav-item"><a href="{{ URL::asset('admin/system/amount-range-switch') }}" class="nav-link">Amount Wise Range</a></li>@endif
                             @if(admin_can('system.state_switch'))<li class="nav-item"><a href="{{ URL::asset('admin/system/state-wize-switch') }}" class="nav-link">State Wise Switch</a></li>@endif
                             @if(admin_can('system.user_switch'))<li class="nav-item"><a href="{{ URL::asset('admin/system/user-wize-switch') }}" class="nav-link">User Wise Switch</a></li>@endif
                             @if(admin_can('system.role') || admin_can('employees.permissions'))<li class="nav-item"><a href="{{ URL::asset('admin/system/role') }}" class="nav-link">Role</a></li>@endif
