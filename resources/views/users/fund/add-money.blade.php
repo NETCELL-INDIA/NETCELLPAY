@@ -40,11 +40,11 @@
                 <form id="youpiPayForm">
                     @csrf
                     <div class="mb-3">
-                        <label class="form-label" for="youpiAmount">Amount</label>
-                        <input type="number" name="amount" id="youpiAmount" class="form-control" min="1" step="0.01" required placeholder="Enter amount">
-                        <div class="d-flex flex-wrap gap-1 mt-2">
+                        <label class="form-label">Amount</label>
+                        <input type="hidden" name="amount" id="youpiAmount" value="">
+                        <div class="d-flex flex-wrap gap-2">
                             @foreach ([1000, 2000, 5000, 10000] as $quickAmount)
-                                <button type="button" class="btn btn-sm btn-outline-primary youpi-quick-amount" data-amount="{{ $quickAmount }}">₹{{ number_format($quickAmount) }}</button>
+                                <button type="button" class="btn btn-outline-primary youpi-quick-amount" data-amount="{{ $quickAmount }}">₹{{ number_format($quickAmount) }}</button>
                             @endforeach
                         </div>
                     </div>
@@ -163,6 +163,11 @@
     });
     $('#youpiPayForm').on('submit', function (e) {
         e.preventDefault();
+        var allowed = [1000, 2000, 5000, 10000];
+        if (allowed.indexOf(Number($('#youpiAmount').val())) === -1) {
+            $('#youpiPayMsg').text('Select ₹1,000, ₹2,000, ₹5,000 or ₹10,000.');
+            return;
+        }
         var btn = $('#youpiPayBtn');
         btn.prop('disabled', true).text('Please wait...');
         $('#youpiPayMsg').text('Starting payment...');
