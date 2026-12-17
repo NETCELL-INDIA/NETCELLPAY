@@ -219,6 +219,37 @@ class YoupiPaymentTest extends TestCase
         $this->assertSame(1, DB::table('reports')->where('order_id', 'YPOBS')->where('transaction_type', 'Upi Add Money')->count());
     }
 
+    public function test_webhook_accepts_a_concurrent_upi_slot_offset_and_credits_the_original_amount(): void
+    {
+        $this->seedOrder('YPOFF', 'pay_off12345');
+        $raw = $this->payload('YPOFF', 'SUCCESS', 'UPI', '502.00', '888777666555', 'pay_off12345');
+
+        $this->postWebhook($raw, $this->sign($raw), 'del-off')
+            ->assertOk()
+            ->assertJsonPath('status', 'PAID');
+
+        $row = DB::table('youpi_payments')->where('order_id', 'YPOFF')->first();
+        $this->assertSame('PAID', $row->status);
+        $this->assertSame('502.00', number_format((float) $row->paid_amount, 2, '.', ''));
+        $this->assertSame('888777666555', $row->utr);
+        $this->assertSame(499.0, (float) DB::table('users')->where('id', 7)->value('wallet_balance'));
+        $this->assertSame(499.0, (float) DB::table('reports')->where('order_id', 'YPOFF')->value('amount'));
+    }
+
+    public function test_webhook_rejects_a_upi_amount_below_the_order_or_more_than_ten_rupees_above(): void
+    {
+        $this->seedOrder('YPLOW', 'pay_low12345');
+        $low = $this->payload('YPLOW', 'SUCCESS', 'UPI', '498.00', '111222333444', 'pay_low12345');
+        $this->postWebhook($low, $this->sign($low), 'del-low')->assertOk();
+        $this->assertSame('INITIATED', DB::table('youpi_payments')->where('order_id', 'YPLOW')->value('status'));
+
+        $this->seedOrder('YPHIGH', 'pay_high1234');
+        $high = $this->payload('YPHIGH', 'SUCCESS', 'UPI', '510.00', '111222333445', 'pay_high1234');
+        $this->postWebhook($high, $this->sign($high), 'del-high')->assertOk();
+        $this->assertSame('INITIATED', DB::table('youpi_payments')->where('order_id', 'YPHIGH')->value('status'));
+        $this->assertSame(0.0, (float) DB::table('users')->where('id', 7)->value('wallet_balance'));
+    }
+
     public function test_webhook_does_not_treat_cod_as_paid(): void
     {
         $this->seedOrder('YPCOD', 'pay_cod12345');
@@ -351,6 +382,7 @@ class YoupiPaymentTest extends TestCase
             $table->string('status', 32)->default('INITIATED');
             $table->string('method', 16)->nullable();
             $table->string('utr', 64)->nullable();
+            $table->decimal('paid_amount', 12, 2)->nullable();
             $table->string('customer_name', 120)->nullable();
             $table->string('customer_phone', 15)->nullable();
             $table->text('checkout_url')->nullable();

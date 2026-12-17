@@ -13,6 +13,9 @@ class YoupiPaymentService
 {
     private const PAID_EVENTS = ['SUCCESS', 'RECONCILED', 'OBSERVED_SUCCESS'];
 
+    /** Concurrent UPI slots add ₹1–₹4. Accept that window, and nothing above ₹10. */
+    private const MAX_UPI_AMOUNT_OFFSET = 10.0;
+
     private const CLOSED_EVENTS = ['FAILED', 'EXPIRED', 'CANCELLED'];
 
     public function __construct(private YoupiClient $client)
@@ -396,7 +399,7 @@ class YoupiPaymentService
 
                 return 'ignored';
             }
-            if ($outcome['amount'] === null || $this->money($outcome['amount']) !== $this->money($order->amount)) {
+            if (! $this->upiAmountAccepted($outcome['amount'], $order->amount)) {
                 Log::warning('youpi amount mismatch', ['order' => $order->order_id]);
                 $this->insertDelivery($outcome['deliveryId'], (string) $order->order_id, $event);
 
@@ -410,7 +413,7 @@ class YoupiPaymentService
             }
 
             $now = Carbon::now();
-            DB::table('youpi_payments')->where('id', $order->id)->update([
+            $paidUpdate = [
                 'status' => 'PAID',
                 'method' => 'UPI',
                 'utr' => $utr !== '' ? $utr : $order->utr,
@@ -418,7 +421,12 @@ class YoupiPaymentService
                 'gateway_event' => substr($event, 0, 32),
                 'paid_at' => $now,
                 'updated_at' => $now,
-            ]);
+            ];
+            $this->ensurePaidAmountColumn();
+            if (Schema::hasColumn('youpi_payments', 'paid_amount')) {
+                $paidUpdate['paid_amount'] = $this->money($outcome['amount']);
+            }
+            DB::table('youpi_payments')->where('id', $order->id)->update($paidUpdate);
             $this->creditWallet($order);
             $this->insertDelivery($outcome['deliveryId'], (string) $order->order_id, $event);
 
@@ -639,6 +647,34 @@ class YoupiPaymentService
     private function money(mixed $amount): string
     {
         return number_format(round((float) $amount, 2), 2, '.', '');
+    }
+
+    /**
+     * A concurrent UPI slot may collect the order amount plus ₹1 to ₹4.
+     * The wallet is still credited the original order amount.
+     */
+    private function upiAmountAccepted(mixed $paid, mixed $expected): bool
+    {
+        if ($paid === null || $paid === '') {
+            return false;
+        }
+        $paidCents = (int) round(((float) $paid) * 100);
+        $expectedCents = (int) round(((float) $expected) * 100);
+        $maxCents = $expectedCents + (int) round(self::MAX_UPI_AMOUNT_OFFSET * 100);
+
+        return $paidCents >= $expectedCents && $paidCents <= $maxCents;
+    }
+
+    private function ensurePaidAmountColumn(): void
+    {
+        try {
+            if (Schema::hasTable('youpi_payments') && ! Schema::hasColumn('youpi_payments', 'paid_amount')) {
+                Schema::table('youpi_payments', function ($table) {
+                    $table->decimal('paid_amount', 12, 2)->nullable();
+                });
+            }
+        } catch (\Throwable $e) {
+        }
     }
 
     private function phone(mixed $mobile): ?string
