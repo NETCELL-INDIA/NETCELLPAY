@@ -83,7 +83,7 @@ class YoupiPaymentTest extends TestCase
                 && ($data['customer']['name'] ?? '') === 'Ravi'
                 && ($data['customer']['email'] ?? '') === 'ravi@example.com'
                 && ($data['customer']['phone'] ?? '') === '9876543210'
-                && str_contains((string) ($data['returnUrl'] ?? ''), 'users/fund/add-money')
+                && ! array_key_exists('returnUrl', $data)
                 && ($data['metadata']['source'] ?? '') === 'netcellpay'
                 && ($data['metadata']['gateway'] ?? '') === 'NETCELL-PG';
         });

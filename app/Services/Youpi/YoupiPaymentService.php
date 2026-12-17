@@ -89,7 +89,6 @@ class YoupiPaymentService
             'customerName' => $name,
             'customerPhone' => $phone,
             'customer' => $customer,
-            'returnUrl' => route('userAddMoney'),
             'metadata' => ['source' => 'netcellpay', 'gateway' => 'NETCELL-PG'],
         ];
 
