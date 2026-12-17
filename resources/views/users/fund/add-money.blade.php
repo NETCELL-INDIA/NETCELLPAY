@@ -43,8 +43,8 @@
                         <label class="form-label">Amount</label>
                         <input type="hidden" name="amount" id="youpiAmount" value="">
                         <div class="d-flex flex-wrap gap-2">
-                            @foreach ([1000, 2000, 5000, 10000] as $quickAmount)
-                                <button type="button" class="btn btn-outline-primary youpi-quick-amount" data-amount="{{ $quickAmount }}">₹{{ number_format($quickAmount) }}</button>
+                            @foreach (($youpiAmounts ?? []) as $choice)
+                                <button type="button" class="btn btn-outline-primary youpi-quick-amount" data-amount="{{ (int) $choice['credit'] }}">₹{{ number_format((float) $choice['payable'], fmod((float) $choice['payable'], 1.0) === 0.0 ? 0 : 2) }}</button>
                             @endforeach
                         </div>
                     </div>
@@ -182,12 +182,8 @@
                     var payable = Number(data.payableAmount || data.amount || 0);
                     var payMsg = 'Complete the UPI payment. The wallet is credited after confirmation.';
                     if (payable > credit) {
-                        var offset = Math.round((payable - credit) * 100) / 100;
-                        $('.youpi-quick-amount').each(function () {
-                            var base = Number($(this).data('amount'));
-                            var shown = Math.round((base + offset) * 100) / 100;
-                            $(this).text('₹' + shown.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
-                        });
+                        var shown = payable.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+                        $('.youpi-quick-amount.btn-primary').text('₹' + shown);
                         payMsg = 'Pay ₹' + payable.toFixed(2) + ' in UPI. Wallet will be credited ₹' + credit.toFixed(2) + '.';
                     }
                     $('#youpiPayMsg').text(payMsg);

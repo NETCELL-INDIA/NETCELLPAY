@@ -287,6 +287,43 @@ class YoupiPaymentTest extends TestCase
         $this->assertSame('1000.00', number_format((float) $second->amount, 2, '.', ''));
         $this->assertSame('1001.00', number_format((float) $second->payable_amount, 2, '.', ''));
         $this->assertSame(0.0, (float) DB::table('users')->where('id', 7)->value('wallet_balance'));
+
+        $sent = [];
+        foreach (Http::recorded() as [$request]) {
+            if ($request->url() === 'https://netcellupi.in/api/v1/payments') {
+                $sent[] = $request->data()['amount'] ?? null;
+            }
+        }
+        $this->assertSame(['1000.00', '1001.00'], $sent);
+    }
+
+    public function test_we_change_the_upi_amount_before_the_gateway_when_a_slot_is_already_open(): void
+    {
+        Http::preventStrayRequests();
+        Http::fake(function ($request) {
+            $amount = (string) ($request->data()['amount'] ?? '');
+
+            return Http::response([
+                'paymentId' => 'pay_echo'.str_replace('.', '', $amount),
+                'checkoutUrl' => 'https://netcellupi.in/checkout/pay_echo',
+                'amount' => $amount,
+                'status' => 'INITIATED',
+            ], 201);
+        });
+
+        $this->postJson('/api/v1/instant-add-money', [
+            'login_key' => 'youpi-login',
+            'user_id' => 7,
+            'amount' => 1000,
+        ])->assertOk()->assertJsonPath('payableAmount', 1000);
+
+        $this->postJson('/api/v1/instant-add-money', [
+            'login_key' => 'youpi-login',
+            'user_id' => 7,
+            'amount' => 1000,
+        ])->assertOk()
+            ->assertJsonPath('amount', 1000)
+            ->assertJsonPath('payableAmount', 1001);
     }
 
     public function test_webhook_accepts_a_concurrent_upi_slot_offset_and_credits_the_original_amount(): void

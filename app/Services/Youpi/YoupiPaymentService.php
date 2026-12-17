@@ -4,7 +4,9 @@ namespace App\Services\Youpi;
 
 use App\Services\SystemSettingService;
 use Carbon\Carbon;
+use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
@@ -15,6 +17,11 @@ class YoupiPaymentService
 
     /** Concurrent UPI slots add ₹1–₹4. Accept that window, and nothing above ₹10. */
     private const MAX_UPI_AMOUNT_OFFSET = 10.0;
+
+    /** Five collect amounts can be open for one pack: the pack, then +₹1 through +₹4. */
+    private const UPI_SLOT_COUNT = 5;
+
+    private const QUICK_PACKS = [1000, 2000, 5000, 10000];
 
     private const CLOSED_EVENTS = ['FAILED', 'EXPIRED', 'CANCELLED'];
 
@@ -60,7 +67,12 @@ class YoupiPaymentService
         $name = $this->customerName($user);
         $email = $this->customerEmail($user);
 
-        $orderId = $this->insertOrder((int) $user->id, $amount, $name, $phone);
+        $reserved = $this->reserveOrder((int) $user->id, $amount, $name, $phone);
+        if (isset($reserved['error'])) {
+            return $reserved['error'];
+        }
+        $orderId = $reserved['orderId'];
+        $payable = $reserved['payable'];
         $customer = [
             'name' => $name,
             'phone' => $phone,
@@ -71,7 +83,7 @@ class YoupiPaymentService
         }
         $payload = [
             'orderId' => $orderId,
-            'amount' => $this->money($amount),
+            'amount' => $this->money($payable),
             'currency' => 'INR',
             'skipCustomerAuth' => true,
             'customerName' => $name,
@@ -95,7 +107,6 @@ class YoupiPaymentService
             return $this->error(502, 'Payment gateway returned an unexpected payment id.');
         }
 
-        $payable = $amount;
         $gatewayAmount = $this->gatewayAmountValue($remote['json']);
         if ($gatewayAmount !== null) {
             $slot = $this->slotPayable($gatewayAmount, $amount);
@@ -104,7 +115,9 @@ class YoupiPaymentService
 
                 return $this->error(502, 'Payment gateway returned a different amount.');
             }
-            $payable = $slot;
+            if ($slot + 0.001 >= $payable) {
+                $payable = $slot;
+            }
         }
 
         $checkoutUrl = $this->safeCheckoutUrl($remote['json']['checkoutUrl'] ?? null);
@@ -548,13 +561,103 @@ class YoupiPaymentService
         }
     }
 
-    private function insertOrder(int $userId, float $amount, string $name, string $phone): string
+    /**
+     * Amounts already shown on Add Money. Each button is the next free UPI slot for that pack.
+     *
+     * @return list<array{credit: int, payable: float}>
+     */
+    public function amountChoices(): array
     {
+        $choices = [];
+        foreach (self::QUICK_PACKS as $pack) {
+            $offset = $this->nextFreeOffset((float) $pack);
+            $choices[] = [
+                'credit' => $pack,
+                'payable' => (float) $pack + (float) ($offset ?? 0),
+            ];
+        }
+
+        return $choices;
+    }
+
+    /**
+     * @return array{orderId: string, payable: float}|array{error: array{http: int, body: array<string, mixed>}}
+     */
+    private function reserveOrder(int $userId, float $amount, string $name, string $phone): array
+    {
+        $assign = function () use ($userId, $amount, $name, $phone): array {
+            $payable = $amount;
+            if ($this->isQuickPack($amount)) {
+                $offset = $this->nextFreeOffset($amount);
+                if ($offset === null) {
+                    return ['error' => $this->error(409, 'All UPI slots for this amount are busy. Try again in a minute.')];
+                }
+                $payable = $amount + $offset;
+            }
+            $orderId = $this->insertOrder($userId, $amount, $name, $phone, $payable);
+
+            return ['orderId' => $orderId, 'payable' => $payable];
+        };
+
+        if (! $this->isQuickPack($amount)) {
+            return $assign();
+        }
+
+        try {
+            return Cache::lock('youpi-upi-slot-'.$this->money($amount), 8)->block(5, $assign);
+        } catch (LockTimeoutException $e) {
+            return ['error' => $this->error(409, 'All UPI slots for this amount are busy. Try again in a minute.')];
+        }
+    }
+
+    private function isQuickPack(float $amount): bool
+    {
+        return in_array((int) round($amount), self::QUICK_PACKS, true);
+    }
+
+    private function nextFreeOffset(float $amount): ?int
+    {
+        $used = [];
+        if (Schema::hasTable('youpi_payments')) {
+            $columns = ['amount'];
+            if (Schema::hasColumn('youpi_payments', 'payable_amount')) {
+                $columns[] = 'payable_amount';
+            }
+            $rows = DB::table('youpi_payments')
+                ->whereIn('status', ['INITIATED', 'ACTIVE', 'QUEUED', 'PROCESSING'])
+                ->where('created_at', '>=', Carbon::now()->subMinutes(15))
+                ->get($columns);
+            foreach ($rows as $row) {
+                if (abs((float) $row->amount - $amount) > 0.001) {
+                    continue;
+                }
+                $collect = isset($row->payable_amount) && $row->payable_amount !== null && $row->payable_amount !== ''
+                    ? (float) $row->payable_amount
+                    : (float) $row->amount;
+                $offset = (int) round($collect - $amount);
+                if ($offset >= 0 && $offset < self::UPI_SLOT_COUNT) {
+                    $used[$offset] = true;
+                }
+            }
+        }
+
+        for ($offset = 0; $offset < self::UPI_SLOT_COUNT; $offset++) {
+            if (! isset($used[$offset])) {
+                return $offset;
+            }
+        }
+
+        return null;
+    }
+
+    private function insertOrder(int $userId, float $amount, string $name, string $phone, ?float $payable = null): string
+    {
+        $this->ensurePaymentAmountColumns();
         $now = Carbon::now();
         for ($attempt = 0; $attempt < 3; $attempt++) {
             $orderId = 'YP'.Carbon::now()->format('YmdHis').random_int(10000, 99999);
             try {
-                DB::table('youpi_payments')->insert([
+                $row = [
                     'user_id' => $userId,
                     'order_id' => $orderId,
                     'amount' => $this->money($amount),
@@ -564,7 +667,11 @@ class YoupiPaymentService
                     'customer_phone' => $phone,
                     'created_at' => $now,
                     'updated_at' => $now,
-                ]);
+                ];
+                if ($payable !== null && Schema::hasColumn('youpi_payments', 'payable_amount')) {
+                    $row['payable_amount'] = $this->money($payable);
+                }
+                DB::table('youpi_payments')->insert($row);
 
                 return $orderId;
             } catch (QueryException $e) {

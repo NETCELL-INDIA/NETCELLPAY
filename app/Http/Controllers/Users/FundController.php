@@ -51,6 +51,18 @@ class FundController extends Controller
         $upiOn = YoupiClient::configured()
             || ($company && (int) ($company->payment_gateway ?? 0) === 1 && $upiId !== '');
 
+        $youpiAmounts = [
+            ['credit' => 1000, 'payable' => 1000],
+            ['credit' => 2000, 'payable' => 2000],
+            ['credit' => 5000, 'payable' => 5000],
+            ['credit' => 10000, 'payable' => 10000],
+        ];
+        try {
+            $youpiAmounts = app(\App\Services\Youpi\YoupiPaymentService::class)->amountChoices();
+        } catch (\Throwable $e) {
+            // Keep the pack amounts when the slot lookup is unavailable.
+        }
+
         return view('users.fund.add-money', [
             'company' => $company,
             'recent' => $recent,
@@ -59,6 +71,7 @@ class FundController extends Controller
             'upiOn' => $upiOn,
             'qrOn' => false,
             'youpiEnabled' => YoupiClient::configured(),
+            'youpiAmounts' => $youpiAmounts,
         ]);
     }
 
