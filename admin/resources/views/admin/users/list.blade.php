@@ -228,6 +228,8 @@
 
                     <input type="hidden" name="id" id="id">
 
+                    <input type="hidden" name="quick_select" value="1">
+
                     <div class="live-preview">
 
                         <div class="row gy-4">
@@ -274,10 +276,12 @@
 
                                     <label for="amount" class="col-form-label">Amount: <a style="color: red">*</a></label>
 
-                                    <input type="number" class="form-control" name="amount" id="amount" required="required">
+                                    <input type="text" class="form-control" name="amount" id="amount" readonly required placeholder="Select an amount below">
+
+                                    <div class="form-text">Quick select</div>
 
                                     <div class="d-flex flex-wrap gap-1 mt-2">
-                                        @foreach ([1000, 2000, 3000, 5000, 10000, 20000, 30000] as $quickAmount)
+                                        @foreach ([1000, 2000, 5000, 10000] as $quickAmount)
                                             <button type="button" class="btn btn-sm btn-outline-primary fund-quick-amount" data-amount="{{ $quickAmount }}">₹{{ number_format($quickAmount) }}</button>
                                         @endforeach
                                     </div>
@@ -1686,7 +1690,7 @@
         var wallet = $(this).attr('data-wallet') || '0';
 
         $("#fund_details_form")[0].reset();
-        $('.fund-quick-amount').removeClass('active');
+        $('.fund-quick-amount').removeClass('btn-primary').addClass('btn-outline-primary');
 
         $("#id").val(id);
 
@@ -1706,21 +1710,21 @@
 
 
     $(document).on('click', '.fund-quick-amount', function() {
-        $('#amount').val($(this).data('amount')).trigger('input');
-        $('.fund-quick-amount').removeClass('active');
-        $(this).addClass('active');
-    });
-
-    $(document).on('input', '#amount', function() {
-        var val = String($(this).val());
-        $('.fund-quick-amount').each(function() {
-            $(this).toggleClass('active', String($(this).data('amount')) === val);
-        });
+        $('#amount').val($(this).data('amount'));
+        $('.fund-quick-amount').removeClass('btn-primary').addClass('btn-outline-primary');
+        $(this).removeClass('btn-outline-primary').addClass('btn-primary');
     });
 
     $("#fund_details_form").submit(function(e) {
 
         e.preventDefault();
+
+        var allowed = [1000, 2000, 5000, 10000];
+        var amount = Number($('#amount').val());
+        if (allowed.indexOf(amount) === -1) {
+            Error_Msg("Error", "Select an amount from Quick select.", "error");
+            return;
+        }
 
         var pin = String($("#fund_t_pin").val() || '').replace(/\D/g, '');
         if (pin.length !== 4) {

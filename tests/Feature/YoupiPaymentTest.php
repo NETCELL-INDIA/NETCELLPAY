@@ -219,6 +219,50 @@ class YoupiPaymentTest extends TestCase
         $this->assertSame(1, DB::table('reports')->where('order_id', 'YPOBS')->where('transaction_type', 'Upi Add Money')->count());
     }
 
+    public function test_two_retailers_can_start_the_same_amount_when_the_gateway_adds_a_slot_offset(): void
+    {
+        Http::preventStrayRequests();
+        Http::fake([
+            'https://netcellupi.in/api/v1/payments' => Http::sequence()
+                ->push([
+                    'paymentId' => 'pay_slot1000',
+                    'checkoutUrl' => 'https://netcellupi.in/checkout/pay_slot1000',
+                    'amount' => '1000.00',
+                    'status' => 'INITIATED',
+                ], 201)
+                ->push([
+                    'paymentId' => 'pay_slot1001',
+                    'checkoutUrl' => 'https://netcellupi.in/checkout/pay_slot1001',
+                    'amount' => '1001.00',
+                    'status' => 'INITIATED',
+                ], 201),
+        ]);
+
+        $this->postJson('/api/v1/instant-add-money', [
+            'login_key' => 'youpi-login',
+            'user_id' => 7,
+            'amount' => 1000,
+        ])->assertOk()
+            ->assertJsonPath('amount', 1000)
+            ->assertJsonPath('payableAmount', 1000);
+
+        $this->postJson('/api/v1/instant-add-money', [
+            'login_key' => 'youpi-login',
+            'user_id' => 7,
+            'amount' => 1000,
+        ])->assertOk()
+            ->assertJsonPath('amount', 1000)
+            ->assertJsonPath('payableAmount', 1001)
+            ->assertJsonPath('message', 'Pay ₹1001.00 in UPI. Wallet will be credited ₹1000.00.');
+
+        $first = DB::table('youpi_payments')->where('payment_id', 'pay_slot1000')->first();
+        $second = DB::table('youpi_payments')->where('payment_id', 'pay_slot1001')->first();
+        $this->assertSame('1000.00', number_format((float) $first->amount, 2, '.', ''));
+        $this->assertSame('1000.00', number_format((float) $second->amount, 2, '.', ''));
+        $this->assertSame('1001.00', number_format((float) $second->payable_amount, 2, '.', ''));
+        $this->assertSame(0.0, (float) DB::table('users')->where('id', 7)->value('wallet_balance'));
+    }
+
     public function test_webhook_accepts_a_concurrent_upi_slot_offset_and_credits_the_original_amount(): void
     {
         $this->seedOrder('YPOFF', 'pay_off12345');
@@ -383,6 +427,7 @@ class YoupiPaymentTest extends TestCase
             $table->string('method', 16)->nullable();
             $table->string('utr', 64)->nullable();
             $table->decimal('paid_amount', 12, 2)->nullable();
+            $table->decimal('payable_amount', 12, 2)->nullable();
             $table->string('customer_name', 120)->nullable();
             $table->string('customer_phone', 15)->nullable();
             $table->text('checkout_url')->nullable();

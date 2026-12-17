@@ -1158,6 +1158,16 @@ class UserListController extends Controller
                 'message' => $error
             ));
         }
+        if ((string) $post->input('quick_select') === '1') {
+            $quickAmounts = [1000, 2000, 5000, 10000];
+            $amount = (int) round((float) $post->amount);
+            if (! in_array($amount, $quickAmounts, true)) {
+                return response()->json([
+                    'type' => 'error',
+                    'message' => 'Select an amount from Quick select.',
+                ]);
+            }
+        }
         $user = DB::table('users')->where('id', Session::get('user_id'))->first();
         if (!$user) {
             return response()->json([

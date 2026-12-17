@@ -42,9 +42,14 @@
                     <div class="mb-3">
                         <label class="form-label" for="youpiAmount">Amount</label>
                         <input type="number" name="amount" id="youpiAmount" class="form-control" min="1" step="0.01" required placeholder="Enter amount">
+                        <div class="d-flex flex-wrap gap-1 mt-2">
+                            @foreach ([1000, 2000, 5000, 10000] as $quickAmount)
+                                <button type="button" class="btn btn-sm btn-outline-primary youpi-quick-amount" data-amount="{{ $quickAmount }}">₹{{ number_format($quickAmount) }}</button>
+                            @endforeach
+                        </div>
                     </div>
                     <button type="submit" class="btn btn-primary" id="youpiPayBtn">Pay now</button>
-                    <p class="text-muted mt-3 mb-0" id="youpiPayMsg">This opens NETCELL-PG. The wallet is credited only after the bank payment is confirmed.</p>
+                    <p class="text-muted mt-3 mb-0" id="youpiPayMsg">Two or more retailers can pay the same amount together. UPI may show ₹1 to ₹4 extra so each payment stays separate. The wallet is credited only the amount selected here.</p>
                 </form>
             </div>
         </div>
@@ -151,6 +156,11 @@
         $('#youpiPayMsg').text('Payment window closed. Waiting for bank confirmation.');
         watchYoupi(data);
     };
+    $(document).on('click', '.youpi-quick-amount', function () {
+        $('#youpiAmount').val($(this).data('amount'));
+        $('.youpi-quick-amount').removeClass('btn-primary').addClass('btn-outline-primary');
+        $(this).removeClass('btn-outline-primary').addClass('btn-primary');
+    });
     $('#youpiPayForm').on('submit', function (e) {
         e.preventDefault();
         var btn = $('#youpiPayBtn');
@@ -163,7 +173,13 @@
             dataType: 'json',
             success: function (data) {
                 if (data && data.paymentId) {
-                    $('#youpiPayMsg').text('Complete the UPI payment. The wallet is credited after confirmation.');
+                    var credit = Number(data.amount || 0);
+                    var payable = Number(data.payableAmount || data.amount || 0);
+                    var payMsg = 'Complete the UPI payment. The wallet is credited after confirmation.';
+                    if (payable > credit) {
+                        payMsg = 'Pay ₹' + payable.toFixed(2) + ' in UPI. Wallet will be credited ₹' + credit.toFixed(2) + '.';
+                    }
+                    $('#youpiPayMsg').text(payMsg);
                     if (window.YoupiCheckout) {
                         window.YoupiCheckout.open(data);
                     } else if (data.checkoutUrl) {

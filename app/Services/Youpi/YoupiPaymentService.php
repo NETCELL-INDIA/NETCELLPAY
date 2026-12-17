@@ -95,10 +95,14 @@ class YoupiPaymentService
             return $this->error(502, 'Payment gateway returned an unexpected payment id.');
         }
 
-        if (isset($remote['json']['amount']) && $this->money($remote['json']['amount']) !== $this->money($amount)) {
-            $this->markLocal($orderId, 'FAILED');
+        $payable = $amount;
+        if (isset($remote['json']['amount'])) {
+            if (! $this->upiAmountAccepted($remote['json']['amount'], $amount)) {
+                $this->markLocal($orderId, 'FAILED');
 
-            return $this->error(502, 'Payment gateway returned a different amount.');
+                return $this->error(502, 'Payment gateway returned a different amount.');
+            }
+            $payable = (float) $this->money($remote['json']['amount']);
         }
 
         $checkoutUrl = $this->safeCheckoutUrl($remote['json']['checkoutUrl'] ?? null);
@@ -110,12 +114,17 @@ class YoupiPaymentService
             $status = 'INITIATED';
         }
 
-        DB::table('youpi_payments')->where('order_id', $orderId)->update([
+        $this->ensurePaymentAmountColumns();
+        $orderUpdate = [
             'payment_id' => $paymentId,
             'checkout_url' => $checkoutUrl,
             'status' => $status,
             'updated_at' => Carbon::now(),
-        ]);
+        ];
+        if (Schema::hasColumn('youpi_payments', 'payable_amount')) {
+            $orderUpdate['payable_amount'] = $this->money($payable);
+        }
+        DB::table('youpi_payments')->where('order_id', $orderId)->update($orderUpdate);
 
         return [
             'http' => 201,
@@ -125,6 +134,7 @@ class YoupiPaymentService
                 'checkoutUrl' => $checkoutUrl,
                 'orderId' => $orderId,
                 'amount' => (float) $this->money($amount),
+                'payableAmount' => (float) $this->money($payable),
                 'status' => $status,
             ],
         ];
@@ -154,7 +164,6 @@ class YoupiPaymentService
             'http' => 200,
             'body' => [
                 'type' => 'success',
-                'message' => 'Complete the UPI payment. Wallet is credited after the bank confirms it.',
                 'pay_url' => $body['checkoutUrl'],
                 'checkoutUrl' => $body['checkoutUrl'],
                 'paymentId' => $body['paymentId'],
@@ -162,7 +171,11 @@ class YoupiPaymentService
                 'order_id' => $body['orderId'],
                 'orderId' => $body['orderId'],
                 'amount' => $body['amount'],
+                'payableAmount' => $body['payableAmount'] ?? $body['amount'],
                 'status' => $body['status'],
+                'message' => ((float) ($body['payableAmount'] ?? $body['amount']) > (float) $body['amount'])
+                    ? 'Pay ₹'.$this->money($body['payableAmount']).' in UPI. Wallet will be credited ₹'.$this->money($body['amount']).'.'
+                    : 'Complete the UPI payment. Wallet is credited after the bank confirms it.',
             ],
         ];
     }
@@ -422,7 +435,7 @@ class YoupiPaymentService
                 'paid_at' => $now,
                 'updated_at' => $now,
             ];
-            $this->ensurePaidAmountColumn();
+            $this->ensurePaymentAmountColumns();
             if (Schema::hasColumn('youpi_payments', 'paid_amount')) {
                 $paidUpdate['paid_amount'] = $this->money($outcome['amount']);
             }
@@ -665,14 +678,25 @@ class YoupiPaymentService
         return $paidCents >= $expectedCents && $paidCents <= $maxCents;
     }
 
-    private function ensurePaidAmountColumn(): void
+    private function ensurePaymentAmountColumns(): void
     {
         try {
-            if (Schema::hasTable('youpi_payments') && ! Schema::hasColumn('youpi_payments', 'paid_amount')) {
-                Schema::table('youpi_payments', function ($table) {
-                    $table->decimal('paid_amount', 12, 2)->nullable();
-                });
+            if (! Schema::hasTable('youpi_payments')) {
+                return;
             }
+            $missingPaid = ! Schema::hasColumn('youpi_payments', 'paid_amount');
+            $missingPayable = ! Schema::hasColumn('youpi_payments', 'payable_amount');
+            if (! $missingPaid && ! $missingPayable) {
+                return;
+            }
+            Schema::table('youpi_payments', function ($table) use ($missingPaid, $missingPayable) {
+                if ($missingPaid) {
+                    $table->decimal('paid_amount', 12, 2)->nullable();
+                }
+                if ($missingPayable) {
+                    $table->decimal('payable_amount', 12, 2)->nullable();
+                }
+            });
         } catch (\Throwable $e) {
         }
     }
