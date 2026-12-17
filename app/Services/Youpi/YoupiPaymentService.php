@@ -96,13 +96,15 @@ class YoupiPaymentService
         }
 
         $payable = $amount;
-        if (isset($remote['json']['amount'])) {
-            if (! $this->upiAmountAccepted($remote['json']['amount'], $amount)) {
+        $gatewayAmount = $this->gatewayAmountValue($remote['json']);
+        if ($gatewayAmount !== null) {
+            $slot = $this->slotPayable($gatewayAmount, $amount);
+            if ($slot === null) {
                 $this->markLocal($orderId, 'FAILED');
 
                 return $this->error(502, 'Payment gateway returned a different amount.');
             }
-            $payable = (float) $this->money($remote['json']['amount']);
+            $payable = $slot;
         }
 
         $checkoutUrl = $this->safeCheckoutUrl($remote['json']['checkoutUrl'] ?? null);
@@ -412,7 +414,8 @@ class YoupiPaymentService
 
                 return 'ignored';
             }
-            if (! $this->upiAmountAccepted($outcome['amount'], $order->amount)) {
+            $paidAmount = $this->slotPayable($outcome['amount'], (float) $order->amount);
+            if ($paidAmount === null) {
                 Log::warning('youpi amount mismatch', ['order' => $order->order_id]);
                 $this->insertDelivery($outcome['deliveryId'], (string) $order->order_id, $event);
 
@@ -437,7 +440,7 @@ class YoupiPaymentService
             ];
             $this->ensurePaymentAmountColumns();
             if (Schema::hasColumn('youpi_payments', 'paid_amount')) {
-                $paidUpdate['paid_amount'] = $this->money($outcome['amount']);
+                $paidUpdate['paid_amount'] = $this->money($paidAmount);
             }
             DB::table('youpi_payments')->where('id', $order->id)->update($paidUpdate);
             $this->creditWallet($order);
@@ -676,6 +679,57 @@ class YoupiPaymentService
         $maxCents = $expectedCents + (int) round(self::MAX_UPI_AMOUNT_OFFSET * 100);
 
         return $paidCents >= $expectedCents && $paidCents <= $maxCents;
+    }
+
+    /**
+     * @param  array<string, mixed>  $json
+     */
+    private function gatewayAmountValue(array $json): mixed
+    {
+        foreach (['amount', 'payableAmount', 'payAmount', 'upiAmount', 'collectAmount'] as $key) {
+            if (array_key_exists($key, $json) && $json[$key] !== null && $json[$key] !== '') {
+                return $json[$key];
+            }
+        }
+
+        return null;
+    }
+
+    private function slotPayable(mixed $raw, float $expected): ?float
+    {
+        $value = $this->numericAmount($raw);
+        if ($value === null) {
+            return null;
+        }
+        if ($this->upiAmountAccepted($value, $expected)) {
+            return (float) $this->money($value);
+        }
+        $fromPaise = round($value / 100, 2);
+        if ($value >= 100 && $this->upiAmountAccepted($fromPaise, $expected)) {
+            return (float) $this->money($fromPaise);
+        }
+
+        return null;
+    }
+
+    private function numericAmount(mixed $raw): ?float
+    {
+        if (is_array($raw)) {
+            foreach (['amount', 'value', 'payableAmount', 'payable'] as $key) {
+                if (array_key_exists($key, $raw)) {
+                    return $this->numericAmount($raw[$key]);
+                }
+            }
+
+            return null;
+        }
+        $text = str_replace([',', '₹', ' '], '', trim((string) $raw));
+        if (! preg_match('/^\d+(\.\d+)?$/', $text)) {
+            return null;
+        }
+        $value = round((float) $text, 2);
+
+        return $value > 0 ? $value : null;
     }
 
     private function ensurePaymentAmountColumns(): void

@@ -182,6 +182,12 @@
                     var payable = Number(data.payableAmount || data.amount || 0);
                     var payMsg = 'Complete the UPI payment. The wallet is credited after confirmation.';
                     if (payable > credit) {
+                        var offset = Math.round((payable - credit) * 100) / 100;
+                        $('.youpi-quick-amount').each(function () {
+                            var base = Number($(this).data('amount'));
+                            var shown = Math.round((base + offset) * 100) / 100;
+                            $(this).text('₹' + shown.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
+                        });
                         payMsg = 'Pay ₹' + payable.toFixed(2) + ' in UPI. Wallet will be credited ₹' + credit.toFixed(2) + '.';
                     }
                     $('#youpiPayMsg').text(payMsg);

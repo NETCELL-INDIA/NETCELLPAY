@@ -219,6 +219,32 @@ class YoupiPaymentTest extends TestCase
         $this->assertSame(1, DB::table('reports')->where('order_id', 'YPOBS')->where('transaction_type', 'Upi Add Money')->count());
     }
 
+    public function test_a_formatted_gateway_slot_amount_is_accepted_and_the_wallet_amount_stays_selected(): void
+    {
+        Http::preventStrayRequests();
+        Http::fake([
+            'https://netcellupi.in/api/v1/payments' => Http::response([
+                'paymentId' => 'pay_slotfmt1',
+                'checkoutUrl' => 'https://netcellupi.in/checkout/pay_slotfmt1',
+                'amount' => '₹1,001.00',
+                'status' => 'INITIATED',
+            ], 201),
+        ]);
+
+        $this->postJson('/api/v1/instant-add-money', [
+            'login_key' => 'youpi-login',
+            'user_id' => 7,
+            'amount' => 1000,
+        ])->assertOk()
+            ->assertJsonPath('type', 'success')
+            ->assertJsonPath('amount', 1000)
+            ->assertJsonPath('payableAmount', 1001);
+
+        $order = DB::table('youpi_payments')->where('payment_id', 'pay_slotfmt1')->first();
+        $this->assertSame('1000.00', number_format((float) $order->amount, 2, '.', ''));
+        $this->assertSame('1001.00', number_format((float) $order->payable_amount, 2, '.', ''));
+    }
+
     public function test_two_retailers_can_start_the_same_amount_when_the_gateway_adds_a_slot_offset(): void
     {
         Http::preventStrayRequests();
