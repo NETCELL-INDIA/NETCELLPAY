@@ -2618,6 +2618,12 @@ class PlanInfoFetchService
         $records = $data['records']
             ?? $data['RDATA']
             ?? $data['DATA']
+            ?? $data['rOffers']
+            ?? $data['ROffers']
+            ?? $data['offers']
+            ?? $data['Offers']
+            ?? $data['OFFERS']
+            ?? $data['OFFER']
             ?? $data['Roffer']
             ?? $data['roffer']
             ?? $data['Plans']
@@ -2626,7 +2632,7 @@ class PlanInfoFetchService
         if ($records === null && isset($data['data']) && is_array($data['data'])) {
             $inner = $data['data'];
             // PlanConnect ROffer: { data: { rOffers: [ { amount, description } ] } }
-            foreach (['records', 'RDATA', 'DATA', 'rOffers', 'ROffers', 'offers', 'Roffer', 'roffer', 'plans'] as $key) {
+            foreach (['records', 'RDATA', 'DATA', 'rOffers', 'ROffers', 'offers', 'Offers', 'OFFERS', 'OFFER', 'Roffer', 'roffer', 'plans'] as $key) {
                 if (isset($inner[$key]) && is_array($inner[$key])) {
                     $records = $inner[$key];
                     break;
@@ -2711,6 +2717,7 @@ class PlanInfoFetchService
         $rs = $row['rs']
             ?? $row['amount']
             ?? $row['Amount']
+            ?? $row['AMOUNT']
             ?? $row['price']
             ?? $row['Price']
             ?? $row['recharge_amount']
@@ -2720,10 +2727,15 @@ class PlanInfoFetchService
         $desc = $row['desc']
             ?? $row['description']
             ?? $row['Description']
+            ?? $row['DETAIL']
+            ?? $row['details']
             ?? $row['ofrtext']
             ?? $row['logdesc']
             ?? $row['offer']
             ?? $row['Offer']
+            ?? $row['remark']
+            ?? $row['benefits']
+            ?? $row['benefit']
             ?? $row['plan_name']
             ?? $row['PlanName']
             ?? $row['name']
@@ -2737,6 +2749,9 @@ class PlanInfoFetchService
             ?? '';
 
         $validity = trim((string) $validity);
+        if ($desc === '' && $validity !== '') {
+            $desc = $validity;
+        }
         if (self::isPlaceholderPlan($rs, $desc)) {
             return null;
         }
@@ -3127,6 +3142,12 @@ class PlanInfoFetchService
             || ! empty($data['records'])
             || ! empty($data['Plans'])
             || ! empty($data['data'])
+            || ! empty($data['rOffers'])
+            || ! empty($data['ROffers'])
+            || ! empty($data['offers'])
+            || ! empty($data['Offers'])
+            || ! empty($data['OFFERS'])
+            || ! empty($data['OFFER'])
             || ! empty($data['Roffer'])
             || ! empty($data['roffer']);
         if ($errorCode !== null && in_array((string) $errorCode, ['0', '', 'false'], true) && $hasPayload) {

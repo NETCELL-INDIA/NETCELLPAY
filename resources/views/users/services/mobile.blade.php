@@ -1375,36 +1375,44 @@
                                 $('#roffer_source_note').hide().text('');
                             }
 
-                            $.each(data.data, function(key,val) {
+                            function rofferRows(node, into) {
+                                if (!node) {
+                                    return;
+                                }
+                                if ($.isArray(node)) {
+                                    $.each(node, function (_, row) { rofferRows(row, into); });
+                                    return;
+                                }
+                                var rs = node.rs || node.amount || node.price || '';
+                                var desc = node.desc || node.description || node.detail || '';
+                                if (rs) {
+                                    into.push({ rs: String(rs), desc: String(desc || ''), validity: node.validity || '', category: node.category || '' });
+                                    return;
+                                }
+                                $.each(node, function (_, row) { rofferRows(row, into); });
+                            }
 
+                            var offerRows = [];
+                            rofferRows(data.data, offerRows);
+                            if (!offerRows.length) {
+                                $('#plan_details_roffer').append('<tr><td colspan="2">No offers found for this number.</td></tr>');
+                            }
+                            $.each(offerRows, function (_, val) {
                                 var extra = [val.category, val.validity ? ('Validity: ' + val.validity) : ''].filter(Boolean).join(' · ');
-
-                                html_list = `<tr onclick="SelectAmount('`+val.rs+`');">
-
+                                var safeRs = String(val.rs).replace(/[^0-9.]/g, '');
+                                html_list = `<tr onclick="SelectAmount('`+safeRs+`');">
                                     <td>
-
                                         `+$('<div>').text(val.desc || '').html()+`
                                         `+(extra ? `<div class="small text-muted mt-1">`+$('<div>').text(extra).html()+`</div>` : ``)+`
-
                                     </td>
-
-                                    
-
-                                    <td >
-
+                                    <td>
                                         <a style="font-size: 25px;font-weight: bold;background: #0c007d;border-radius: 5px;padding: 8px;color: white;">
-
-                                        `+val.rs+`
-
+                                        `+$('<div>').text(val.rs).html()+`
                                         </a>
-
                                     </td>
-
-                                </tr> `;
-
-                                $('#plan_details_roffer').append(html_list);    
-
-                            });    
+                                </tr>`;
+                                $('#plan_details_roffer').append(html_list);
+                            });
 
                             $('#rofferModal').modal('show');
 

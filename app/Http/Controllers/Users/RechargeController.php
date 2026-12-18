@@ -2005,25 +2005,24 @@ class RechargeController extends Controller
         }, 'Roffer', 'ROF');
 
         $records = $result ? PlanInfoFetchService::extractRecords($result['response'] ?? null) : [];
+        $offers = PlanInfoFetchService::realOfferRows($records);
+        if ($offers !== []) {
+            return response()->json([
+                'type' => 'success',
+                'message' => 'Fatch Successfully',
+                'source' => 'roffer',
+                'data' => array_values($offers),
+            ]);
+        }
 
         if (PlanInfoFetchService::rofferFallsBackToPlans($providerId)) {
-            $offers = PlanInfoFetchService::realOfferRows($records);
-            if ($offers !== []) {
-                return response()->json([
-                    'type' => 'success',
-                    'message' => 'Fatch Successfully',
-                    'source' => 'roffer',
-                    'data' => $offers,
-                ]);
-            }
-
             $plans = $this->rofferFallbackPlans($providerId, (string) $post->number, (int) $post->state_id);
             if ($plans !== []) {
                 return response()->json([
                     'type' => 'success',
                     'message' => 'No special offers for this number. Showing operator plans.',
                     'source' => 'plans',
-                    'data' => $plans,
+                    'data' => array_values($plans),
                 ]);
             }
 
@@ -2034,14 +2033,6 @@ class RechargeController extends Controller
         }
 
         if ($result) {
-
-            if ($records !== []) {
-                return response()->json([
-                    'type' => 'success',
-                    'message' => 'Fatch Successfully',
-                    'data' => $records,
-                ]);
-            }
 
             $apiMessage = PlanInfoFetchService::responseErrorMessage($result['response'] ?? null);
 
