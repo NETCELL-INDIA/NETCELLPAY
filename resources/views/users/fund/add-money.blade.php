@@ -49,7 +49,7 @@
                         </div>
                     </div>
                     <button type="submit" class="btn btn-primary" id="youpiPayBtn">Pay now</button>
-                    <p class="text-muted mt-3 mb-0" id="youpiPayMsg">Two or more retailers can pay the same amount together. UPI may show ₹1 to ₹4 extra so each payment stays separate. The wallet is credited only the amount selected here.</p>
+                    <p class="text-muted mt-3 mb-0" id="youpiPayMsg">Two or more retailers can pay the same amount together. UPI may show ₹1 to ₹4 extra so each payment stays separate. The wallet is credited the amount cut in UPI.</p>
                 </form>
             </div>
         </div>
@@ -88,7 +88,7 @@
                             @foreach(($youpiRecent ?? collect()) as $row)
                                 <tr>
                                     <td>{{ $row->order_id }}</td>
-                                    <td>₹{{ number_format((float) $row->amount, 2) }}</td>
+                                    <td>₹{{ number_format((float) (($row->paid_amount ?? null) !== null && $row->paid_amount !== '' ? $row->paid_amount : $row->amount), 2) }}</td>
                                     <td>NETCELL-PG</td>
                                     <td>{{ $row->status }}</td>
                                     <td>{{ $row->created_at }}</td>
@@ -184,7 +184,7 @@
                     if (payable > credit) {
                         var shown = payable.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
                         $('.youpi-quick-amount.btn-primary').text('₹' + shown);
-                        payMsg = 'Pay ₹' + payable.toFixed(2) + ' in UPI. Wallet will be credited ₹' + credit.toFixed(2) + '.';
+                        payMsg = 'Pay ₹' + payable.toFixed(2) + ' in UPI. Wallet will be credited ₹' + payable.toFixed(2) + '.';
                     }
                     $('#youpiPayMsg').text(payMsg);
                     if (window.YoupiCheckout) {

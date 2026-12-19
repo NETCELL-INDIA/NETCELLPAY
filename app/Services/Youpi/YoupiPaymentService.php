@@ -188,7 +188,7 @@ class YoupiPaymentService
                 'payableAmount' => $body['payableAmount'] ?? $body['amount'],
                 'status' => $body['status'],
                 'message' => ((float) ($body['payableAmount'] ?? $body['amount']) > (float) $body['amount'])
-                    ? 'Pay ₹'.$this->money($body['payableAmount']).' in UPI. Wallet will be credited ₹'.$this->money($body['amount']).'.'
+                    ? 'Pay ₹'.$this->money($body['payableAmount']).' in UPI. Wallet will be credited ₹'.$this->money($body['payableAmount']).'.'
                     : 'Complete the UPI payment. Wallet is credited after the bank confirms it.',
             ],
         ];
@@ -225,7 +225,7 @@ class YoupiPaymentService
                 'status' => 'Success',
                 'type' => 'success',
                 'message' => 'Payment successful. Wallet has been credited.',
-                'amount' => (float) $order->amount,
+                'amount' => $this->creditedAmount($order),
                 'order_id' => (string) $order->order_id,
                 'transaction_number' => (string) ($order->utr ?? ''),
             ];
@@ -455,7 +455,7 @@ class YoupiPaymentService
                 $paidUpdate['paid_amount'] = $this->money($paidAmount);
             }
             DB::table('youpi_payments')->where('id', $order->id)->update($paidUpdate);
-            $this->creditWallet($order);
+            $this->creditWallet($order, $paidAmount);
             $this->insertDelivery($outcome['deliveryId'], (string) $order->order_id, $event);
 
             return 'paid';
@@ -475,7 +475,16 @@ class YoupiPaymentService
         return 'received';
     }
 
-    private function creditWallet(object $order): void
+    private function creditedAmount(object $order): float
+    {
+        if (isset($order->paid_amount) && $order->paid_amount !== null && $order->paid_amount !== '') {
+            return (float) $order->paid_amount;
+        }
+
+        return (float) $order->amount;
+    }
+
+    private function creditWallet(object $order, float $amount): void
     {
         if (! Schema::hasTable('users') || ! Schema::hasTable('reports')) {
             return;
@@ -503,7 +512,7 @@ class YoupiPaymentService
         }
 
         $opening = (float) $user->wallet_balance;
-        $amount = (float) $order->amount;
+        $amount = (float) $this->money($amount);
         $closing = $opening + $amount;
         $now = Carbon::now();
         DB::table('reports')->insert([
@@ -548,7 +557,7 @@ class YoupiPaymentService
                 [
                     (string) ($user->first_name ?? ''),
                     'Credit',
-                    (string) $order->amount,
+                    (string) $this->creditedAmount($order),
                     'YouPI',
                     (string) ($user->wallet_balance ?? ''),
                 ],
@@ -915,7 +924,7 @@ class YoupiPaymentService
                 'type' => 'success',
                 'paymentId' => $order->payment_id,
                 'orderId' => $order->order_id,
-                'amount' => (float) $order->amount,
+                'amount' => $order->status === 'PAID' ? $this->creditedAmount($order) : (float) $order->amount,
                 'status' => $order->status,
                 'utr' => $order->utr,
             ],

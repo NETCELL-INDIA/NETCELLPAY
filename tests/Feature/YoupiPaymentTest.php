@@ -279,7 +279,7 @@ class YoupiPaymentTest extends TestCase
         ])->assertOk()
             ->assertJsonPath('amount', 1000)
             ->assertJsonPath('payableAmount', 1001)
-            ->assertJsonPath('message', 'Pay ₹1001.00 in UPI. Wallet will be credited ₹1000.00.');
+            ->assertJsonPath('message', 'Pay ₹1001.00 in UPI. Wallet will be credited ₹1001.00.');
 
         $first = DB::table('youpi_payments')->where('payment_id', 'pay_slot1000')->first();
         $second = DB::table('youpi_payments')->where('payment_id', 'pay_slot1001')->first();
@@ -339,8 +339,8 @@ class YoupiPaymentTest extends TestCase
         $this->assertSame('PAID', $row->status);
         $this->assertSame('502.00', number_format((float) $row->paid_amount, 2, '.', ''));
         $this->assertSame('888777666555', $row->utr);
-        $this->assertSame(499.0, (float) DB::table('users')->where('id', 7)->value('wallet_balance'));
-        $this->assertSame(499.0, (float) DB::table('reports')->where('order_id', 'YPOFF')->value('amount'));
+        $this->assertSame(502.0, (float) DB::table('users')->where('id', 7)->value('wallet_balance'));
+        $this->assertSame(502.0, (float) DB::table('reports')->where('order_id', 'YPOFF')->value('amount'));
     }
 
     public function test_webhook_rejects_a_upi_amount_below_the_order_or_more_than_ten_rupees_above(): void

@@ -37,11 +37,15 @@ class FundController extends Controller
         try {
             app(\App\Services\Youpi\YoupiPaymentService::class)->syncRecentForUser((int) Session::get('user_id'));
             if (Schema::hasTable('youpi_payments')) {
+                $recentColumns = ['order_id', 'amount', 'status', 'created_at'];
+                if (Schema::hasColumn('youpi_payments', 'paid_amount')) {
+                    $recentColumns[] = 'paid_amount';
+                }
                 $youpiRecent = DB::table('youpi_payments')
                     ->where('user_id', Session::get('user_id'))
                     ->orderByDesc('id')
                     ->limit(15)
-                    ->get(['order_id', 'amount', 'status', 'created_at']);
+                    ->get($recentColumns);
             }
         } catch (\Throwable $e) {
             $youpiRecent = collect();
