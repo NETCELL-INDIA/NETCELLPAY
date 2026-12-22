@@ -42,11 +42,25 @@
             <div class="card-body">
                 <h4 class="mb-1">{{ $campaign->title }}</h4>
                 <p class="mb-3">{{ $campaign->message }}</p>
+                @if(!empty($campaign->body_html))
+                <div class="border rounded p-2 mb-3">{!! $campaign->body_html !!}</div>
+                @endif
+                @if(!empty($campaign->image_url))
+                <p class="mb-2"><img src="{{ $campaign->image_url }}" alt="" style="max-width:240px;border-radius:8px"></p>
+                @endif
+                @if(!empty($campaign->banner_url))
+                <p class="mb-2"><img src="{{ $campaign->banner_url }}" alt="" style="max-width:240px;border-radius:8px"></p>
+                @endif
                 <div class="row gy-2">
                     <div class="col-md-4"><span class="text-muted">Status</span><div>{{ $campaign->status }}</div></div>
                     <div class="col-md-4"><span class="text-muted">Category</span><div>{{ $campaign->category }}</div></div>
                     <div class="col-md-4"><span class="text-muted">Audience</span><div>{{ $audience }}</div></div>
+                    <div class="col-md-4"><span class="text-muted">Priority</span><div>{{ $campaign->priority }}</div></div>
                     <div class="col-md-4"><span class="text-muted">Scheduled</span><div>{{ $campaign->scheduled_at ?: '-' }}</div></div>
+                    <div class="col-md-4"><span class="text-muted">Expiry</span><div>{{ $campaign->expires_at ?: '-' }}</div></div>
+                    <div class="col-md-4"><span class="text-muted">Button</span><div>{{ $campaign->button_label ?: '-' }}</div></div>
+                    <div class="col-md-4"><span class="text-muted">Button URL</span><div>{{ $campaign->action_url ?: '-' }}</div></div>
+                    <div class="col-md-4"><span class="text-muted">Deep link</span><div>{{ $campaign->deep_link ?: '-' }}</div></div>
                     <div class="col-md-4"><span class="text-muted">Created</span><div>{{ $campaign->created_at }}</div></div>
                     <div class="col-md-4"><span class="text-muted">Created by</span><div>{{ trim((string) $campaign->created_by_name) !== '' ? $campaign->created_by_name : 'Admin '.$campaign->created_by }}</div></div>
                 </div>

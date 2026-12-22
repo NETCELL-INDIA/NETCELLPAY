@@ -319,6 +319,27 @@ Route::get('admin/website_media/{filename}', [WebsiteCmsController::class, 'show
 Route::get('website_media/{filename}', [WebsiteCmsController::class, 'showImage'])
     ->where('filename', '[^/]+');
 
+Route::get('admin/smart-notifications/{filename}', function (string $filename) {
+    $filename = basename($filename);
+    $extension = strtolower(pathinfo($filename, PATHINFO_EXTENSION));
+    $path = public_path('smart-notifications/'.$filename);
+    if ($filename === '' || ! in_array($extension, ['jpg', 'jpeg', 'png'], true) || ! is_file($path)) {
+        abort(404);
+    }
+
+    return response()->file($path);
+})->where('filename', '[^/]+');
+Route::get('smart-notifications/{filename}', function (string $filename) {
+    $filename = basename($filename);
+    $extension = strtolower(pathinfo($filename, PATHINFO_EXTENSION));
+    $path = public_path('smart-notifications/'.$filename);
+    if ($filename === '' || ! in_array($extension, ['jpg', 'jpeg', 'png'], true) || ! is_file($path)) {
+        abort(404);
+    }
+
+    return response()->file($path);
+})->where('filename', '[^/]+');
+
 
 
 //Admin Portal Routes AdminCheck(middleware)
@@ -1063,6 +1084,12 @@ Route::group(['middleware' => AdminCheck::class], function () {
     Route::post('admin/website/policy/save', [WebsiteCmsController::class, 'savePolicy'])->name('websitePolicySave');
     Route::get('admin/website/banners', [WebsiteCmsController::class, 'banners']);
     Route::get('admin/website/popups', [WebsiteCmsController::class, 'popups']);
+    Route::post('admin/website/popups/list', [WebsiteCmsController::class, 'popupList'])->name('websitePopupList');
+    Route::post('admin/website/popups/get', [WebsiteCmsController::class, 'popupGet'])->name('websitePopupGet');
+    Route::post('admin/website/popups/save', [WebsiteCmsController::class, 'popupSave'])->name('websitePopupSave');
+    Route::post('admin/website/popups/delete', [WebsiteCmsController::class, 'popupDelete'])->name('websitePopupDelete');
+    Route::post('admin/website/popups/toggle', [WebsiteCmsController::class, 'popupToggle'])->name('websitePopupToggle');
+    Route::post('admin/website/popups/duplicate', [WebsiteCmsController::class, 'popupDuplicate'])->name('websitePopupDuplicate');
     Route::post('admin/website/media/list', [WebsiteCmsController::class, 'mediaList'])->name('websiteMediaList');
     Route::post('admin/website/media/get', [WebsiteCmsController::class, 'mediaGet'])->name('websiteMediaGet');
     Route::post('admin/website/media/save', [WebsiteCmsController::class, 'mediaSave'])->name('websiteMediaSave');

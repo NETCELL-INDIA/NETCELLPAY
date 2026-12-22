@@ -76,8 +76,8 @@
                                 </select>
                                 <button class="btn btn-sm btn-outline-secondary" type="button" id="clearFormat">Clear</button>
                             </div>
-                            <div id="richBody" contenteditable="true" class="form-control" style="min-height:140px"></div>
-                            <textarea name="body_html" id="body_html" hidden></textarea>
+                            <div id="richBody" contenteditable="true" class="form-control" style="min-height:140px">{!! old('body_html') !!}</div>
+                            <textarea name="body_html" id="body_html" hidden>{{ old('body_html') }}</textarea>
                         </div>
                         <div class="col-md-4">
                             <label class="form-label" for="category">Category</label>
@@ -137,15 +137,15 @@
                                 <option value="userid" @selected(old('audience') === 'userid')>One user id</option>
                             </select>
                         </div>
-                        <div class="col-md-3">
+                        <div class="col-md-3" id="mobile_wrap">
                             <label class="form-label" for="mobile_number">Mobile number</label>
-                            <input class="form-control" id="mobile_number" name="mobile_number" value="{{ old('mobile_number') }}" autocomplete="tel">
+                            <input class="form-control" id="mobile_number" name="mobile_number" value="{{ old('mobile_number') }}" inputmode="numeric" autocomplete="tel">
                         </div>
-                        <div class="col-md-3">
+                        <div class="col-md-3" id="userid_wrap">
                             <label class="form-label" for="user_id">User ID</label>
                             <input class="form-control" id="user_id" name="user_id" value="{{ old('user_id') }}">
                         </div>
-                        @if($states->isNotEmpty())
+                        @if(!empty($hasStateFilter) && $states->isNotEmpty())
                         <div class="col-md-4">
                             <label class="form-label" for="state_id">State</label>
                             <select class="form-select" id="state_id" name="state_id">
@@ -155,8 +155,17 @@
                                 @endforeach
                             </select>
                         </div>
-                        @else
-                        <div class="col-12"><div class="form-text">District targeting is not available because user records do not store a district.</div></div>
+                        @endif
+                        @if(!empty($hasDistrictFilter))
+                        <div class="col-md-4">
+                            <label class="form-label" for="district">District</label>
+                            <input class="form-control" id="district" name="district" list="district_list" maxlength="80" value="{{ old('district') }}" placeholder="All districts">
+                            <datalist id="district_list">
+                                @foreach($districts as $district)
+                                <option value="{{ $district }}"></option>
+                                @endforeach
+                            </datalist>
+                        </div>
                         @endif
                         @if($hasRegistrationDate)
                         <div class="col-md-4">
@@ -175,11 +184,11 @@
                                 <option value="schedule" @selected(old('send_mode') === 'schedule')>Schedule</option>
                             </select>
                         </div>
-                        <div class="col-md-3">
+                        <div class="col-md-3" id="schedule_date_wrap">
                             <label class="form-label" for="schedule_date">Schedule date</label>
                             <input class="form-control" type="date" id="schedule_date" name="schedule_date" value="{{ old('schedule_date') }}">
                         </div>
-                        <div class="col-md-3">
+                        <div class="col-md-3" id="schedule_time_wrap">
                             <label class="form-label" for="schedule_time">Schedule time</label>
                             <input class="form-control" type="time" id="schedule_time" name="schedule_time" value="{{ old('schedule_time') }}">
                         </div>
@@ -213,6 +222,7 @@
                             </div>
                         </div>
                         <img id="previewImage" alt="" style="display:none;width:100%;margin-top:8px;border-radius:8px">
+                        <img id="previewBanner" alt="" style="display:none;width:100%;margin-top:8px;border-radius:8px">
                     </div>
                 </div>
             </div>
@@ -232,68 +242,137 @@
 (function () {
     var editor = document.getElementById('richBody');
     var htmlField = document.getElementById('body_html');
+    var savedRange = null;
+    function saveRange() {
+        var selection = window.getSelection();
+        if (selection && selection.rangeCount && editor.contains(selection.anchorNode)) {
+            savedRange = selection.getRangeAt(0);
+        }
+    }
+    function restoreRange() {
+        editor.focus();
+        if (!savedRange) return;
+        var selection = window.getSelection();
+        selection.removeAllRanges();
+        selection.addRange(savedRange);
+    }
+    function wrapSelection(styleText) {
+        restoreRange();
+        var selection = window.getSelection();
+        if (!selection || !selection.rangeCount || selection.isCollapsed) return;
+        var range = selection.getRangeAt(0);
+        var span = document.createElement('span');
+        span.setAttribute('style', styleText);
+        span.appendChild(range.extractContents());
+        range.insertNode(span);
+        selection.removeAllRanges();
+        var next = document.createRange();
+        next.selectNodeContents(span);
+        selection.addRange(next);
+        savedRange = next;
+    }
+    function previewFile(input, img) {
+        var file = input.files && input.files[0];
+        if (!file) return false;
+        img.src = URL.createObjectURL(file);
+        img.style.display = 'block';
+        return true;
+    }
     function sync() {
-        htmlField.value = editor.innerHTML;
+        var line = document.getElementById('lineHeight').value;
+        htmlField.value = '<div style="line-height:' + line + '">' + editor.innerHTML + '</div>';
         document.getElementById('previewTitle').textContent = document.getElementById('title').value || 'Title';
         document.getElementById('previewText').textContent = document.getElementById('message').value || 'Short description';
-        document.getElementById('previewRich').innerHTML = editor.innerHTML;
-        var image = document.getElementById('image_url').value;
+        document.getElementById('previewRich').innerHTML = htmlField.value;
         var img = document.getElementById('previewImage');
-        if (image.indexOf('https://') === 0) {
-            img.src = image;
-            img.style.display = 'block';
-        } else {
-            img.style.display = 'none';
+        var imageFile = document.querySelector('input[name=image_file]');
+        if (!previewFile(imageFile, img)) {
+            var image = document.getElementById('image_url').value;
+            if (image.indexOf('https://') === 0) {
+                img.src = image;
+                img.style.display = 'block';
+            } else {
+                img.style.display = 'none';
+            }
+        }
+        var banner = document.getElementById('previewBanner');
+        var bannerFile = document.querySelector('input[name=banner_file]');
+        if (!previewFile(bannerFile, banner)) {
+            var bannerUrl = document.getElementById('banner_url').value;
+            if (bannerUrl.indexOf('https://') === 0) {
+                banner.src = bannerUrl;
+                banner.style.display = 'block';
+            } else {
+                banner.style.display = 'none';
+            }
         }
         var label = document.getElementById('button_label').value;
         document.getElementById('previewButton').textContent = label ? label : '';
     }
+    function syncAudience() {
+        var audience = document.getElementById('audience').value;
+        document.getElementById('mobile_wrap').style.display = audience === 'user' ? '' : 'none';
+        document.getElementById('userid_wrap').style.display = audience === 'userid' ? '' : 'none';
+        var scheduled = document.getElementById('send_mode').value === 'schedule';
+        document.getElementById('schedule_date_wrap').style.display = scheduled ? '' : 'none';
+        document.getElementById('schedule_time_wrap').style.display = scheduled ? '' : 'none';
+        document.getElementById('schedule_date').required = scheduled;
+        document.getElementById('schedule_time').required = scheduled;
+        document.getElementById('mobile_number').required = audience === 'user';
+        document.getElementById('user_id').required = audience === 'userid';
+    }
     document.querySelectorAll('[data-cmd]').forEach(function (button) {
+        button.addEventListener('mousedown', function (event) { event.preventDefault(); });
         button.addEventListener('click', function () {
+            restoreRange();
             document.execCommand(button.getAttribute('data-cmd'), false, null);
+            saveRange();
             sync();
         });
     });
     document.getElementById('fontName').addEventListener('change', function () {
-        document.execCommand('fontName', false, this.value);
+        wrapSelection('font-family:' + this.value);
         sync();
     });
     document.getElementById('fontSize').addEventListener('change', function () {
-        document.execCommand('fontSize', false, '4');
-        editor.querySelectorAll('font[size]').forEach(function (node) {
-            node.removeAttribute('size');
-            node.style.fontSize = document.getElementById('fontSize').value + 'px';
-        });
+        wrapSelection('font-size:' + this.value + 'px');
         sync();
     });
     document.getElementById('textColor').addEventListener('input', function () {
-        document.execCommand('foreColor', false, this.value);
+        wrapSelection('color:' + this.value);
         sync();
     });
     document.getElementById('backColor').addEventListener('input', function () {
-        document.execCommand('backColor', false, this.value);
+        wrapSelection('background-color:' + this.value);
         sync();
     });
-    document.getElementById('lineHeight').addEventListener('change', function () {
-        editor.style.lineHeight = this.value;
-        sync();
-    });
+    document.getElementById('lineHeight').addEventListener('change', sync);
     document.getElementById('emoji').addEventListener('change', function () {
-        if (this.value) {
-            document.execCommand('insertText', false, this.value);
-            this.value = '';
-            sync();
-        }
+        if (!this.value) return;
+        restoreRange();
+        document.execCommand('insertText', false, this.value);
+        this.value = '';
+        saveRange();
+        sync();
     });
+    document.getElementById('clearFormat').addEventListener('mousedown', function (event) { event.preventDefault(); });
     document.getElementById('clearFormat').addEventListener('click', function () {
+        restoreRange();
         document.execCommand('removeFormat', false, null);
         sync();
     });
-    ['title', 'message', 'image_url', 'button_label'].forEach(function (id) {
+    ['title', 'message', 'image_url', 'banner_url', 'button_label'].forEach(function (id) {
         document.getElementById(id).addEventListener('input', sync);
     });
-    editor.addEventListener('input', sync);
+    document.querySelector('input[name=image_file]').addEventListener('change', sync);
+    document.querySelector('input[name=banner_file]').addEventListener('change', sync);
+    document.getElementById('audience').addEventListener('change', syncAudience);
+    document.getElementById('send_mode').addEventListener('change', syncAudience);
+    editor.addEventListener('keyup', saveRange);
+    editor.addEventListener('mouseup', saveRange);
+    editor.addEventListener('input', function () { saveRange(); sync(); });
     document.querySelector('form').addEventListener('submit', sync);
+    syncAudience();
     sync();
 })();
 </script>

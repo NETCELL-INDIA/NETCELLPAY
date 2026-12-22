@@ -116,7 +116,7 @@
                         <td>{{ $row->id }}</td>
                         <td><a href="{{ route('smartNotificationShow', $row->id) }}">{{ $row->title }}</a></td>
                         <td>{{ $row->category }}</td>
-                        <td>{{ $row->target_type }}</td>
+                        <td>{{ $row->audience_label ?? $row->target_type }}</td>
                         <td>{{ $row->status }}</td>
                         <td class="text-end">{{ number_format((int) $row->total_recipients) }}</td>
                         <td class="text-end">{{ number_format((int) $row->success_count) }}</td>

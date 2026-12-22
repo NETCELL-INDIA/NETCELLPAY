@@ -44,6 +44,11 @@ class WebsiteCmsController extends Controller
                 $table->unsignedTinyInteger('status')->default(1);
                 $table->unsignedInteger('sort_order')->default(0);
                 $table->unsignedTinyInteger('deleted_at')->default(0);
+                $table->string('audience', 20)->default('both');
+                $table->dateTime('starts_at')->nullable();
+                $table->dateTime('ends_at')->nullable();
+                $table->string('show_mode', 20)->default('session');
+                $table->string('button_text', 80)->nullable();
                 $table->timestamps();
             });
         } catch (\Throwable $e) {
@@ -108,7 +113,250 @@ class WebsiteCmsController extends Controller
 
     public function popups()
     {
-        return $this->mediaPage('popup');
+        self::ensurePopupColumns();
+
+        return view('admin.website.popups');
+    }
+
+    public static function ensurePopupColumns(): void
+    {
+        self::ensureTable();
+        if (!Schema::hasTable('website_media')) {
+            return;
+        }
+
+        $columns = [
+            'audience' => function ($table) {
+                $table->string('audience', 20)->default('both');
+            },
+            'starts_at' => function ($table) {
+                $table->dateTime('starts_at')->nullable();
+            },
+            'ends_at' => function ($table) {
+                $table->dateTime('ends_at')->nullable();
+            },
+            'show_mode' => function ($table) {
+                $table->string('show_mode', 20)->default('session');
+            },
+            'button_text' => function ($table) {
+                $table->string('button_text', 80)->nullable();
+            },
+        ];
+
+        foreach ($columns as $name => $add) {
+            if (Schema::hasColumn('website_media', $name)) {
+                continue;
+            }
+            try {
+                Schema::table('website_media', $add);
+            } catch (\Throwable $e) {
+                \Log::warning('website_media column '.$name.' failed: '.$e->getMessage());
+            }
+        }
+    }
+
+    public function popupList()
+    {
+        self::ensurePopupColumns();
+        if (!Schema::hasTable('website_media')) {
+            return response()->json(['type' => 'error', 'message' => 'Popup table is not available.', 'rows' => []]);
+        }
+
+        $rows = DB::table('website_media')
+            ->where('kind', 'popup')
+            ->where('deleted_at', '!=', 1)
+            ->orderBy('sort_order')
+            ->orderByDesc('id')
+            ->get()
+            ->map(fn ($row) => $this->popupAdminRow($row))
+            ->values();
+
+        return response()->json([
+            'type' => 'success',
+            'rows' => $rows,
+            'live' => [
+                'website' => $this->livePopupSummary('website', $rows),
+                'app' => $this->livePopupSummary('app', $rows),
+            ],
+        ]);
+    }
+
+    public function popupGet(Request $post)
+    {
+        self::ensurePopupColumns();
+        $row = DB::table('website_media')
+            ->where('id', $post->id)
+            ->where('kind', 'popup')
+            ->where('deleted_at', '!=', 1)
+            ->first();
+        if (!$row) {
+            return response()->json(['type' => 'error', 'message' => 'Popup not found.']);
+        }
+
+        return response()->json(['type' => 'success', 'data' => $this->popupAdminRow($row)]);
+    }
+
+    public function popupSave(Request $post)
+    {
+        self::ensurePopupColumns();
+        if (!Schema::hasTable('website_media')) {
+            return response()->json(['type' => 'error', 'message' => 'Popup table is not available.']);
+        }
+
+        $editId = (int) $post->edit_id;
+        $validator = \Validator::make($post->all(), [
+            'title' => 'required|string|max:190',
+            'audience' => 'required|in:website,app,both',
+            'status' => 'required|in:0,1',
+            'show_mode' => 'required|in:session,daily,always',
+            'sort_order' => 'nullable|numeric',
+            'link_url' => 'nullable|string|max:500',
+            'button_text' => 'nullable|string|max:80',
+            'body' => 'nullable|string|max:2000',
+            'starts_at' => 'nullable|date',
+            'ends_at' => 'nullable|date',
+            'image' => 'nullable|mimes:jpeg,jpg,png,webp,gif|max:4096',
+        ]);
+        if ($validator->fails()) {
+            return response()->json(['type' => 'error', 'message' => $validator->errors()->first()]);
+        }
+        if ($post->filled('starts_at') && $post->filled('ends_at') && Carbon::parse($post->ends_at)->lt(Carbon::parse($post->starts_at))) {
+            return response()->json(['type' => 'error', 'message' => 'End time must be after the start time.']);
+        }
+
+        $link = trim((string) $post->link_url);
+        if ($link !== '' && !preg_match('#^(https?://|/)#i', $link)) {
+            return response()->json(['type' => 'error', 'message' => 'Link must start with https:// or /']);
+        }
+
+        $existing = null;
+        if ($editId > 0) {
+            $existing = DB::table('website_media')
+                ->where('id', $editId)
+                ->where('kind', 'popup')
+                ->where('deleted_at', '!=', 1)
+                ->first();
+            if (!$existing) {
+                return response()->json(['type' => 'error', 'message' => 'Popup not found.']);
+            }
+        }
+
+        $removeImage = (int) $post->remove_image === 1;
+        $hasNewImage = $post->hasFile('image');
+        $keptImage = (!$removeImage && $existing && !empty($existing->image)) ? $existing->image : null;
+        $message = trim((string) $post->body);
+        if (!$hasNewImage && !$keptImage && $message === '') {
+            return response()->json(['type' => 'error', 'message' => 'Add an image, a message, or both.']);
+        }
+
+        $payload = [
+            'kind' => 'popup',
+            'title' => trim((string) $post->title),
+            'link_url' => $link,
+            'body' => $message,
+            'status' => (int) $post->status,
+            'sort_order' => (int) ($post->sort_order ?: 0),
+            'audience' => (string) $post->audience,
+            'show_mode' => (string) $post->show_mode,
+            'button_text' => trim((string) $post->button_text),
+            'starts_at' => $this->popupDate($post->starts_at),
+            'ends_at' => $this->popupDate($post->ends_at),
+            'updated_at' => Carbon::now(),
+        ];
+
+        if ($hasNewImage) {
+            $filename = 'popup_'.time().'_'.bin2hex(random_bytes(3)).'.'.$post->file('image')->extension();
+            $post->file('image')->move(website_media_dir(), $filename);
+            $payload['image'] = $filename;
+        } elseif ($removeImage) {
+            $payload['image'] = null;
+        }
+
+        if ($editId > 0) {
+            DB::table('website_media')->where('id', $editId)->update($payload);
+
+            return response()->json(['type' => 'success', 'message' => 'Popup updated.']);
+        }
+
+        $payload['deleted_at'] = 0;
+        $payload['created_at'] = Carbon::now();
+        if (!isset($payload['image'])) {
+            $payload['image'] = null;
+        }
+        DB::table('website_media')->insert($payload);
+
+        return response()->json(['type' => 'success', 'message' => 'Popup created.']);
+    }
+
+    public function popupDelete(Request $post)
+    {
+        self::ensurePopupColumns();
+        $ok = DB::table('website_media')
+            ->where('id', $post->id)
+            ->where('kind', 'popup')
+            ->update(['deleted_at' => 1, 'updated_at' => Carbon::now()]);
+
+        return response()->json([
+            'type' => $ok ? 'success' : 'error',
+            'message' => $ok ? 'Popup deleted.' : 'Popup not found.',
+        ]);
+    }
+
+    public function popupToggle(Request $post)
+    {
+        self::ensurePopupColumns();
+        $row = DB::table('website_media')
+            ->where('id', $post->id)
+            ->where('kind', 'popup')
+            ->where('deleted_at', '!=', 1)
+            ->first();
+        if (!$row) {
+            return response()->json(['type' => 'error', 'message' => 'Popup not found.']);
+        }
+
+        $status = (int) $row->status === 1 ? 0 : 1;
+        DB::table('website_media')->where('id', $row->id)->update([
+            'status' => $status,
+            'updated_at' => Carbon::now(),
+        ]);
+
+        return response()->json([
+            'type' => 'success',
+            'message' => $status === 1 ? 'Popup is Active.' : 'Popup is Inactive.',
+        ]);
+    }
+
+    public function popupDuplicate(Request $post)
+    {
+        self::ensurePopupColumns();
+        $row = DB::table('website_media')
+            ->where('id', $post->id)
+            ->where('kind', 'popup')
+            ->where('deleted_at', '!=', 1)
+            ->first();
+        if (!$row) {
+            return response()->json(['type' => 'error', 'message' => 'Popup not found.']);
+        }
+
+        DB::table('website_media')->insert([
+            'kind' => 'popup',
+            'title' => mb_substr(trim((string) $row->title).' (Copy)', 0, 190),
+            'image' => $row->image,
+            'link_url' => $row->link_url,
+            'body' => $row->body,
+            'status' => 0,
+            'sort_order' => (int) ($row->sort_order ?? 0),
+            'deleted_at' => 0,
+            'audience' => $row->audience ?? 'both',
+            'starts_at' => $row->starts_at ?? null,
+            'ends_at' => $row->ends_at ?? null,
+            'show_mode' => $row->show_mode ?? 'session',
+            'button_text' => $row->button_text ?? null,
+            'created_at' => Carbon::now(),
+            'updated_at' => Carbon::now(),
+        ]);
+
+        return response()->json(['type' => 'success', 'message' => 'Copy created as Inactive. Edit it, then turn it Active.']);
     }
 
     public function pages()
@@ -406,6 +654,90 @@ class WebsiteCmsController extends Controller
         $kind = (string) $kind;
 
         return array_key_exists($kind, self::KINDS) ? $kind : 'ad';
+    }
+
+    private function popupAdminRow(object $row): array
+    {
+        $audienceValue = isset($row->audience) ? (string) $row->audience : 'both';
+        $showModeValue = isset($row->show_mode) ? (string) $row->show_mode : 'session';
+        $audience = in_array($audienceValue, ['website', 'app', 'both'], true) ? $audienceValue : 'both';
+        $showMode = in_array($showModeValue, ['session', 'daily', 'always'], true) ? $showModeValue : 'session';
+        $image = !empty($row->image) ? website_media_admin_url($row->image) : null;
+
+        return [
+            'id' => (int) $row->id,
+            'title' => (string) ($row->title ?? ''),
+            'body' => (string) ($row->body ?? ''),
+            'image' => (string) ($row->image ?? ''),
+            'image_url' => $image,
+            'link_url' => (string) ($row->link_url ?? ''),
+            'button_text' => isset($row->button_text) ? (string) $row->button_text : '',
+            'audience' => $audience,
+            'status' => (int) ($row->status ?? 0),
+            'sort_order' => (int) ($row->sort_order ?? 0),
+            'show_mode' => $showMode,
+            'starts_at' => $this->popupInputDate($row->starts_at ?? null),
+            'ends_at' => $this->popupInputDate($row->ends_at ?? null),
+            'state' => $this->popupState($row),
+        ];
+    }
+
+    private function popupState(object $row): string
+    {
+        if ((int) ($row->status ?? 0) !== 1) {
+            return 'inactive';
+        }
+        $now = Carbon::now();
+        if (!empty($row->starts_at ?? null) && Carbon::parse($row->starts_at)->gt($now)) {
+            return 'scheduled';
+        }
+        if (!empty($row->ends_at ?? null) && Carbon::parse($row->ends_at)->lt($now)) {
+            return 'expired';
+        }
+
+        return 'live';
+    }
+
+    private function livePopupSummary(string $channel, $rows): ?array
+    {
+        foreach ($rows as $row) {
+            if (($row['state'] ?? '') !== 'live') {
+                continue;
+            }
+            $audience = $row['audience'] ?? 'both';
+            if ($audience !== 'both' && $audience !== $channel) {
+                continue;
+            }
+            if (($row['image_url'] ?? '') === '' && trim((string) ($row['body'] ?? '')) === '' && trim((string) ($row['title'] ?? '')) === '') {
+                continue;
+            }
+
+            return [
+                'id' => $row['id'],
+                'title' => $row['title'],
+            ];
+        }
+
+        return null;
+    }
+
+    private function popupDate($value): ?string
+    {
+        $value = trim((string) $value);
+        if ($value === '') {
+            return null;
+        }
+
+        return Carbon::parse($value)->format('Y-m-d H:i:s');
+    }
+
+    private function popupInputDate($value): string
+    {
+        if (empty($value)) {
+            return '';
+        }
+
+        return Carbon::parse($value)->format('Y-m-d\TH:i');
     }
 
     private function company()

@@ -3603,22 +3603,35 @@ class helpers
             $hasRead = Schema::hasColumn('messages', 'read_at');
             $hasCampaign = Schema::hasColumn('messages', 'campaign_id');
             $hasRich = Schema::hasColumn('messages', 'content_html');
-            $columns = ['id', 'subject', 'content', 'status', 'created_at'];
+            $hasCampaignTable = $hasCampaign && Schema::hasTable('notification_campaigns');
+            $columns = ['messages.id', 'messages.subject', 'messages.content', 'messages.status', 'messages.created_at'];
             if ($hasRead) {
-                $columns[] = 'read_at';
+                $columns[] = 'messages.read_at';
             }
             if ($hasCampaign) {
-                $columns[] = 'campaign_id';
+                $columns[] = 'messages.campaign_id';
             }
             if ($hasRich) {
-                $columns[] = 'content_html';
+                $columns[] = 'messages.content_html';
+            }
+            if ($hasCampaignTable) {
+                foreach (['image_url', 'banner_url', 'button_label', 'action_url', 'deep_link', 'body_html'] as $column) {
+                    if (Schema::hasColumn('notification_campaigns', $column)) {
+                        $columns[] = 'notification_campaigns.'.$column;
+                    }
+                }
             }
 
-            return DB::table('messages')
-                ->where('to_user_id', $userId)
-                ->where('msg_source', 'PUSH')
-                ->whereNotIn('status', [4, 9])
-                ->orderByDesc('id')
+            $query = DB::table('messages')
+                ->where('messages.to_user_id', $userId)
+                ->where('messages.msg_source', 'PUSH')
+                ->whereNotIn('messages.status', [4, 9]);
+            if ($hasCampaignTable) {
+                $query->leftJoin('notification_campaigns', 'notification_campaigns.id', '=', 'messages.campaign_id');
+            }
+
+            return $query
+                ->orderByDesc('messages.id')
                 ->take($limit)
                 ->get($columns)
                 ->map(function ($row) use ($hasRead, $hasCampaign, $hasRich) {
@@ -3626,8 +3639,17 @@ class helpers
                     $isCampaign = $hasCampaign && $row->campaign_id !== null;
                     $row->read_at = $readAt;
                     $row->is_read = ($isCampaign ? $readAt !== null : ((int) $row->status !== 0 || $readAt !== null)) ? 1 : 0;
-                    $row->rich_body = $hasRich ? (string) ($row->content_html ?? '') : '';
-                    unset($row->campaign_id, $row->content_html);
+                    $rich = $hasRich ? (string) ($row->content_html ?? '') : '';
+                    if ($rich === '' && ! empty($row->body_html)) {
+                        $rich = (string) $row->body_html;
+                    }
+                    $row->rich_body = $rich;
+                    $row->image_url = (string) ($row->image_url ?? '');
+                    $row->banner_url = (string) ($row->banner_url ?? '');
+                    $row->button_label = (string) ($row->button_label ?? '');
+                    $row->action_url = (string) ($row->action_url ?? '');
+                    $row->deep_link = (string) ($row->deep_link ?? '');
+                    unset($row->campaign_id, $row->content_html, $row->body_html);
 
                     return $row;
                 });
@@ -5131,16 +5153,52 @@ if (! function_exists('website_media_items')) {
     }
 }
 
-if (! function_exists('app_active_popup')) {
-    /**
-     * Active Popup Master row for the retailer app and portal.
-     * Image or message is enough to show it.
-     *
-     * @return array{id: int, title: string, message: string, image_url: ?string, link_url: string}|null
-     */
-    function app_active_popup(): ?array
+if (! function_exists('website_popup_ensure_columns')) {
+    function website_popup_ensure_columns(): void
     {
-        $row = collect(website_media_items('popup'))->first();
+        static $done = false;
+        if ($done || ! \Illuminate\Support\Facades\Schema::hasTable('website_media')) {
+            return;
+        }
+        $done = true;
+
+        $columns = [
+            'audience' => function ($table) {
+                $table->string('audience', 20)->default('both');
+            },
+            'starts_at' => function ($table) {
+                $table->dateTime('starts_at')->nullable();
+            },
+            'ends_at' => function ($table) {
+                $table->dateTime('ends_at')->nullable();
+            },
+            'show_mode' => function ($table) {
+                $table->string('show_mode', 20)->default('session');
+            },
+            'button_text' => function ($table) {
+                $table->string('button_text', 80)->nullable();
+            },
+        ];
+
+        foreach ($columns as $name => $add) {
+            if (\Illuminate\Support\Facades\Schema::hasColumn('website_media', $name)) {
+                continue;
+            }
+            try {
+                \Illuminate\Support\Facades\Schema::table('website_media', $add);
+            } catch (\Throwable $e) {
+                // Display still works for older rows when a column cannot be added.
+            }
+        }
+    }
+}
+
+if (! function_exists('popup_payload')) {
+    /**
+     * @return array{id: int, title: string, message: string, image_url: ?string, link_url: string, button_text: string, show_mode: string, audience: string}|null
+     */
+    function popup_payload(?object $row): ?array
+    {
         if (! $row) {
             return null;
         }
@@ -5152,15 +5210,78 @@ if (! function_exists('app_active_popup')) {
             return null;
         }
 
+        $showMode = isset($row->show_mode) ? (string) $row->show_mode : 'session';
+        if (! in_array($showMode, ['session', 'daily', 'always'], true)) {
+            $showMode = 'session';
+        }
+        $audience = isset($row->audience) ? (string) $row->audience : 'both';
+        if (! in_array($audience, ['website', 'app', 'both'], true)) {
+            $audience = 'both';
+        }
+
         return [
             'id' => (int) $row->id,
             'title' => $title,
             'message' => $message,
             'image_url' => $image,
             'link_url' => trim((string) ($row->link_url ?? '')),
+            'button_text' => trim((string) ($row->button_text ?? '')),
+            'show_mode' => $showMode,
+            'audience' => $audience,
         ];
     }
 }
+
+if (! function_exists('active_popup_for')) {
+    function active_popup_for(string $channel): ?array
+    {
+        website_popup_ensure_columns();
+        $now = \Carbon\Carbon::now();
+
+        foreach (website_media_items('popup') as $row) {
+            $audience = isset($row->audience) ? (string) $row->audience : 'both';
+            if ($audience !== 'both' && $audience !== $channel) {
+                continue;
+            }
+            if (! empty($row->starts_at ?? null) && \Carbon\Carbon::parse($row->starts_at)->gt($now)) {
+                continue;
+            }
+            if (! empty($row->ends_at ?? null) && \Carbon\Carbon::parse($row->ends_at)->lt($now)) {
+                continue;
+            }
+            $payload = popup_payload($row);
+            if ($payload) {
+                return $payload;
+            }
+        }
+
+        return null;
+    }
+}
+
+if (! function_exists('website_active_popup')) {
+    /**
+     * Popup for the public website and the retailer portal.
+     */
+    function website_active_popup(): ?array
+    {
+        return active_popup_for('website');
+    }
+}
+
+if (! function_exists('app_active_popup')) {
+    /**
+     * Active Popup Master row for the retailer mobile app.
+     * Image or message is enough to show it.
+     *
+     * @return array{id: int, title: string, message: string, image_url: ?string, link_url: string, button_text: string, show_mode: string, audience: string}|null
+     */
+    function app_active_popup(): ?array
+    {
+        return active_popup_for('app');
+    }
+}
+
 
 if (! function_exists('admin_slider_image_url')) {
     /**

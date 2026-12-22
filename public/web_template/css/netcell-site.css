@@ -1882,6 +1882,19 @@
 .nc-site-popup-copy {
     padding: 14px 18px 18px;
 }
+.nc-site-popup-copy p {
+    white-space: pre-wrap;
+    margin: 8px 0 0;
+}
+.nc-site-popup-btn {
+    display: inline-block;
+    margin-top: 12px;
+    background: #16356e;
+    color: #fff;
+    border-radius: 8px;
+    padding: 8px 14px;
+    text-decoration: none;
+}
 .nc-site-popup-close {
     position: absolute;
     top: 8px;

@@ -18,9 +18,20 @@ class SmartNotificationController extends Controller
 {
     public function index(Request $request, SmartNotificationService $notifications)
     {
+        $campaigns = $notifications->campaignPage($request->only(['status', 'category', 'target_type', 'from', 'to', 'q']));
+        $campaigns->getCollection()->transform(function ($row) use ($notifications) {
+            $row->audience_label = $notifications->audienceLabel([
+                'target_type' => $row->target_type,
+                'target_role_id' => $row->target_role_id,
+                'audience_filters' => $row->audience_filters ?? null,
+            ]);
+
+            return $row;
+        });
+
         return view('admin.extras.smart-notifications', [
             'stats' => $notifications->statistics(),
-            'campaigns' => $notifications->campaignPage($request->only(['status', 'category', 'target_type', 'from', 'to', 'q'])),
+            'campaigns' => $campaigns,
             'filters' => $request->only(['status', 'category', 'target_type', 'from', 'to', 'q']),
             'schemaReady' => $notifications->schemaReady(),
             'categories' => SmartNotificationService::CATEGORIES + SmartNotificationService::LEGACY_CATEGORIES,
@@ -41,6 +52,7 @@ class SmartNotificationController extends Controller
             'audience' => $notifications->audienceLabel([
                 'target_type' => $campaign->target_type,
                 'target_role_id' => $campaign->target_role_id,
+                'audience_filters' => $campaign->audience_filters ?? null,
             ]),
         ]);
     }
@@ -110,6 +122,10 @@ class SmartNotificationController extends Controller
             return redirect()->route('smartNotifications')->with('error', 'That notification was not found.');
         }
 
+        $time = trim((string) $request->input('schedule_time', ''));
+        if (preg_match('/^\d{2}:\d{2}:\d{2}$/', $time)) {
+            $request->merge(['schedule_time' => substr($time, 0, 5)]);
+        }
         $data = $request->validate([
             'title' => ['required', 'string', 'max:120'],
             'message' => ['required', 'string', 'max:1000'],
@@ -178,14 +194,28 @@ class SmartNotificationController extends Controller
 
     public function create()
     {
+        (new SmartNotificationService())->ensureComposerColumns();
         $states = collect();
-        if (Schema::hasTable('states') && Schema::hasColumn('users', 'state_id')) {
+        if (Schema::hasTable('states') && (Schema::hasColumn('users', 'state') || Schema::hasColumn('users', 'state_id'))) {
             $states = DB::table('states')->orderBy('state_name')->get(['id', 'state_name']);
+        }
+        $districts = collect();
+        if (Schema::hasColumn('users', 'district')) {
+            $districts = DB::table('users')
+                ->whereNotNull('district')
+                ->where('district', '!=', '')
+                ->distinct()
+                ->orderBy('district')
+                ->limit(400)
+                ->pluck('district');
         }
 
         return view('admin.extras.smart-notification-compose', [
             'categories' => SmartNotificationService::CATEGORIES,
             'states' => $states,
+            'districts' => $districts,
+            'hasStateFilter' => Schema::hasColumn('users', 'state') || Schema::hasColumn('users', 'state_id'),
+            'hasDistrictFilter' => Schema::hasColumn('users', 'district'),
             'hasRegistrationDate' => Schema::hasColumn('users', 'created_at'),
         ]);
     }
@@ -330,6 +360,13 @@ class SmartNotificationController extends Controller
 
     private function validated(Request $request, SmartNotificationService $notifications): array
     {
+        foreach (['schedule_time', 'expires_time'] as $timeField) {
+            $time = trim((string) $request->input($timeField, ''));
+            if (preg_match('/^\d{2}:\d{2}:\d{2}$/', $time)) {
+                $request->merge([$timeField => substr($time, 0, 5)]);
+            }
+        }
+
         $data = $request->validate([
             'title' => ['required', 'string', 'max:120'],
             'campaign_name' => ['nullable', 'string', 'max:120'],
@@ -350,6 +387,7 @@ class SmartNotificationController extends Controller
             'mobile_number' => ['nullable', 'string', 'max:20'],
             'user_id' => ['nullable', 'integer'],
             'state_id' => ['nullable', 'integer'],
+            'district' => ['nullable', 'string', 'max:80'],
             'registered_from' => ['nullable', 'date'],
             'registered_to' => ['nullable', 'date'],
             'send_mode' => ['required', Rule::in(['now', 'schedule'])],
@@ -419,8 +457,21 @@ class SmartNotificationController extends Controller
             $roleId = (int) substr($data['audience'], 5);
         }
         $stateId = (int) ($data['state_id'] ?? 0);
-        if ($stateId > 0 && ! Schema::hasColumn('users', 'state_id')) {
-            $this->failValidation('state_id', 'Users do not have a district or state column, so that filter cannot be applied.');
+        $stateName = '';
+        if ($stateId > 0) {
+            if (! Schema::hasColumn('users', 'state') && ! Schema::hasColumn('users', 'state_id')) {
+                $this->failValidation('state_id', 'Users do not have a state column, so that filter cannot be applied.');
+            }
+            $stateName = Schema::hasTable('states')
+                ? trim((string) DB::table('states')->where('id', $stateId)->value('state_name'))
+                : '';
+            if ($stateName === '') {
+                $this->failValidation('state_id', 'That state was not found.');
+            }
+        }
+        $district = trim((string) ($data['district'] ?? ''));
+        if ($district !== '' && ! Schema::hasColumn('users', 'district')) {
+            $this->failValidation('district', 'Users do not have a district column, so that filter cannot be applied.');
         }
         $registeredFrom = $data['registered_from'] ?? null;
         $registeredTo = $data['registered_to'] ?? null;
@@ -442,6 +493,8 @@ class SmartNotificationController extends Controller
             'registered_from' => $registeredFrom,
             'registered_to' => $registeredTo,
             'state_id' => $stateId > 0 ? $stateId : null,
+            'state' => $stateName !== '' ? $stateName : null,
+            'district' => $district !== '' ? $district : null,
         ]);
 
         return [
@@ -465,6 +518,8 @@ class SmartNotificationController extends Controller
             'registered_from' => $registeredFrom,
             'registered_to' => $registeredTo,
             'state_id' => $stateId > 0 ? $stateId : null,
+            'state' => $stateName !== '' ? $stateName : null,
+            'district' => $district !== '' ? $district : null,
             'audience_filters' => $filters,
             'send_mode' => $data['send_mode'],
             'scheduled_at' => $scheduled ? $scheduled->toDateTimeString() : null,
@@ -475,8 +530,17 @@ class SmartNotificationController extends Controller
     {
         $file = $request->file($fileField);
         if ($file) {
-            $stored = $file->store('smart-notifications', 'public');
-            $public = $stored ? url('storage/'.$stored) : '';
+            $dir = public_path('smart-notifications');
+            if (! is_dir($dir)) {
+                mkdir($dir, 0755, true);
+            }
+            $filename = $fileField.'_'.time().'_'.bin2hex(random_bytes(3)).'.'.strtolower($file->extension() ?: 'jpg');
+            $file->move($dir, $filename);
+            $base = rtrim((string) env('ADMIN_HOST', ''), '/');
+            if ($base === '') {
+                $base = rtrim(url('/'), '/');
+            }
+            $public = $base.'/smart-notifications/'.$filename;
             if (! str_starts_with(strtolower($public), 'https://')) {
                 $this->failValidation($errorField, 'Uploaded images can be sent only when this site uses https. Paste an https image URL instead.');
             }

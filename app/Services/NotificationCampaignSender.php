@@ -22,6 +22,7 @@ class NotificationCampaignSender
 
     public function deliver(int $campaignId, bool $retryFailed = false, int $attempt = 1, int $maxAttempts = 3): void
     {
+        $this->ensureComposerColumns();
         $campaign = $this->begin($campaignId, $retryFailed);
         if ($campaign === null) {
             return;
@@ -269,8 +270,24 @@ class NotificationCampaignSender
                 $query->where('created_at', '<=', $filters['registered_to'].' 23:59:59');
             }
         }
-        if (! empty($filters['state_id']) && Schema::hasColumn('users', 'state_id')) {
-            $query->where('state_id', (int) $filters['state_id']);
+        $stateName = trim((string) ($filters['state'] ?? ''));
+        $stateId = (int) ($filters['state_id'] ?? 0);
+        if ($stateName === '' && $stateId > 0 && Schema::hasTable('states')) {
+            $stateName = trim((string) DB::table('states')->where('id', $stateId)->value('state_name'));
+        }
+        if ($stateName !== '' && Schema::hasColumn('users', 'state')) {
+            $query->where(function ($inner) use ($stateName, $stateId) {
+                $inner->whereRaw('LOWER(TRIM(state)) = ?', [mb_strtolower($stateName)]);
+                if ($stateId > 0) {
+                    $inner->orWhere('state', (string) $stateId);
+                }
+            });
+        } elseif ($stateId > 0 && Schema::hasColumn('users', 'state_id')) {
+            $query->where('state_id', $stateId);
+        }
+        $district = trim((string) ($filters['district'] ?? ''));
+        if ($district !== '' && Schema::hasColumn('users', 'district')) {
+            $query->whereRaw('LOWER(TRIM(district)) = ?', [mb_strtolower($district)]);
         }
 
         $target = strtolower(trim((string) $campaign->target_type));
@@ -297,6 +314,38 @@ class NotificationCampaignSender
         return $query;
     }
 
+    private function ensureComposerColumns(): void
+    {
+        if (Schema::hasTable('notification_campaigns')) {
+            $columns = [
+                'body_html' => fn ($table) => $table->text('body_html')->nullable(),
+                'banner_url' => fn ($table) => $table->string('banner_url', 500)->nullable(),
+                'button_label' => fn ($table) => $table->string('button_label', 40)->nullable(),
+                'action_url' => fn ($table) => $table->string('action_url', 500)->nullable(),
+                'audience_filters' => fn ($table) => $table->text('audience_filters')->nullable(),
+            ];
+            foreach ($columns as $name => $add) {
+                if (Schema::hasColumn('notification_campaigns', $name)) {
+                    continue;
+                }
+                try {
+                    Schema::table('notification_campaigns', $add);
+                } catch (\Throwable $e) {
+                    // Sending still uses the saved audience when the column cannot be added.
+                }
+            }
+        }
+        if (Schema::hasTable('messages') && ! Schema::hasColumn('messages', 'content_html')) {
+            try {
+                Schema::table('messages', function ($table) {
+                    $table->text('content_html')->nullable();
+                });
+            } catch (\Throwable $e) {
+                // The plain inbox text is still stored.
+            }
+        }
+    }
+
     private function audienceFilters(object $campaign): array
     {
         $raw = property_exists($campaign, 'audience_filters') ? (string) $campaign->audience_filters : '';
@@ -309,6 +358,23 @@ class NotificationCampaignSender
     {
         $html = trim(strip_tags($html, '<b><strong><i><em><u><s><br><p><div><span><ul><ol><li>'));
         $html = preg_replace('/\s(on\w+|href|src)\s*=\s*("[^"]*"|\'[^\']*\'|[^\s>]+)/i', '', $html) ?? '';
+        $html = preg_replace_callback('/\sstyle\s*=\s*("|\')(.*?)\1/i', function (array $match) {
+            $safe = [];
+            foreach (explode(';', $match[2]) as $part) {
+                $bits = explode(':', $part, 2);
+                if (count($bits) !== 2) {
+                    continue;
+                }
+                $name = strtolower(trim($bits[0]));
+                $value = strtolower(trim($bits[1]));
+                if (in_array($name, ['color', 'background-color', 'font-size', 'font-family', 'text-align', 'line-height', 'text-decoration'], true)
+                    && preg_match('/^[a-z0-9#(),.\s-]+$/', $value)) {
+                    $safe[] = $name.':'.$value;
+                }
+            }
+
+            return $safe === [] ? '' : ' style="'.implode(';', $safe).'"';
+        }, $html) ?? $html;
 
         return $html !== '' ? mb_substr($html, 0, 8000) : null;
     }

@@ -1,22 +1,25 @@
 
 
 
-@php $appPopup = function_exists('app_active_popup') ? app_active_popup() : null; @endphp
-@if($appPopup)
-<div id="ncAppPopup" style="display:none;position:fixed;inset:0;z-index:2000;background:rgba(15,23,42,.55);align-items:center;justify-content:center;padding:16px;">
+@php $sitePopup = function_exists('website_active_popup') ? website_active_popup() : (function_exists('app_active_popup') ? app_active_popup() : null); @endphp
+@if($sitePopup)
+<div id="ncAppPopup" data-show-mode="{{ $sitePopup['show_mode'] ?? 'session' }}" style="display:none;position:fixed;inset:0;z-index:2000;background:rgba(15,23,42,.55);align-items:center;justify-content:center;padding:16px;">
     <div style="background:#fff;border-radius:16px;max-width:420px;width:100%;overflow:hidden;position:relative;">
         <button type="button" id="ncAppPopupClose" style="position:absolute;top:8px;right:10px;border:0;background:#fff;border-radius:50%;width:32px;height:32px;font-size:22px;line-height:32px;">&times;</button>
-        @if(!empty($appPopup['image_url']))
-            @if(!empty($appPopup['link_url']))
-                <a href="{{ $appPopup['link_url'] }}"><img src="{{ $appPopup['image_url'] }}" alt="{{ $appPopup['title'] }}" style="display:block;width:100%;max-height:360px;object-fit:contain;background:#f8fafc;"></a>
+        @if(!empty($sitePopup['image_url']))
+            @if(!empty($sitePopup['link_url']))
+                <a href="{{ $sitePopup['link_url'] }}"><img src="{{ $sitePopup['image_url'] }}" alt="{{ $sitePopup['title'] }}" style="display:block;width:100%;max-height:360px;object-fit:contain;background:#f8fafc;"></a>
             @else
-                <img src="{{ $appPopup['image_url'] }}" alt="{{ $appPopup['title'] }}" style="display:block;width:100%;max-height:360px;object-fit:contain;background:#f8fafc;">
+                <img src="{{ $sitePopup['image_url'] }}" alt="{{ $sitePopup['title'] }}" style="display:block;width:100%;max-height:360px;object-fit:contain;background:#f8fafc;">
             @endif
         @endif
-        @if($appPopup['title'] !== '' || $appPopup['message'] !== '')
+        @if(($sitePopup['title'] ?? '') !== '' || ($sitePopup['message'] ?? '') !== '' || (!empty($sitePopup['link_url']) && !empty($sitePopup['button_text'])))
             <div style="padding:16px 18px 18px;">
-                @if($appPopup['title'] !== '')<strong style="display:block;margin-bottom:6px;">{{ $appPopup['title'] }}</strong>@endif
-                @if($appPopup['message'] !== '')<p style="margin:0;white-space:pre-wrap;">{{ $appPopup['message'] }}</p>@endif
+                @if(($sitePopup['title'] ?? '') !== '')<strong style="display:block;margin-bottom:6px;">{{ $sitePopup['title'] }}</strong>@endif
+                @if(($sitePopup['message'] ?? '') !== '')<p style="margin:0;white-space:pre-wrap;">{{ $sitePopup['message'] }}</p>@endif
+                @if(!empty($sitePopup['link_url']) && !empty($sitePopup['button_text']))
+                    <a href="{{ $sitePopup['link_url'] }}" style="display:inline-block;margin-top:12px;background:#16356e;color:#fff;border-radius:8px;padding:8px 14px;text-decoration:none;">{{ $sitePopup['button_text'] }}</a>
+                @endif
             </div>
         @endif
     </div>
@@ -25,14 +28,17 @@
 (function () {
     var popup = document.getElementById('ncAppPopup');
     var closeBtn = document.getElementById('ncAppPopupClose');
-    var key = 'ncAppPopupClosed{{ (int) $appPopup['id'] }}';
-    if (popup && !sessionStorage.getItem(key)) {
-        popup.style.display = 'flex';
-    }
-    if (popup && closeBtn) {
+    if (!popup) return;
+    var mode = popup.getAttribute('data-show-mode') || 'session';
+    var key = 'ncSitePopupClosed{{ (int) $sitePopup['id'] }}';
+    var today = new Date().toISOString().slice(0, 10);
+    var hidden = mode === 'always' ? false : (mode === 'daily' ? localStorage.getItem(key) === today : sessionStorage.getItem(key) === '1');
+    if (!hidden) popup.style.display = 'flex';
+    if (closeBtn) {
         closeBtn.addEventListener('click', function () {
             popup.style.display = 'none';
-            sessionStorage.setItem(key, '1');
+            if (mode === 'daily') localStorage.setItem(key, today);
+            else if (mode !== 'always') sessionStorage.setItem(key, '1');
         });
     }
 })();

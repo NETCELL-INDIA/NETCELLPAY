@@ -75,20 +75,25 @@
         </div>
     </footer>
 
-    @php $sitePopup = collect(website_media_items('popup'))->first(); @endphp
-    @if($sitePopup && website_media_url($sitePopup->image))
-    <div class="nc-site-popup" id="ncSitePopup">
+    @php $sitePopup = function_exists('website_active_popup') ? website_active_popup() : null; @endphp
+    @if($sitePopup)
+    <div class="nc-site-popup" id="ncSitePopup" data-show-mode="{{ $sitePopup['show_mode'] ?? 'session' }}" data-popup-id="{{ (int) $sitePopup['id'] }}">
         <div class="nc-site-popup-card">
             <button type="button" class="nc-site-popup-close" id="ncSitePopupClose">&times;</button>
-            @if(!empty($sitePopup->link_url))
-                <a href="{{ $sitePopup->link_url }}"><img src="{{ website_media_url($sitePopup->image) }}" alt="{{ $sitePopup->title }}"></a>
-            @else
-                <img src="{{ website_media_url($sitePopup->image) }}" alt="{{ $sitePopup->title }}">
+            @if(!empty($sitePopup['image_url']))
+                @if(!empty($sitePopup['link_url']))
+                    <a href="{{ $sitePopup['link_url'] }}"><img src="{{ $sitePopup['image_url'] }}" alt="{{ $sitePopup['title'] }}"></a>
+                @else
+                    <img src="{{ $sitePopup['image_url'] }}" alt="{{ $sitePopup['title'] }}">
+                @endif
             @endif
-            @if(!empty($sitePopup->title) || !empty($sitePopup->body))
+            @if(($sitePopup['title'] ?? '') !== '' || ($sitePopup['message'] ?? '') !== '' || (!empty($sitePopup['link_url']) && !empty($sitePopup['button_text'])))
                 <div class="nc-site-popup-copy">
-                    @if(!empty($sitePopup->title))<strong>{{ $sitePopup->title }}</strong>@endif
-                    @if(!empty($sitePopup->body))<p>{{ $sitePopup->body }}</p>@endif
+                    @if(($sitePopup['title'] ?? '') !== '')<strong>{{ $sitePopup['title'] }}</strong>@endif
+                    @if(($sitePopup['message'] ?? '') !== '')<p>{{ $sitePopup['message'] }}</p>@endif
+                    @if(!empty($sitePopup['link_url']) && !empty($sitePopup['button_text']))
+                        <a class="nc-site-popup-btn" href="{{ $sitePopup['link_url'] }}">{{ $sitePopup['button_text'] }}</a>
+                    @endif
                 </div>
             @endif
         </div>
@@ -122,14 +127,21 @@
 
             var popup = document.getElementById('ncSitePopup');
             var closeBtn = document.getElementById('ncSitePopupClose');
-            if (popup && !sessionStorage.getItem('ncSitePopupClosed')) {
-                popup.classList.add('is-open');
-            }
-            if (popup && closeBtn) {
-                closeBtn.addEventListener('click', function () {
-                    popup.classList.remove('is-open');
-                    sessionStorage.setItem('ncSitePopupClosed', '1');
-                });
+            if (popup) {
+                var mode = popup.getAttribute('data-show-mode') || 'session';
+                var key = 'ncSitePopupClosed' + (popup.getAttribute('data-popup-id') || '');
+                var today = new Date().toISOString().slice(0, 10);
+                var hidden = mode === 'always' ? false : (mode === 'daily' ? localStorage.getItem(key) === today : sessionStorage.getItem(key) === '1');
+                if (!hidden) {
+                    popup.classList.add('is-open');
+                }
+                if (closeBtn) {
+                    closeBtn.addEventListener('click', function () {
+                        popup.classList.remove('is-open');
+                        if (mode === 'daily') localStorage.setItem(key, today);
+                        else if (mode !== 'always') sessionStorage.setItem(key, '1');
+                    });
+                }
             }
         }());
     </script>

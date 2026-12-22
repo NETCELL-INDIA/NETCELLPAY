@@ -15,6 +15,20 @@
             <div class="col-md-4"><p class="text-muted mb-1">Priority</p><h5 class="mb-0">{{ $draft['input']['priority'] }}</h5></div>
             <div class="col-12"><p class="text-muted mb-1">Message</p><p class="mb-0">{{ $draft['input']['message'] }}</p></div>
             <div class="col-md-4"><p class="text-muted mb-1">Audience</p><h5 class="mb-0">{{ $audience }}</h5>@if($userLabel)<p class="mb-0">{{ $userLabel }}</p>@endif</div>
+            <div class="col-md-4"><p class="text-muted mb-1">When</p><h5 class="mb-0">{{ $draft['input']['send_mode'] === 'schedule' ? ($draft['input']['scheduled_at'] ?? 'Scheduled') : 'Send now' }}</h5></div>
+            <div class="col-md-4"><p class="text-muted mb-1">Expiry</p><h5 class="mb-0">{{ $draft['input']['expires_at'] ?: 'No expiry' }}</h5></div>
+            @if(!empty($draft['input']['image_url']))
+            <div class="col-md-6"><p class="text-muted mb-1">Image</p><img src="{{ $draft['input']['image_url'] }}" alt="" style="max-width:220px;border-radius:8px"></div>
+            @endif
+            @if(!empty($draft['input']['banner_url']))
+            <div class="col-md-6"><p class="text-muted mb-1">Banner</p><img src="{{ $draft['input']['banner_url'] }}" alt="" style="max-width:220px;border-radius:8px"></div>
+            @endif
+            @if(!empty($draft['input']['button_label']))
+            <div class="col-md-4"><p class="text-muted mb-1">Button</p><h5 class="mb-0">{{ $draft['input']['button_label'] }}</h5><p class="mb-0">{{ $draft['input']['action_url'] }}</p></div>
+            @endif
+            @if(!empty($draft['input']['body_html']))
+            <div class="col-12"><p class="text-muted mb-1">Full message</p><div>{!! $draft['input']['body_html'] !!}</div></div>
+            @endif
             <div class="col-md-4"><p class="text-muted mb-1">Total users</p><h4 class="mb-0" data-total-users="{{ (int) $draft['summary']['total_users'] }}">{{ number_format($draft['summary']['total_users']) }}</h4></div>
             <div class="col-md-4"><p class="text-muted mb-1">Consent approved</p><h4 class="mb-0" data-consent-approved="{{ (int) $draft['summary']['consent_approved'] }}">{{ number_format($draft['summary']['consent_approved']) }}</h4></div>
             <div class="col-md-4"><p class="text-muted mb-1">Consent not approved</p><h4 class="mb-0" data-consent-missing="{{ (int) $draft['summary']['consent_not_approved'] }}">{{ number_format($draft['summary']['consent_not_approved']) }}</h4></div>
@@ -22,10 +36,10 @@
             <div class="col-md-4"><p class="text-muted mb-1">Estimated eligible recipients</p><h4 class="mb-0" data-eligible="{{ (int) $draft['summary']['final_recipients'] }}">{{ number_format($draft['summary']['final_recipients']) }}</h4></div>
         </div>
         <div class="alert alert-warning mt-3 mb-0">
-            Only users with promotional notifications turned on receive this campaign. Users who have not switched it off are included.
+            Only users who have explicitly enabled promotional notifications will receive this campaign.
             Users without a token are skipped. There is no override for consent. This does not change wallet or recharge status.
             @if($draft['input']['send_mode'] === 'schedule')
-            Saving a schedule does not send it. The clock job that sends scheduled campaigns is not part of this screen.
+            A scheduled campaign is sent when its date and time arrive, if the server clock job is running.
             @else
             Send now calls the existing user-app campaign command. If that queue is sync, delivery runs in this request.
             @endif
