@@ -8,6 +8,7 @@ use Redirect;
 use Validator;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 use DateTime;
@@ -381,6 +382,157 @@ class ParentController extends Controller
             'bank_details' => $banks,
             'my_banks' => $own,
         ]);
+    }
+
+
+    public static function userIsMasterDistributor(int $roleId, ?string $roleName): bool
+    {
+        $name = trim((string) $roleName);
+        if ($name !== '') {
+            return strcasecmp($name, 'Master Distributor') === 0;
+        }
+
+        return $roleId === 4;
+    }
+
+    public function khata(Request $post)
+    {
+        if (empty($post->all()) || (! $post->filled('login_key') && $post->getContent())) {
+            $json = json_decode((string) $post->getContent(), true);
+            if (is_array($json)) {
+                $post->merge($json);
+            }
+        }
+
+        $user = $this->authenticatedMasterDistributor($post);
+        if (! $user) {
+            return response()->json([
+                'type' => 'error',
+                'message' => 'Khata is available only for Master Distributor.',
+            ], 403);
+        }
+
+        try {
+            $this->ensureAppKhata();
+        } catch (\Throwable $e) {
+            \Log::error('Khata table failed: '.$e->getMessage());
+
+            return response()->json([
+                'type' => 'error',
+                'message' => 'Khata is not available right now.',
+            ], 200);
+        }
+        $userId = (int) $user->id;
+        if ($post->exists('book')) {
+            $raw = $post->input('book');
+            if (is_array($raw)) {
+                $decoded = $raw;
+            } else {
+                $decoded = json_decode((string) $raw, true);
+            }
+            if (! is_array($decoded)) {
+                return response()->json([
+                    'type' => 'error',
+                    'message' => 'Invalid khata',
+                ]);
+            }
+            $stored = json_encode($decoded);
+            if (! is_string($stored) || strlen($stored) > 500000) {
+                return response()->json([
+                    'type' => 'error',
+                    'message' => 'Khata is too large',
+                ]);
+            }
+            $now = Carbon::now();
+            try {
+                $exists = DB::table('app_khata_books')->where('user_id', $userId)->exists();
+                if ($exists) {
+                    DB::table('app_khata_books')->where('user_id', $userId)->update([
+                        'book' => $stored,
+                        'updated_at' => $now,
+                    ]);
+                } else {
+                    DB::table('app_khata_books')->insert([
+                        'user_id' => $userId,
+                        'book' => $stored,
+                        'created_at' => $now,
+                        'updated_at' => $now,
+                    ]);
+                }
+            } catch (\Throwable $e) {
+                \Log::error('Khata save failed: '.$e->getMessage());
+
+                return response()->json([
+                    'type' => 'error',
+                    'message' => 'Khata could not be saved.',
+                ], 200);
+            }
+        }
+
+        try {
+            $row = DB::table('app_khata_books')->where('user_id', $userId)->first();
+        } catch (\Throwable $e) {
+            \Log::error('Khata read failed: '.$e->getMessage());
+
+            return response()->json([
+                'type' => 'error',
+                'message' => 'Khata is not available right now.',
+            ], 200);
+        }
+        $book = [];
+        if ($row && ! empty($row->book)) {
+            $parsed = json_decode($row->book, true);
+            if (is_array($parsed)) {
+                $book = $parsed;
+            }
+        }
+
+        return response()->json([
+            'type' => 'success',
+            'message' => 'Khata saved',
+            'data' => $book,
+        ]);
+    }
+
+    private function authenticatedMasterDistributor(Request $post): ?object
+    {
+        $loginKey = trim((string) $post->input('login_key'));
+        if ($loginKey === '') {
+            return null;
+        }
+
+        $user = DB::table('users')->where('login_key', $loginKey)->first();
+        if (! $user) {
+            return null;
+        }
+
+        $roleName = '';
+        try {
+            if (Schema::hasTable('roles')) {
+                $roleName = (string) DB::table('roles')->where('id', (int) $user->role_id)->value('role_name');
+            }
+        } catch (\Throwable $e) {
+            $roleName = '';
+        }
+
+        if (! self::userIsMasterDistributor((int) $user->role_id, $roleName)) {
+            return null;
+        }
+
+        return $user;
+    }
+
+    private function ensureAppKhata(): void
+    {
+        if (Schema::hasTable('app_khata_books')) {
+            return;
+        }
+        Schema::create('app_khata_books', function ($table) {
+            $table->id();
+            $table->unsignedBigInteger('user_id')->unique();
+            $table->longText('book');
+            $table->timestamps();
+        });
     }
 
     private function hideRepeatedName($row): void
