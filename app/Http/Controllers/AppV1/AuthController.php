@@ -156,6 +156,7 @@ class AuthController extends Controller
             'notifications' => \helpers::fetchUserNotifications($userId, 20)->values()->all(),
             'unread_notifications' => \helpers::countUnreadNotifications($userId),
             'sliders' =>   DB::table('sliders')->where('status',1)->where('deleted_at',0)->get(),
+            'popup' => app_active_popup(),
             'parent_id' =>  $user->parent_id,
             'bank_details' => $depositBanks,
             'banks' => $depositBanks,
@@ -179,6 +180,15 @@ class AuthController extends Controller
         ];
         return response()->json($errors);
     }
+
+    public function popupData()
+    {
+        return response()->json([
+            'type' => 'success',
+            'popup' => app_active_popup(),
+        ]);
+    }
+
     public function LoginCheck(Request $post)
     {
         $json = json_decode($post->getContent(), true);

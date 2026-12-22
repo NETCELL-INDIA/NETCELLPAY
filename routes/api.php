@@ -71,6 +71,7 @@ Route::post('/v1/reset-password-otp',[AuthController::class,'resetPasswordOtp'])
 Route::group(['middleware' => AppUserCheck::class], function () {
     /////
     Route::post('/v1/home',[AuthController::class,'homeData']);
+    Route::post('/v1/popup',[AuthController::class,'popupData']);
     // Android FCM token save aliases (app tries several paths after login)
     Route::post('/v1/save-fcm-token',[AuthController::class,'updateFcmToken']);
     Route::post('/v1/update-fcm-token',[AuthController::class,'updateFcmToken']);

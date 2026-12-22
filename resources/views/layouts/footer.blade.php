@@ -1,6 +1,43 @@
 
 
 
+@php $appPopup = function_exists('app_active_popup') ? app_active_popup() : null; @endphp
+@if($appPopup)
+<div id="ncAppPopup" style="display:none;position:fixed;inset:0;z-index:2000;background:rgba(15,23,42,.55);align-items:center;justify-content:center;padding:16px;">
+    <div style="background:#fff;border-radius:16px;max-width:420px;width:100%;overflow:hidden;position:relative;">
+        <button type="button" id="ncAppPopupClose" style="position:absolute;top:8px;right:10px;border:0;background:#fff;border-radius:50%;width:32px;height:32px;font-size:22px;line-height:32px;">&times;</button>
+        @if(!empty($appPopup['image_url']))
+            @if(!empty($appPopup['link_url']))
+                <a href="{{ $appPopup['link_url'] }}"><img src="{{ $appPopup['image_url'] }}" alt="{{ $appPopup['title'] }}" style="display:block;width:100%;max-height:360px;object-fit:contain;background:#f8fafc;"></a>
+            @else
+                <img src="{{ $appPopup['image_url'] }}" alt="{{ $appPopup['title'] }}" style="display:block;width:100%;max-height:360px;object-fit:contain;background:#f8fafc;">
+            @endif
+        @endif
+        @if($appPopup['title'] !== '' || $appPopup['message'] !== '')
+            <div style="padding:16px 18px 18px;">
+                @if($appPopup['title'] !== '')<strong style="display:block;margin-bottom:6px;">{{ $appPopup['title'] }}</strong>@endif
+                @if($appPopup['message'] !== '')<p style="margin:0;white-space:pre-wrap;">{{ $appPopup['message'] }}</p>@endif
+            </div>
+        @endif
+    </div>
+</div>
+<script>
+(function () {
+    var popup = document.getElementById('ncAppPopup');
+    var closeBtn = document.getElementById('ncAppPopupClose');
+    var key = 'ncAppPopupClosed{{ (int) $appPopup['id'] }}';
+    if (popup && !sessionStorage.getItem(key)) {
+        popup.style.display = 'flex';
+    }
+    if (popup && closeBtn) {
+        closeBtn.addEventListener('click', function () {
+            popup.style.display = 'none';
+            sessionStorage.setItem(key, '1');
+        });
+    }
+})();
+</script>
+@endif
 <footer class="footer">
     <div class="container-fluid">
         <div class="row">

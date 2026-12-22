@@ -5131,6 +5131,37 @@ if (! function_exists('website_media_items')) {
     }
 }
 
+if (! function_exists('app_active_popup')) {
+    /**
+     * Active Popup Master row for the retailer app and portal.
+     * Image or message is enough to show it.
+     *
+     * @return array{id: int, title: string, message: string, image_url: ?string, link_url: string}|null
+     */
+    function app_active_popup(): ?array
+    {
+        $row = collect(website_media_items('popup'))->first();
+        if (! $row) {
+            return null;
+        }
+
+        $title = trim((string) ($row->title ?? ''));
+        $message = trim((string) ($row->body ?? ''));
+        $image = website_media_url($row->image ?? null);
+        if (! $image && $title === '' && $message === '') {
+            return null;
+        }
+
+        return [
+            'id' => (int) $row->id,
+            'title' => $title,
+            'message' => $message,
+            'image_url' => $image,
+            'link_url' => trim((string) ($row->link_url ?? '')),
+        ];
+    }
+}
+
 if (! function_exists('admin_slider_image_url')) {
     /**
      * Public slider image URL served from the admin app.
