@@ -3615,7 +3615,7 @@ class helpers
                 $columns[] = 'messages.content_html';
             }
             if ($hasCampaignTable) {
-                foreach (['image_url', 'banner_url', 'button_label', 'action_url', 'deep_link', 'body_html'] as $column) {
+                foreach (['category', 'priority', 'image_url', 'banner_url', 'button_label', 'action_url', 'deep_link', 'body_html'] as $column) {
                     if (Schema::hasColumn('notification_campaigns', $column)) {
                         $columns[] = 'notification_campaigns.'.$column;
                     }
@@ -3644,12 +3644,20 @@ class helpers
                         $rich = (string) $row->body_html;
                     }
                     $row->rich_body = $rich;
+                    $row->category = strtolower(trim((string) ($row->category ?? '')));
+                    $row->priority = strtolower(trim((string) ($row->priority ?? '')));
                     $row->image_url = (string) ($row->image_url ?? '');
                     $row->banner_url = (string) ($row->banner_url ?? '');
-                    $row->button_label = (string) ($row->button_label ?? '');
+                    $row->image = $row->image_url;
+                    $row->banner = $row->banner_url;
                     $row->action_url = (string) ($row->action_url ?? '');
+                    $row->button_label = trim((string) ($row->button_label ?? ''));
+                    if ($row->button_label === '' && preg_match('#^https://#i', $row->action_url)) {
+                        $row->button_label = 'Open';
+                    }
                     $row->deep_link = (string) ($row->deep_link ?? '');
-                    unset($row->campaign_id, $row->content_html, $row->body_html);
+                    $row->campaign_id = $isCampaign ? (int) $row->campaign_id : 0;
+                    unset($row->content_html, $row->body_html);
 
                     return $row;
                 });

@@ -487,6 +487,12 @@ class SmartNotificationController extends Controller
         if ($actionInput !== '' && $action === null) {
             $this->failValidation('action_url', 'The button URL must be an https address.');
         }
+        if ($button !== '' && $action === null) {
+            $this->failValidation('action_url', 'Button URL is required when Button label is filled. Use an https address.');
+        }
+        if ($action !== null && $button === '') {
+            $button = 'Open';
+        }
         $rich = $notifications->sanitizeRichHtml($data['body_html'] ?? null);
         $filters = json_encode([
             'activity' => $activity,

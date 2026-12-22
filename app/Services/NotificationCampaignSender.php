@@ -430,6 +430,7 @@ class NotificationCampaignSender
         $image = trim((string) ($campaign->image_url ?? ''));
         if (preg_match('#^https://#i', $image)) {
             $data['image'] = $image;
+            $data['image_url'] = $image;
         }
         $link = $this->safeDeepLink($campaign->deep_link ?? null);
         if ($link !== null) {
@@ -437,13 +438,14 @@ class NotificationCampaignSender
         }
         $button = $this->plain((string) ($campaign->button_label ?? ''), 40);
         $action = $this->safeHttps((string) ($campaign->action_url ?? ''));
-        if ($button !== '' && $action !== null) {
-            $data['button_label'] = $button;
+        if ($action !== null) {
+            $data['button_label'] = $button !== '' ? $button : 'Open';
             $data['action_url'] = $action;
         }
         $banner = trim((string) ($campaign->banner_url ?? ''));
         if (preg_match('#^https://#i', $banner)) {
             $data['banner'] = $banner;
+            $data['banner_url'] = $banner;
         }
         if (! empty($campaign->expires_at)) {
             $seconds = Carbon::parse($campaign->expires_at)->getTimestamp() - Carbon::now()->getTimestamp();

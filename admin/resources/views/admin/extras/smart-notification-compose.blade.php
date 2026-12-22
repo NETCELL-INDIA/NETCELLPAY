@@ -97,7 +97,7 @@
                         </div>
                         <div class="col-md-4">
                             <label class="form-label" for="button_label">Button label</label>
-                            <input class="form-control" id="button_label" name="button_label" maxlength="40" value="{{ old('button_label') }}">
+                            <input class="form-control" id="button_label" name="button_label" maxlength="40" value="{{ old('button_label') }}" placeholder="Open">
                         </div>
                         <div class="col-md-6">
                             <label class="form-label" for="image_url">Image URL</label>
@@ -116,6 +116,7 @@
                         <div class="col-md-6">
                             <label class="form-label" for="action_url">Button URL</label>
                             <input class="form-control" id="action_url" name="action_url" maxlength="500" placeholder="https://" value="{{ old('action_url') }}">
+                            <div class="form-text">Use an https URL. If Button label is empty, the app button is named Open.</div>
                         </div>
                     </div>
                 </div>
