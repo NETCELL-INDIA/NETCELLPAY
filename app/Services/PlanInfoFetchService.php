@@ -1421,7 +1421,11 @@ class PlanInfoFetchService
 
         if ($providerId <= 0) {
             $serviceId = str_starts_with($serviceKey, 'dth_') ? 2 : 1;
-            $providerId = (int) (DB::table('providers')->where('service_id', $serviceId)->where('status', 1)->value('id') ?: 0);
+            $fallbackQuery = DB::table('providers')->where('service_id', $serviceId)->where('status', 1);
+            if (Schema::hasColumn('providers', 'deleted_at')) {
+                $fallbackQuery = \helpers::constrainNotDeleted($fallbackQuery);
+            }
+            $providerId = (int) ($fallbackQuery->orderByDesc('id')->value('id') ?: 0);
         }
         if ($stateId <= 0) {
             $stateId = (int) (DB::table('states')->value('id') ?: 0);
@@ -3926,16 +3930,23 @@ class PlanInfoFetchService
         $name = trim($name);
         if ($raw !== '' && ctype_digit($raw)) {
             $id = (int) $raw;
-            $exists = DB::table('providers')->where('id', $id)->where('service_id', 1)->where('status', 1)->exists();
+            $existsQuery = DB::table('providers')->where('id', $id)->where('service_id', 1)->where('status', 1);
+            if (Schema::hasColumn('providers', 'deleted_at')) {
+                $existsQuery = \helpers::constrainNotDeleted($existsQuery);
+            }
+            $exists = $existsQuery->exists();
             if ($exists) {
                 return $id;
             }
-            $byCode = DB::table('api_provider_codes as c')
+            $byCodeQuery = DB::table('api_provider_codes as c')
                 ->join('providers as p', 'p.id', '=', 'c.provider_id')
                 ->where('c.provider_code', $raw)
                 ->where('p.service_id', 1)
-                ->where('p.status', 1)
-                ->value('p.id');
+                ->where('p.status', 1);
+            if (Schema::hasColumn('providers', 'deleted_at')) {
+                $byCodeQuery = \helpers::constrainNotDeleted($byCodeQuery, 'p.deleted_at');
+            }
+            $byCode = $byCodeQuery->orderByDesc('p.id')->value('p.id');
             if ($byCode) {
                 return (int) $byCode;
             }
@@ -3967,14 +3978,16 @@ class PlanInfoFetchService
 
         $provider = null;
         if ($apiId && $opCode !== null) {
-            $provider = DB::table('api_provider_codes as c')
+            $providerQuery = DB::table('api_provider_codes as c')
                 ->join('providers as p', 'p.id', '=', 'c.provider_id')
                 ->where('c.api_id', $apiId)
                 ->where('c.provider_code', $opCode)
                 ->where('p.service_id', 1)
-                ->where('p.status', 1)
-                ->select('p.*')
-                ->first();
+                ->where('p.status', 1);
+            if (Schema::hasColumn('providers', 'deleted_at')) {
+                $providerQuery = \helpers::constrainNotDeleted($providerQuery, 'p.deleted_at');
+            }
+            $provider = $providerQuery->orderByDesc('p.id')->select('p.*')->first();
         }
 
         if (!$provider) {
@@ -4034,7 +4047,11 @@ class PlanInfoFetchService
         ];
         $needle = $aliases[$needle] ?? $needle;
 
-        $providers = DB::table('providers')->where('service_id', 1)->where('status', 1)->get();
+        $providersQuery = DB::table('providers')->where('service_id', 1)->where('status', 1);
+        if (Schema::hasColumn('providers', 'deleted_at')) {
+            $providersQuery = \helpers::constrainNotDeleted($providersQuery);
+        }
+        $providers = $providersQuery->orderByDesc('id')->get();
         foreach ($providers as $provider) {
             $hay = self::normalizeLookupName((string) $provider->provider_name);
             if ($hay === $needle || str_contains($hay, $needle) || str_contains($needle, $hay)) {

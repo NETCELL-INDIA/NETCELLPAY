@@ -43,8 +43,8 @@ class ServicesController extends Controller
             }
         }
 
-        // Use providersForApp so deleted_at NULL rows are included (deleted_at=0 hid DTH).
-        // Keep OFF operators in the list, same as home mobile_provider / dth_provider.
+        // Hide soft-deleted rows such as old Airtel id 5. Keep status 0 so OFF operators still show.
+        // NULL deleted_at stays visible, same as home mobile_provider / dth_provider.
         $providers = \helpers::providersForApp((int) $post->service_id)
             ->values()
             ->map(function ($row) {

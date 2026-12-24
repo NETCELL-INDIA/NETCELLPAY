@@ -4716,6 +4716,26 @@ class helpers
         }
     }
 
+    /**
+     * Active catalog rows. deleted_at 1 is a soft delete and must stay hidden.
+     * Keep NULL and 0 so older DTH rows are not dropped by a strict deleted_at = 0 filter.
+     */
+    public static function constrainNotDeleted($query, string $column = 'deleted_at')
+    {
+        return $query->where(function ($w) use ($column) {
+            $w->where($column, 0)->orWhereNull($column);
+        });
+    }
+
+    public static function providerIsDeleted($provider): bool
+    {
+        if (! $provider) {
+            return true;
+        }
+
+        return (int) ($provider->deleted_at ?? 0) === 1;
+    }
+
     public static function providersForApp($serviceIds): \Illuminate\Support\Collection
     {
         $serviceIds = is_array($serviceIds) ? $serviceIds : [(int) $serviceIds];
@@ -4723,9 +4743,7 @@ class helpers
         try {
             $q = DB::table('services')->whereIn('id', $serviceIds)->where('status', 1);
             if (Schema::hasColumn('services', 'deleted_at')) {
-                $q->where(function ($w) {
-                    $w->whereNull('deleted_at')->orWhere('deleted_at', '!=', 1);
-                });
+                $q = self::constrainNotDeleted($q);
             }
             $activeServiceIds = $q->pluck('id')->map(fn ($id) => (int) $id)->all();
         } catch (\Throwable $e) {
@@ -4737,10 +4755,10 @@ class helpers
         }
 
         $query = DB::table('providers')
-            ->whereIn('service_id', $activeServiceIds)
-            ->where(function ($w) {
-                $w->whereNull('deleted_at')->orWhere('deleted_at', '!=', 1);
-            });
+            ->whereIn('service_id', $activeServiceIds);
+        if (Schema::hasColumn('providers', 'deleted_at')) {
+            $query = self::constrainNotDeleted($query);
+        }
 
         $cols = ['id', 'provider_name', 'provider_logo', 'service_id', 'status', 'provider_down'];
         if (Schema::hasColumn('providers', 'plan_sheet_image_url')) {

@@ -141,7 +141,7 @@ class RechargeControllerV2 extends Controller
 
         $provider = DB::table('providers')->where('id', $post->provider_id)->first();
 
-        if(!$provider){
+        if(!$provider || \helpers::providerIsDeleted($provider)){
             return response()->json(array(
                 'status' => 'Failed',
                 'type' => 'error',  

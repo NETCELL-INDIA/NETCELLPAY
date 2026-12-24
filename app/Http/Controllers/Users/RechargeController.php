@@ -447,7 +447,7 @@ class RechargeController extends Controller
 
 
 
-        if (!$provider) {
+        if (!$provider || \helpers::providerIsDeleted($provider)) {
 
             return response()->json(array(
 
@@ -2213,11 +2213,14 @@ class RechargeController extends Controller
         }
         $providerRaw = trim((string) $post->input('provider_id', ''));
         if ($providerRaw !== '' && ! ctype_digit($providerRaw)) {
-            $providerId = (int) DB::table('providers')
+            $dthQuery = DB::table('providers')
                 ->where('service_id', 2)
                 ->where('status', 1)
-                ->where('provider_name', 'like', '%'.$providerRaw.'%')
-                ->value('id');
+                ->where('provider_name', 'like', '%'.$providerRaw.'%');
+            if (\Illuminate\Support\Facades\Schema::hasColumn('providers', 'deleted_at')) {
+                $dthQuery = \helpers::constrainNotDeleted($dthQuery);
+            }
+            $providerId = (int) $dthQuery->orderByDesc('id')->value('id');
             if ($providerId > 0) {
                 $post->merge(['provider_id' => $providerId]);
             }
