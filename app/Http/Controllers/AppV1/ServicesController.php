@@ -33,9 +33,19 @@ class ServicesController extends Controller
             return response()->json(['type' => 'error', 'message' => $validator->errors()->first()]);
         }
 
+        // AppUserCheck puts the authenticated user on the request. Copy it into
+        // session when a session exists so user_down matches that retailer.
+        if ($post->filled('user_id')) {
+            try {
+                \Session::put('user_id', (int) $post->user_id);
+            } catch (\Throwable $e) {
+                // API routes may not start a session. user_down then uses request user_id.
+            }
+        }
+
         // Use providersForApp so deleted_at NULL rows are included (deleted_at=0 hid DTH).
+        // Keep OFF operators in the list, same as home mobile_provider / dth_provider.
         $providers = \helpers::providersForApp((int) $post->service_id)
-            ->where('status', 1)
             ->values()
             ->map(function ($row) {
                 return (object) [
@@ -44,6 +54,9 @@ class ServicesController extends Controller
                     'provider_logo' => $row->provider_logo ?? null,
                     'service_id' => $row->service_id,
                     'plan_sheet_image_url' => $row->plan_sheet_image_url ?? '',
+                    'status' => (int) ($row->status ?? 0),
+                    'provider_down' => (int) ($row->provider_down ?? 0),
+                    'user_down' => (int) ($row->user_down ?? 0),
                 ];
             });
 

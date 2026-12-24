@@ -4981,7 +4981,19 @@ class helpers
             $isDth = (int) ($obj->service_id ?? 0) === 2;
             $obj->number_label = $isDth ? 'DTH Customer ID' : 'Mobile Number';
             $obj->number_param = $isDth ? 'customer_id' : 'number';
-            $userId = (int) (Session::get('user_id') ?? 0);
+            $userId = 0;
+            try {
+                $userId = (int) (Session::get('user_id') ?? 0);
+            } catch (\Throwable $e) {
+                $userId = 0;
+            }
+            if ($userId <= 0) {
+                try {
+                    $userId = (int) (request()->input('user_id') ?? 0);
+                } catch (\Throwable $e) {
+                    $userId = 0;
+                }
+            }
             $obj->user_down = ($userId > 0 && self::isProviderDownForUser($obj->id ?? 0, $userId)) ? 1 : 0;
 
             return $obj;
