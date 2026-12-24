@@ -27,6 +27,7 @@ class SystemSettingService
             'max_payout_account' => '20',
             'stop_all_transactions' => '0',
             'app_without_login' => '0',
+            'operator_status_push' => '1',
             'user_login_method' => 'USER',
             'admin_login_method' => 'OTP',
             'activation_charge' => '0',

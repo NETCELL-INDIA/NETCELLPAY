@@ -3621,6 +3621,11 @@ class helpers
                     }
                 }
             }
+            foreach (['category' => 'message_category', 'priority' => 'message_priority', 'image_url' => 'message_image_url'] as $column => $alias) {
+                if (Schema::hasColumn('messages', $column)) {
+                    $columns[] = 'messages.'.$column.' as '.$alias;
+                }
+            }
 
             $query = DB::table('messages')
                 ->where('messages.to_user_id', $userId)
@@ -3645,8 +3650,18 @@ class helpers
                     }
                     $row->rich_body = $rich;
                     $row->category = strtolower(trim((string) ($row->category ?? '')));
+                    if ($row->category === '') {
+                        $row->category = strtolower(trim((string) ($row->message_category ?? '')));
+                    }
                     $row->priority = strtolower(trim((string) ($row->priority ?? '')));
+                    if ($row->priority === '') {
+                        $row->priority = strtolower(trim((string) ($row->message_priority ?? '')));
+                    }
                     $row->image_url = (string) ($row->image_url ?? '');
+                    if ($row->image_url === '') {
+                        $row->image_url = (string) ($row->message_image_url ?? '');
+                    }
+                    unset($row->message_category, $row->message_priority, $row->message_image_url);
                     $row->banner_url = (string) ($row->banner_url ?? '');
                     $row->image = $row->image_url;
                     $row->banner = $row->banner_url;

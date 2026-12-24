@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Services\AdminAudit;
+use App\Services\OperatorAvailabilityNotifier;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -341,6 +342,13 @@ class OperatorRoutingController extends Controller
         if ($operator) {
             DB::table('providers')->where('id', $operatorId)->update($payload);
             $message = 'Operator updated successfully.';
+            OperatorAvailabilityNotifier::queueProviderChange($operatorId, [
+                'status' => (int) ($operator->status ?? 0),
+                'provider_down' => (int) ($operator->provider_down ?? 0),
+            ], [
+                'status' => (int) $payload['status'],
+                'provider_down' => (int) $payload['provider_down'],
+            ]);
         } else {
             $payload += [
                 'provider_down' => 0,
@@ -621,6 +629,7 @@ class OperatorRoutingController extends Controller
             'user_id' => (int) $request->user_id,
         ];
         $existing = DB::table('provider_user_downs')->where($keys)->first();
+        $alreadyDown = $existing && (int) ($existing->status ?? 0) === 1;
 
         if ($existing) {
             DB::table('provider_user_downs')->where('id', $existing->id)->update([
@@ -635,6 +644,10 @@ class OperatorRoutingController extends Controller
             ]);
         }
 
+        if (! $alreadyDown) {
+            OperatorAvailabilityNotifier::queueUserDownChange((int) $request->operator_id, (int) $request->user_id, true);
+        }
+
         return response()->json(['type' => 'success', 'message' => 'User wise down added successfully.']);
     }
 
@@ -644,7 +657,12 @@ class OperatorRoutingController extends Controller
             'id' => 'required|numeric|min:1',
         ]);
 
+        $row = DB::table('provider_user_downs')->where('id', (int) $request->id)->first();
         DB::table('provider_user_downs')->where('id', (int) $request->id)->delete();
+
+        if ($row && (int) ($row->status ?? 0) === 1) {
+            OperatorAvailabilityNotifier::queueUserDownChange((int) $row->provider_id, (int) $row->user_id, false);
+        }
 
         return response()->json(['type' => 'success', 'message' => 'User wise down removed successfully.']);
     }
@@ -656,16 +674,28 @@ class OperatorRoutingController extends Controller
             'status' => 'required|in:0,1',
         ]);
 
-        $updated = $this->operatorsQuery()
+        $operator = $this->operatorsQuery()
+            ->where('providers.id', (int) $request->operator_id)
+            ->first(['providers.id', 'providers.status', 'providers.provider_down']);
+
+        if (!$operator) {
+            return response()->json(['type' => 'error', 'message' => 'Operator not found.']);
+        }
+
+        $this->operatorsQuery()
             ->where('providers.id', (int) $request->operator_id)
             ->update([
                 'status' => (int) $request->status,
                 'updated_at' => now(),
             ]);
 
-        if (!$updated) {
-            return response()->json(['type' => 'error', 'message' => 'Operator not found.']);
-        }
+        OperatorAvailabilityNotifier::queueProviderChange((int) $request->operator_id, [
+            'status' => (int) ($operator->status ?? 0),
+            'provider_down' => (int) ($operator->provider_down ?? 0),
+        ], [
+            'status' => (int) $request->status,
+            'provider_down' => (int) ($operator->provider_down ?? 0),
+        ]);
 
         AdminAudit::log('routing', 'operator_status', [
             'ref_type' => 'provider',
@@ -686,16 +716,28 @@ class OperatorRoutingController extends Controller
             'provider_down' => 'required|in:0,1',
         ]);
 
-        $updated = $this->operatorsQuery()
+        $operator = $this->operatorsQuery()
+            ->where('providers.id', (int) $request->operator_id)
+            ->first(['providers.id', 'providers.status', 'providers.provider_down']);
+
+        if (!$operator) {
+            return response()->json(['type' => 'error', 'message' => 'Operator not found.']);
+        }
+
+        $this->operatorsQuery()
             ->where('providers.id', (int) $request->operator_id)
             ->update([
                 'provider_down' => (int) $request->provider_down,
                 'updated_at' => now(),
             ]);
 
-        if (!$updated) {
-            return response()->json(['type' => 'error', 'message' => 'Operator not found.']);
-        }
+        OperatorAvailabilityNotifier::queueProviderChange((int) $request->operator_id, [
+            'status' => (int) ($operator->status ?? 0),
+            'provider_down' => (int) ($operator->provider_down ?? 0),
+        ], [
+            'status' => (int) ($operator->status ?? 0),
+            'provider_down' => (int) $request->provider_down,
+        ]);
 
         AdminAudit::log('routing', 'operator_down', [
             'ref_type' => 'provider',

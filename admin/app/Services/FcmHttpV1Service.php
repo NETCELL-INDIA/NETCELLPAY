@@ -186,26 +186,37 @@ class FcmHttpV1Service
             return false;
         }
 
+        $image = trim((string) ($data['image'] ?? $data['image_url'] ?? ''));
+        if ($image !== '' && ! preg_match('#^https://#i', $image)) {
+            $image = '';
+        }
+
         $payloadData = self::buildDataPayload($title, $body, $data);
         $channelId = self::channelId();
+        $notification = [
+            'title' => $title,
+            'body' => $body,
+        ];
+        $androidNotification = [
+            'channel_id' => $channelId,
+            'sound' => 'default',
+            'default_sound' => true,
+            'default_vibrate_timings' => true,
+            'notification_priority' => 'PRIORITY_HIGH',
+            'visibility' => 'PUBLIC',
+        ];
+        if ($image !== '') {
+            $notification['image'] = $image;
+            $androidNotification['image'] = $image;
+        }
         $message = [
             'message' => [
                 'token' => $deviceToken,
-                'notification' => [
-                    'title' => $title,
-                    'body' => $body,
-                ],
+                'notification' => $notification,
                 'android' => [
                     'priority' => 'HIGH',
                     'ttl' => '86400s',
-                    'notification' => [
-                        'channel_id' => $channelId,
-                        'sound' => 'default',
-                        'default_sound' => true,
-                        'default_vibrate_timings' => true,
-                        'notification_priority' => 'PRIORITY_HIGH',
-                        'visibility' => 'PUBLIC',
-                    ],
+                    'notification' => $androidNotification,
                 ],
                 'apns' => [
                     'headers' => [

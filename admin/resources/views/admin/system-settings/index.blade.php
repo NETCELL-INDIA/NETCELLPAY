@@ -193,6 +193,15 @@
                                 </div>
                             </div>
                         </div>
+                        <div class="col-md-6">
+                            <div class="ss-switch">
+                                <span><i class="ri-notification-3-line text-primary me-1"></i> Send notification on Operator Down/UP</span>
+                                <div class="form-check form-switch mb-0">
+                                    <input type="hidden" name="operator_status_push" value="0">
+                                    <input class="form-check-input" type="checkbox" name="operator_status_push" value="1" {{ ($settings['operator_status_push'] ?? '1') == '1' ? 'checked' : '' }}>
+                                </div>
+                            </div>
+                        </div>
                     </div>
                 @elseif($page === 'service')
                     <p class="text-muted mb-3">Turn services ON / OFF for users.</p>
