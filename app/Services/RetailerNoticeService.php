@@ -28,7 +28,13 @@ class RetailerNoticeService
             \App\Services\WalletAlert::recordPortalNotice($user, $balance);
         } catch (\Throwable $e) {
         }
-        $threshold = (float) SystemSettingService::get('balance_alert_below', 500);
+        $thresholdRaw = SystemSettingService::get('balance_alert_below', 500);
+        $threshold = ($thresholdRaw === null || $thresholdRaw === '') ? 500.0 : (float) $thresholdRaw;
+        try {
+            self::alertParentLowDownline($user, $balance, $threshold);
+        } catch (\Throwable $e) {
+            \Log::warning('Parent low-balance notify failed: '.$e->getMessage());
+        }
         if ($threshold <= 0) {
             return;
         }
@@ -200,11 +206,158 @@ class RetailerNoticeService
         }
     }
 
+    private static function alertParentLowDownline(object $user, float $balance, float $threshold): void
+    {
+        if ((int) ($user->role_id ?? 0) !== 6 || $threshold <= 0) {
+            return;
+        }
+
+        self::ensureParentLowBalanceColumn();
+        $userId = (int) $user->id;
+        if ($balance >= $threshold) {
+            if (! empty($user->parent_low_balance_notified)) {
+                DB::table('users')->where('id', $userId)->update(['parent_low_balance_notified' => 0]);
+            }
+
+            return;
+        }
+
+        $parentId = (int) ($user->parent_id ?? 0);
+        if ($parentId <= 0) {
+            return;
+        }
+
+        $parent = DB::table('users')->where('id', $parentId)->first();
+        if (! $parent || ! in_array((int) ($parent->role_id ?? 0), [4, 5], true)) {
+            return;
+        }
+        if (isset($parent->deleted_at) && (int) $parent->deleted_at === 1) {
+            return;
+        }
+        if (isset($parent->status) && (int) $parent->status !== 1) {
+            return;
+        }
+
+        $marked = DB::table('users')
+            ->where('id', $userId)
+            ->where(function ($q) {
+                $q->whereNull('parent_low_balance_notified')
+                    ->orWhere('parent_low_balance_notified', 0);
+            })
+            ->update(['parent_low_balance_notified' => 1]);
+        if (! $marked) {
+            return;
+        }
+
+        $shop = trim((string) (($user->outlet_name ?? '') !== '' ? $user->outlet_name : $user->first_name));
+        if ($shop === '') {
+            $shop = 'Retailer '.$userId;
+        }
+        $title = 'Low Wallet Alert';
+        $body = $shop.' wallet is Rs '.number_format($balance, 2, '.', '')
+            .', below Rs '.number_format($threshold, 2, '.', '')
+            .'. Please add money.';
+        $eventId = 'downline_low_'.$userId.'_'.time();
+
+        self::insertParentInbox((int) $parent->id, $title, $body);
+        $token = self::parentPushToken($parent);
+        if ($token === null) {
+            \Log::info('Parent low-balance notify finished', [
+                'retailer_id' => $userId,
+                'parent_id' => (int) $parent->id,
+                'sent' => 0,
+                'no_token' => 1,
+            ]);
+
+            return;
+        }
+
+        $ok = false;
+        try {
+            $ok = \App\Services\FcmHttpV1Service::send($token, $title, $body, [
+                'category' => 'general',
+                'priority' => 'high',
+                'event_id' => $eventId,
+                'campaign_id' => '0',
+                'deep_link' => '',
+                'android_priority' => 'high',
+            ], (int) $parent->id);
+        } catch (\Throwable $e) {
+            \Log::warning('Parent low-balance FCM failed: '.$e->getMessage());
+        }
+
+        \Log::info('Parent low-balance notify finished', [
+            'retailer_id' => $userId,
+            'parent_id' => (int) $parent->id,
+            'event_id' => $eventId,
+            'sent' => $ok ? 1 : 0,
+            'failed' => $ok ? 0 : 1,
+            'no_token' => 0,
+        ]);
+    }
+
+    private static function insertParentInbox(int $parentId, string $title, string $body): void
+    {
+        if (! Schema::hasTable('messages')) {
+            return;
+        }
+
+        $now = Carbon::now();
+        $row = [
+            'user_id' => 1,
+            'to_user_id' => $parentId,
+            'subject' => mb_substr($title, 0, 191),
+            'msg_source' => 'PUSH',
+            'template_id' => 0,
+            'content' => $body,
+            'status' => 0,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ];
+        if (Schema::hasColumn('messages', 'campaign_id')) {
+            $row['campaign_id'] = 0;
+        }
+        if (Schema::hasColumn('messages', 'read_at')) {
+            $row['read_at'] = null;
+        }
+        if (Schema::hasColumn('messages', 'category')) {
+            $row['category'] = 'general';
+        }
+        if (Schema::hasColumn('messages', 'priority')) {
+            $row['priority'] = 'high';
+        }
+
+        DB::table('messages')->insert($row);
+    }
+
+    private static function parentPushToken(object $parent): ?string
+    {
+        foreach (['android_fcm_token', 'fcm_token', 'device_token'] as $column) {
+            $token = trim((string) ($parent->{$column} ?? ''));
+            if ($token !== '') {
+                return $token;
+            }
+        }
+
+        return null;
+    }
+
     private static function ensureColumn(): void
     {
         try {
             if (Schema::hasTable('users') && ! Schema::hasColumn('users', 'low_balance_notified_on')) {
                 DB::statement('ALTER TABLE `users` ADD COLUMN `low_balance_notified_on` DATE NULL');
+            }
+        } catch (\Throwable $e) {
+        }
+        self::ensureParentLowBalanceColumn();
+    }
+
+    private static function ensureParentLowBalanceColumn(): void
+    {
+        try {
+            if (Schema::hasTable('users') && ! Schema::hasColumn('users', 'parent_low_balance_notified')) {
+                DB::statement('ALTER TABLE `users` ADD COLUMN `parent_low_balance_notified` TINYINT(1) NOT NULL DEFAULT 0');
             }
         } catch (\Throwable $e) {
         }

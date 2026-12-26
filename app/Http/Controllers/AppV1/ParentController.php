@@ -108,6 +108,7 @@ class ParentController extends Controller
         $list->each(function ($row) {
             $this->hideRepeatedName($row);
         });
+        $this->decorateParentFields($list);
         return response()->json(array(
             'type' => 'success',  
             'message' => "Fetch Successfully",
@@ -333,6 +334,7 @@ class ParentController extends Controller
             $user->each(function ($row) {
                 $this->hideRepeatedName($row);
             });
+            $this->decorateParentFields($user);
         }
 
         return response()->json([
@@ -356,6 +358,7 @@ class ParentController extends Controller
             $user->each(function ($row) {
                 $this->hideRepeatedName($row);
             });
+            $this->decorateParentFields($user);
         }
 
         return response()->json([
@@ -621,6 +624,39 @@ class ParentController extends Controller
     private function khataJson(array $payload, int $status = 200)
     {
         return response()->json($payload, $status, [], JSON_UNESCAPED_UNICODE);
+    }
+
+    private function decorateParentFields($rows): void
+    {
+        $parentIds = [];
+        foreach ($rows as $row) {
+            $parentId = (int) ($row->parent_id ?? 0);
+            $row->parent_id = $parentId;
+            $row->parent_name = '';
+            if ($parentId > 0) {
+                $parentIds[$parentId] = $parentId;
+            }
+        }
+        if ($parentIds === []) {
+            return;
+        }
+
+        $parents = DB::table('users')
+            ->whereIn('id', array_values($parentIds))
+            ->get(['id', 'outlet_name', 'first_name', 'last_name'])
+            ->keyBy('id');
+
+        foreach ($rows as $row) {
+            $parent = $parents->get((int) $row->parent_id);
+            if (! $parent) {
+                continue;
+            }
+            $name = trim((string) ($parent->outlet_name ?? ''));
+            if ($name === '') {
+                $name = trim(((string) ($parent->first_name ?? '')).' '.((string) ($parent->last_name ?? '')));
+            }
+            $row->parent_name = $name;
+        }
     }
 
     private function hideRepeatedName($row): void
