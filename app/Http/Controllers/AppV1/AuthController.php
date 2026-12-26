@@ -137,6 +137,8 @@ class AuthController extends Controller
                 'login_key' => (string) ($user->login_key ?? ''),
                 'balance' => $walletBal,
                 'wallet_balance' => $walletBal,
+                'role_id' => (int) ($user->role_id ?? 0),
+                'khata_enabled' => $this->isKhataEnabledRole((int) ($user->role_id ?? 0)) ? 1 : 0,
                 'interval_recharge_minute' => (int) \App\Services\DuplicateRechargeGuard::intervalMinutes(),
                 'interval_recharge_enabled' => \App\Services\DuplicateRechargeGuard::intervalMinutes() > 0 ? 1 : 0,
             ],
@@ -152,7 +154,7 @@ class AuthController extends Controller
             'dth_provider' => \helpers::providersForApp(2),
             'postpaid_provider' => \helpers::providersForApp([4, 15]),
             'announcement' => \helpers::activeAnnouncementText((int) ($user->role_id ?? 0)),
-            'khata_enabled' => $this->isMasterDistributorRole((int) ($user->role_id ?? 0)) ? 1 : 0,
+            'khata_enabled' => $this->isKhataEnabledRole((int) ($user->role_id ?? 0)) ? 1 : 0,
             'notifications' => \helpers::fetchUserNotifications($userId, 20)->values()->all(),
             'unread_notifications' => \helpers::countUnreadNotifications($userId),
             'sliders' =>   DB::table('sliders')->where('status',1)->where('deleted_at',0)->get(),
@@ -317,6 +319,7 @@ class AuthController extends Controller
                             'login_key' => $user->login_key,
                             'user_id' =>  $user->id,
                             'role_id' => $user->role_id,
+                            'khata_enabled' => $this->isKhataEnabledRole((int) ($user->role_id ?? 0)) ? 1 : 0,
                             'balance' => $walletBal,
                             'wallet_balance' => $walletBal,
                             'states' =>   DB::table('states')->where('status',1)->get(['id','state_name']),
@@ -334,6 +337,7 @@ class AuthController extends Controller
                         ];
                         $data['type'] = 'success';
                         $data['message'] = "Login Sucessfuly";
+                        $data['khata_enabled'] = $this->isKhataEnabledRole((int) ($user->role_id ?? 0)) ? 1 : 0;
                         $data['balance'] = $walletBal;
                         $data['wallet_balance'] = $walletBal;
                         $data['interval_recharge_minute'] = (int) \App\Services\DuplicateRechargeGuard::intervalMinutes();
@@ -631,6 +635,7 @@ class AuthController extends Controller
                             'login_key' => $user->login_key,
                             'user_id' =>  $user->id,
                             'role_id' => $user->role_id,
+                            'khata_enabled' => $this->isKhataEnabledRole((int) ($user->role_id ?? 0)) ? 1 : 0,
                             'balance' => $walletBal,
                             'wallet_balance' => $walletBal,
                             'states' =>   DB::table('states')->where('status',1)->get(['id','state_name']),
@@ -648,6 +653,7 @@ class AuthController extends Controller
                         ];
                         $data['type'] = 'success';
                         $data['message'] = "Login Sucessfuly";
+                        $data['khata_enabled'] = $this->isKhataEnabledRole((int) ($user->role_id ?? 0)) ? 1 : 0;
                         $data['balance'] = $walletBal;
                         $data['wallet_balance'] = $walletBal;
                         $data['interval_recharge_minute'] = (int) \App\Services\DuplicateRechargeGuard::intervalMinutes();
@@ -1444,8 +1450,15 @@ class AuthController extends Controller
         return $userId;
     }
 
-    private function isMasterDistributorRole(int $roleId): bool
+    private function isKhataEnabledRole(int $roleId): bool
     {
+        if (in_array($roleId, [4, 5], true)) {
+            return true;
+        }
+        if ($roleId === 6 || $roleId <= 0) {
+            return false;
+        }
+
         $roleName = '';
         try {
             if (Schema::hasTable('roles')) {
@@ -1454,11 +1467,8 @@ class AuthController extends Controller
         } catch (\Throwable $e) {
             $roleName = '';
         }
-        if ($roleName !== '') {
-            return strcasecmp($roleName, 'Master Distributor') === 0;
-        }
 
-        return $roleId === 4;
+        return in_array(strtolower($roleName), ['master distributor', 'distributor'], true);
     }
 
     private function normalizeAppLoginFields(Request $post): void

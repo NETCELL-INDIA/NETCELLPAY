@@ -171,8 +171,8 @@ Route::group(['middleware' => AppUserCheck::class], function () {
 });
 
 // Khata is not inside the shared app group so a retailer cannot pass the
-// general login check and then open another role's book. This route checks
-// the Master Distributor role itself and answers 403 otherwise.
+// general login check and then open another role's book. This route allows
+// Master Distributor and Distributor, and answers 403 otherwise.
 Route::post('/v1/khata',[ParentController::class,'khata']);
 //Route::get('/ApiPartner/V1/Recharge',[RechargeController::class,'mobileIndex'])->middleware('api_partner_check');
 
