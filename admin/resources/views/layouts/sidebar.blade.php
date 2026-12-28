@@ -188,7 +188,7 @@
 
                 @if(admin_can('dashboard'))
                 <li class="nav-item">
-                    <a class="nav-link menu-link" href="{{ URL::asset('admin/dashboard') }}">
+                    <a class="nav-link menu-link" href="{{ URL::asset('admin/dashboard') }}" title="Dashboard">
                         <i class="bx bxs-dashboard"></i> <span>Dashboard</span>
                     </a>
                 </li>
@@ -196,8 +196,8 @@
 
                 @if(admin_can('recharge_reports'))
                 <li class="nav-item">
-                    <a class="nav-link menu-link" href="#sidebarRechargeReports" data-bs-toggle="collapse" role="button" aria-expanded="false" aria-controls="sidebarRechargeReports">
-                        <i class="bx bxs-file-doc"></i> <span>Recharge Reports</span>
+                    <a class="nav-link menu-link" href="#sidebarRechargeReports" data-bs-toggle="collapse" role="button" aria-expanded="false" aria-controls="sidebarRechargeReports" title="Recharge Reports">
+                        <i class="bx bxs-file-doc"></i> <span>Recharge</span>
                     </a>
                     <div class="collapse menu-dropdown" id="sidebarRechargeReports">
                         <ul class="nav nav-sm flex-column">
@@ -226,7 +226,7 @@
 
                 @if(admin_can('routings'))
                 <li class="nav-item">
-                    <a class="nav-link menu-link" href="#sidebarRoutings" data-bs-toggle="collapse" role="button" aria-expanded="false" aria-controls="sidebarRoutings">
+                    <a class="nav-link menu-link" href="#sidebarRoutings" data-bs-toggle="collapse" role="button" aria-expanded="false" aria-controls="sidebarRoutings" title="Routings">
                         <i class="bx bx-repost"></i> <span>Routings</span>
                     </a>
                     <div class="collapse menu-dropdown" id="sidebarRoutings">
@@ -244,7 +244,7 @@
 
                 @if(admin_can('commission'))
                 <li class="nav-item">
-                    <a class="nav-link menu-link" href="#sidebarCommission" data-bs-toggle="collapse" role="button" aria-expanded="false" aria-controls="sidebarCommission">
+                    <a class="nav-link menu-link" href="#sidebarCommission" data-bs-toggle="collapse" role="button" aria-expanded="false" aria-controls="sidebarCommission" title="Commission">
                         <i class="bx bx-percentage"></i> <span>Commission</span>
                     </a>
                     <div class="collapse menu-dropdown" id="sidebarCommission">
@@ -259,7 +259,7 @@
 
                 @if(admin_can('users'))
                 <li class="nav-item">
-                    <a class="nav-link menu-link" href="#sidebarUsers" data-bs-toggle="collapse" role="button" aria-expanded="false" aria-controls="sidebarUsers">
+                    <a class="nav-link menu-link" href="#sidebarUsers" data-bs-toggle="collapse" role="button" aria-expanded="false" aria-controls="sidebarUsers" title="Users">
                         <i class="bx bxs-user-detail"></i> <span>Users</span>
                     </a>
                     <div class="collapse menu-dropdown" id="sidebarUsers">
@@ -279,7 +279,7 @@
 
                 @if(admin_can('employees') || admin_can('users.login_history') || admin_can('users.list'))
                 <li class="nav-item">
-                    <a class="nav-link menu-link" href="#sidebarEmployees" data-bs-toggle="collapse" role="button" aria-expanded="false" aria-controls="sidebarEmployees">
+                    <a class="nav-link menu-link" href="#sidebarEmployees" data-bs-toggle="collapse" role="button" aria-expanded="false" aria-controls="sidebarEmployees" title="Employees">
                         <i class="bx bx-id-card"></i> <span>Employees</span>
                     </a>
                     <div class="collapse menu-dropdown" id="sidebarEmployees">
@@ -292,7 +292,7 @@
                 @endif
 
                 <li class="nav-item">
-                    <a class="nav-link menu-link" href="#sidebarPayments" data-bs-toggle="collapse" role="button" aria-expanded="false" aria-controls="sidebarPayments">
+                    <a class="nav-link menu-link" href="#sidebarPayments" data-bs-toggle="collapse" role="button" aria-expanded="false" aria-controls="sidebarPayments" title="Payments">
                         <i class="bx bxs-wallet"></i> <span>Payments</span>
                     </a>
                     <div class="collapse menu-dropdown" id="sidebarPayments">
@@ -310,8 +310,8 @@
 
                 @if(admin_can('billing') || admin_can('payments') || admin_can('system.settings'))
                 <li class="nav-item">
-                    <a class="nav-link menu-link" href="#sidebarBilling" data-bs-toggle="collapse" role="button" aria-expanded="false" aria-controls="sidebarBilling">
-                        <i class="bx bx-receipt"></i> <span>Billing & Invoices</span>
+                    <a class="nav-link menu-link" href="#sidebarBilling" data-bs-toggle="collapse" role="button" aria-expanded="false" aria-controls="sidebarBilling" title="Billing & Invoices">
+                        <i class="bx bx-receipt"></i> <span>Billing</span>
                     </a>
                     <div class="collapse menu-dropdown" id="sidebarBilling">
                         <ul class="nav nav-sm flex-column">
@@ -328,7 +328,7 @@
 
                 @if(admin_can('business') || admin_can('users') || admin_can('accounts'))
                 <li class="nav-item">
-                    <a class="nav-link menu-link" href="#sidebarBusiness" data-bs-toggle="collapse" role="button" aria-expanded="false" aria-controls="sidebarBusiness">
+                    <a class="nav-link menu-link" href="#sidebarBusiness" data-bs-toggle="collapse" role="button" aria-expanded="false" aria-controls="sidebarBusiness" title="Business">
                         <i class="bx bx-briefcase"></i> <span>Business</span>
                     </a>
                     <div class="collapse menu-dropdown" id="sidebarBusiness">
@@ -346,8 +346,8 @@
 
                 @if(admin_can('accounts'))
                 <li class="nav-item">
-                    <a class="nav-link menu-link" href="#sidebarAccountsReports" data-bs-toggle="collapse" role="button" aria-expanded="false" aria-controls="sidebarAccountsReports">
-                        <i class="bx bx-line-chart"></i> <span>Accounts Reports</span>
+                    <a class="nav-link menu-link" href="#sidebarAccountsReports" data-bs-toggle="collapse" role="button" aria-expanded="false" aria-controls="sidebarAccountsReports" title="Accounts Reports">
+                        <i class="bx bx-line-chart"></i> <span>Accounts</span>
                     </a>
                     <div class="collapse menu-dropdown" id="sidebarAccountsReports">
                         <ul class="nav nav-sm flex-column">
@@ -365,7 +365,7 @@
 
                 @if(admin_can('apis'))
                 <li class="nav-item">
-                    <a class="nav-link menu-link" href="#sidebarApis" data-bs-toggle="collapse" role="button" aria-expanded="false" aria-controls="sidebarApis">
+                    <a class="nav-link menu-link" href="#sidebarApis" data-bs-toggle="collapse" role="button" aria-expanded="false" aria-controls="sidebarApis" title="APIs">
                         <i class="bx bx-link"></i> <span>APIs</span>
                     </a>
                     <div class="collapse menu-dropdown" id="sidebarApis">
@@ -381,8 +381,8 @@
 
                 @if(admin_can('support') || admin_can('complains'))
                 <li class="nav-item">
-                    <a class="nav-link menu-link" href="#sidebarSupport" data-bs-toggle="collapse" role="button" aria-expanded="false" aria-controls="sidebarSupport">
-                        <i class="bx bx-support"></i> <span>Support Management</span>
+                    <a class="nav-link menu-link" href="#sidebarSupport" data-bs-toggle="collapse" role="button" aria-expanded="false" aria-controls="sidebarSupport" title="Support Management">
+                        <i class="bx bx-support"></i> <span>Support</span>
                     </a>
                     <div class="collapse menu-dropdown" id="sidebarSupport">
                         <ul class="nav nav-sm flex-column">
@@ -399,7 +399,7 @@
 
                 @if(admin_can('system'))
                 <li class="nav-item">
-                    <a class="nav-link menu-link" href="#sidebarSystem" data-bs-toggle="collapse" role="button" aria-expanded="false" aria-controls="sidebarSystem">
+                    <a class="nav-link menu-link" href="#sidebarSystem" data-bs-toggle="collapse" role="button" aria-expanded="false" aria-controls="sidebarSystem" title="System">
                         <i class="bx bx-cog"></i> <span>System</span>
                     </a>
                     <div class="collapse menu-dropdown" id="sidebarSystem">
@@ -425,7 +425,7 @@
 
                 @if(admin_can('website'))
                 <li class="nav-item">
-                    <a class="nav-link menu-link" href="#sidebarWebsite" data-bs-toggle="collapse" role="button" aria-expanded="false" aria-controls="sidebarWebsite">
+                    <a class="nav-link menu-link" href="#sidebarWebsite" data-bs-toggle="collapse" role="button" aria-expanded="false" aria-controls="sidebarWebsite" title="Website">
                         <i class="bx bx-globe"></i> <span>Website</span>
                     </a>
                     <div class="collapse menu-dropdown" id="sidebarWebsite">
@@ -444,7 +444,7 @@
                 @endif
 
                 <li class="nav-item">
-                    <a class="nav-link menu-link" href="#sidebarExtras" data-bs-toggle="collapse" role="button" aria-expanded="false" aria-controls="sidebarExtras">
+                    <a class="nav-link menu-link" href="#sidebarExtras" data-bs-toggle="collapse" role="button" aria-expanded="false" aria-controls="sidebarExtras" title="Extras">
                         <i class="bx bx-gift"></i> <span>Extras</span>
                     </a>
                     <div class="collapse menu-dropdown" id="sidebarExtras">
