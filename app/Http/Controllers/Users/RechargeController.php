@@ -2120,14 +2120,7 @@ class RechargeController extends Controller
 
     private function rofferFallbackPlans(int $providerId, string $number, int $stateId): array
     {
-        if ($stateId <= 0 || ! DB::table('states')->where('id', $stateId)->exists()) {
-            $stateId = 0;
-            $lookup = PlanInfoFetchService::fetchOperatorLookup($number);
-            if ($lookup['ok'] ?? false) {
-                $mapped = PlanInfoFetchService::mapHlrToPortal($lookup['api_id'] ?? null, $lookup['data'] ?? []);
-                $stateId = (int) ($mapped['state']->id ?? 0);
-            }
-        }
+        $stateId = PlanInfoFetchService::resolvePortalStateId($stateId > 0 ? (string) $stateId : '', $number);
         if ($stateId <= 0) {
             return [];
         }
@@ -2404,7 +2397,10 @@ class RechargeController extends Controller
         $provider_data = $mapped['provider'];
         $state = $apiState !== ''
             ? PlanInfoFetchService::matchStateByCircleName($apiState)
-            : $mapped['state'];
+            : null;
+        if (! $state) {
+            $state = $mapped['state'];
+        }
         $shownState = $apiState !== '' ? $apiState : (string) ($state->state_name ?? '');
 
         return response()->json([

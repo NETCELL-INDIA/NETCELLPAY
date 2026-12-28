@@ -3879,7 +3879,7 @@ class PlanInfoFetchService
         $data = is_array($lookup['data'] ?? null) ? $lookup['data'] : [];
         $name = trim((string) (self::operatorStateText($data) ?? ''));
         if ($name !== '') {
-            $state = self::matchStateByCircleName($name);
+            $state = self::matchStateByCircleName($name) ?: self::stateForPlanCircleCode($name);
 
             return $state ? (int) $state->id : 0;
         }
@@ -4020,6 +4020,9 @@ class PlanInfoFetchService
         if (! $state && $circleName !== null) {
             $state = self::matchStateByCircleName($circleName);
         }
+        if (! $state && $circleName !== null) {
+            $state = self::stateForPlanCircleCode($circleName);
+        }
 
         return [
             'provider' => $provider,
@@ -4080,7 +4083,7 @@ class PlanInfoFetchService
             }
         }
 
-        return null;
+        return self::stateForPlanCircleCode($name);
     }
 
     private static function portalCircleKey(string $name): string
@@ -4109,6 +4112,23 @@ class PlanInfoFetchService
             'nesa' => 'northeast',
             'ne' => 'northeast',
             'biharjharkhand' => 'bihar',
+            'ka' => 'karnataka',
+            'dl' => 'delhi',
+            'mh' => 'maharashtra',
+            'mu' => 'mumbai',
+            'gj' => 'gujarat',
+            'kl' => 'kerala',
+            'ue' => 'upeast',
+            'uw' => 'upwest',
+            'wb' => 'westbengal',
+            'rj' => 'rajasthan',
+            'ko' => 'kolkata',
+            'ch' => 'chennai',
+            'pb' => 'punjab',
+            'hr' => 'haryana',
+            'as' => 'assam',
+            'or' => 'odisha',
+            'br' => 'bihar',
         ];
 
         return $aliases[$needle] ?? $needle;
