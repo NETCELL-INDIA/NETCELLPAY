@@ -635,7 +635,7 @@ class PlanInfoFetchService
         foreach ($attempts as $index => $attempt) {
             $timeout = self::chainTimeout($configuredTimeout, $index);
             $api = self::resolveApiRow($attempt['api_id'], $attempt['username'], $attempt['password']);
-            if (!$api) {
+            if (!$api || self::isDeadPlanHost((string) ($api->api_url ?? ''))) {
                 continue;
             }
 
@@ -697,7 +697,20 @@ class PlanInfoFetchService
                 'timeout' => $circleIndex === 0 ? $timeout : min($timeout, 8),
             ]);
 
-            $lastResult = $requestResult;
+            if (! self::isHostUnreachableResult($requestResult)) {
+                $lastResult = $requestResult;
+            } elseif ($lastResult === null) {
+                $lastResult = self::planFetchResult(
+                    false,
+                    'error',
+                    'Unable to fetch plans. Please try again.',
+                    [],
+                    $requestResult['http_code'] ?? null,
+                    $requestResult['response_type'] ?? 'error',
+                    (int) $api->id,
+                    $requestResult['endpoint'] ?? null
+                );
+            }
 
             if ($requestResult['ok']) {
                 self::recordServiceResult($serviceKey, true, $requestResult['message'] ?? 'OK');
@@ -705,6 +718,9 @@ class PlanInfoFetchService
                     Cache::put($cacheKey, $requestResult, $cacheTtl);
                 }
                 return $requestResult;
+            }
+            if (self::isHostUnreachableResult($requestResult)) {
+                break;
             }
             }
 
@@ -974,7 +990,7 @@ class PlanInfoFetchService
 
         foreach ($attempts as $index => $attempt) {
             $api = self::resolveApiRow($attempt['api_id'], $attempt['username'], $attempt['password']);
-            if (!$api) {
+            if (!$api || self::isDeadPlanHost((string) ($api->api_url ?? ''))) {
                 continue;
             }
 
@@ -984,6 +1000,9 @@ class PlanInfoFetchService
                     ? 'Operator lookup API key/token is not configured for PlanConnect.'
                     : 'Operator lookup API credentials are not configured.';
                 $lastApiId = (int) $api->id;
+                continue;
+            }
+            if (self::isDeadPlanHost($url)) {
                 continue;
             }
 
@@ -1758,6 +1777,22 @@ class PlanInfoFetchService
         return str_contains($host, 'planconnect');
     }
 
+    private static function isDeadPlanHost(?string $hostOrUrl): bool
+    {
+        $host = strtolower((string) (parse_url((string) $hostOrUrl, PHP_URL_HOST) ?? $hostOrUrl));
+
+        return $host === 'planinfoapi.in' || str_ends_with($host, '.planinfoapi.in');
+    }
+
+    /** @param  array<string, mixed>  $result */
+    private static function isHostUnreachableResult(array $result): bool
+    {
+        $message = strtolower((string) ($result['message'] ?? ''));
+
+        return str_contains($message, 'resolve host')
+            || str_contains($message, 'unable to reach plan api');
+    }
+
     /** @return 'planapi'|'planconnect'|'mplan' */
     public static function detectPlanFamily(object $api): string
     {
@@ -1877,7 +1912,10 @@ class PlanInfoFetchService
                 continue;
             }
             $family = self::explicitPlanFamily($api);
-            if ($family === null || isset($usedFamilies[$family])) {
+            if ($family === null || $family === 'planinfo' || isset($usedFamilies[$family])) {
+                continue;
+            }
+            if (self::isDeadPlanHost((string) ($api->api_url ?? ''))) {
                 continue;
             }
 
@@ -1959,6 +1997,9 @@ class PlanInfoFetchService
         $family = self::detectPlanFamily($api);
         if ($family === 'planapi') {
             return self::planApiCircleCode($state);
+        }
+        if ($family === 'planconnect') {
+            return self::planConnectCircleCode($state);
         }
 
         $circle = trim((string) ($state->mplan_state_code ?? ''));
@@ -2144,6 +2185,61 @@ class PlanInfoFetchService
         return trim((string) ($state->state_name ?? ''));
     }
 
+    private static function planConnectCircleCode(object $state): string
+    {
+        $name = preg_replace('/[^a-z]/', '', strtolower((string) ($state->state_name ?? $state->mplan_state_code ?? ''))) ?? '';
+        $map = [
+            'karnataka' => 'KA',
+            'delhi' => 'DL',
+            'delhincr' => 'DL',
+            'maharashtra' => 'MH',
+            'maharashtragoa' => 'MH',
+            'mumbai' => 'MU',
+            'gujarat' => 'GJ',
+            'tamilnadu' => 'TN',
+            'tn' => 'TN',
+            'kerala' => 'KL',
+            'andhrapradesh' => 'AP',
+            'andhrapradeshtelangana' => 'AP',
+            'telangana' => 'AP',
+            'uttarpradesheast' => 'UE',
+            'upeast' => 'UE',
+            'upe' => 'UE',
+            'uttarpradeshwest' => 'UW',
+            'upwest' => 'UW',
+            'upw' => 'UW',
+            'westbengal' => 'WB',
+            'rajasthan' => 'RJ',
+            'madhyapradesh' => 'MP',
+            'mp' => 'MP',
+            'kolkata' => 'KO',
+            'kolkatta' => 'KO',
+            'chennai' => 'CH',
+            'punjab' => 'PB',
+            'haryana' => 'HR',
+            'himachalpradesh' => 'HP',
+            'himachal' => 'HP',
+            'hp' => 'HP',
+            'jammuandkashmir' => 'JK',
+            'jammukashmir' => 'JK',
+            'jk' => 'JK',
+            'assam' => 'AS',
+            'northeast' => 'NE',
+            'ne' => 'NE',
+            'nesa' => 'NE',
+            'odisha' => 'OR',
+            'orissa' => 'OR',
+            'bihar' => 'BR',
+            'biharjharkhand' => 'BR',
+        ];
+
+        if ($name !== '' && isset($map[$name])) {
+            return $map[$name];
+        }
+
+        return trim((string) ($state->state_name ?? ''));
+    }
+
     public static function resolveMobileOperatorCode(object $api, int $providerId)
     {
         $family = self::detectPlanFamily($api);
@@ -2303,7 +2399,7 @@ class PlanInfoFetchService
         if ($curlError !== '') {
             $message = stripos($curlError, 'timed out') !== false
                 ? 'API timeout'
-                : 'Plan API request failed: ' . $curlError;
+                : 'Unable to reach plan API.';
 
             return self::planFetchResult(false, 'error', $message, [], $httpCode ?: null, $responseType, $apiId, $endpoint);
         }
@@ -2519,12 +2615,12 @@ class PlanInfoFetchService
 
         foreach ($attempts as $index => $attempt) {
             $api = self::resolveApiRow($attempt['api_id'], $attempt['username'], $attempt['password']);
-            if (!$api) {
+            if (!$api || self::isDeadPlanHost((string) ($api->api_url ?? ''))) {
                 continue;
             }
 
             $url = $urlBuilder($api);
-            if (!$url) {
+            if (!$url || self::isDeadPlanHost($url)) {
                 continue;
             }
 
@@ -3912,11 +4008,15 @@ class PlanInfoFetchService
         }
 
         $ok = $flat !== [];
+        $message = (string) ($result['message'] ?? 'No plans found for this operator and circle.');
+        if (! $ok && preg_match('/resolve host|plan api request failed|unable to reach plan api|curl_error|timed out/i', $message)) {
+            $message = 'Unable to fetch plans. Please try again.';
+        }
 
         return [
             'type' => $ok ? 'success' : 'error',
             'status' => $ok ? 'success' : 'error',
-            'message' => $ok ? 'Fatch Successfully' : (string) ($result['message'] ?? 'No plans found for this operator and circle.'),
+            'message' => $ok ? 'Fatch Successfully' : $message,
             'plans' => $flat,
             'data' => $data === [] ? new \stdClass() : $data,
             'RDATA' => $data === [] ? new \stdClass() : $data,
