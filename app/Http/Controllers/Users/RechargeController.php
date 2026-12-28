@@ -791,7 +791,64 @@ class RechargeController extends Controller
 
             DB::beginTransaction();
 
-            $debit = DB::table('users')->where('id', $user->id)->decrement('wallet_balance', $post->amount);
+            $lockedUser = DB::table('users')->where('id', $user->id)->lockForUpdate()->first();
+            $needAmount = round((float) $post->total_amount, 2);
+            $debitAmount = round((float) $post->amount, 2);
+
+            if (! $lockedUser) {
+                DB::rollBack();
+                $releaseDupLock();
+
+                return response()->json($this->withApiWalletBalance(array(
+                    'status' => 'Failed',
+                    'type' => 'error',
+                    'message' => 'You Have Insufficient your Wallet Balance',
+                ), $user));
+            }
+
+            $minBalance = round((float) ($lockedUser->minium_balance ?? 0), 2);
+            $lockedBalance = round((float) $lockedUser->wallet_balance, 2);
+
+            if ($lockedBalance < $needAmount) {
+                DB::rollBack();
+                $releaseDupLock();
+
+                return response()->json($this->withApiWalletBalance(array(
+                    'status' => 'Failed',
+                    'type' => 'error',
+                    'message' => 'You Have Insufficient your Wallet Balance',
+                ), $lockedUser ?: $user));
+            }
+
+            if (($lockedBalance - $needAmount) <= $minBalance) {
+                DB::rollBack();
+                $releaseDupLock();
+
+                return response()->json($this->withApiWalletBalance(array(
+                    'status' => 'Failed',
+                    'type' => 'error',
+                    'message' => 'Please contact your admin your minimum maintain balance is '.$minBalance,
+                ), $lockedUser));
+            }
+
+            $post['opening_balance'] = $lockedUser->wallet_balance;
+
+            $debit = DB::table('users')
+                ->where('id', $user->id)
+                ->where('wallet_balance', '>=', $needAmount)
+                ->whereRaw('ROUND(wallet_balance - ?, 2) > ?', [$needAmount, $minBalance])
+                ->decrement('wallet_balance', $debitAmount);
+
+            if (! $debit) {
+                DB::rollBack();
+                $releaseDupLock();
+
+                return response()->json($this->withApiWalletBalance(array(
+                    'status' => 'Failed',
+                    'type' => 'error',
+                    'message' => 'You Have Insufficient your Wallet Balance',
+                ), $lockedUser));
+            }
 
             if ($debit) {
 

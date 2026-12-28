@@ -289,7 +289,39 @@ class RechargeControllerV2 extends Controller
         //unset($post['user_id']);
         try {
             DB::beginTransaction();
-            $debit = DB::table('users')->where('id', $user->id)->decrement('wallet_balance', $post->amount);
+            $lockedUser = DB::table('users')->where('id', $user->id)->lockForUpdate()->first();
+            $needAmount = round((float) $post->total_amount, 2);
+            $debitAmount = round((float) $post->amount, 2);
+            $minBalance = 0;
+            $lockedBalance = 0;
+            if ($lockedUser) {
+                $minBalance = round((float) ($lockedUser->minium_balance ?? 0), 2);
+                $lockedBalance = round((float) $lockedUser->wallet_balance, 2);
+            }
+            if (! $lockedUser || $lockedBalance < $needAmount || ($lockedBalance - $needAmount) <= $minBalance) {
+                DB::rollBack();
+                return response()->json(array(
+                    'status' => 'Failed',
+                    'type' => 'error',
+                    'message' => (! $lockedUser || $lockedBalance < $needAmount)
+                        ? 'You Have Insufficient your Wallet Balance'
+                        : 'Please contact your admin your minimum maintain balance is '.$minBalance,
+                ));
+            }
+            $post['opening_balance'] = $lockedUser->wallet_balance;
+            $debit = DB::table('users')
+                ->where('id', $user->id)
+                ->where('wallet_balance', '>=', $needAmount)
+                ->whereRaw('ROUND(wallet_balance - ?, 2) > ?', [$needAmount, $minBalance])
+                ->decrement('wallet_balance', $debitAmount);
+            if (! $debit) {
+                DB::rollBack();
+                return response()->json(array(
+                    'status' => 'Failed',
+                    'type' => 'error',
+                    'message' => 'You Have Insufficient your Wallet Balance',
+                ));
+            }
             if($debit){
                 $user = DB::table('users')->where('id',$user->id)->first();
                 //echo "<pre>";print_r($user);die;
