@@ -292,15 +292,34 @@ class UserFundRequstController extends Controller
             ));
         }
         if($post->status == "Approved"){
-            if($user->wallet_balance < $report->amount){
-                return response()->json(array(
-                    'type' => 'error',  
-                    'message' => "You Have Insufficient your Wallet Balance"
-                ));
-            }
             DB::beginTransaction();
             try {
-                $user = DB::table('users')->where('id', Session::get('user_id'))->first();
+                $report = DB::table('fund_requests')->where('id', $post->edit_id)->where('request_to', Session::get('user_id'))->lockForUpdate()->first();
+                if (! $report || (string) $report->status !== 'Pending') {
+                    DB::rollBack();
+                    return response()->json(array(
+                        'type' => 'error',
+                        'message' => 'This request is already '.($report->status ?? 'closed').'.',
+                    ));
+                }
+                $payerId = (int) Session::get('user_id');
+                $receiverId = (int) $report->user_id;
+                $firstId = min($payerId, $receiverId);
+                $secondId = max($payerId, $receiverId);
+                DB::table('users')->where('id', $firstId)->lockForUpdate()->first();
+                if ($secondId !== $firstId) {
+                    DB::table('users')->where('id', $secondId)->lockForUpdate()->first();
+                }
+                $user = DB::table('users')->where('id', $payerId)->first();
+                $receiver = DB::table('users')->where('id', $receiverId)->first();
+                $amount = round((float) $report->amount, 2);
+                if (! $user || ! $receiver || round((float) $user->wallet_balance, 2) < $amount) {
+                    DB::rollBack();
+                    return response()->json(array(
+                        'type' => 'error',
+                        'message' => 'You Have Insufficient your Wallet Balance',
+                    ));
+                }
                 $by = $user->outlet_name;
                 ///Report by first crediter by
                 $order_id = $report->order_id;
@@ -308,22 +327,29 @@ class UserFundRequstController extends Controller
                     'user_id' => $user->id,
                     'credit_user_id' => '0',
                     'debit_user_id' => $report->user_id,
-                    'amount' => $report->amount,
-                    'total_amount' => $report->amount,
+                    'amount' => $amount,
+                    'total_amount' => $amount,
                     'fund_type' => "Debit",
                     'transaction_type' => "Transfer Money",
                     'remark' => $post->remark,
                     'order_id' => $order_id,
                     'status' => "Success",
                     'opening_balance' => $user->wallet_balance,
-                    'closing_balance' => $user->wallet_balance - $report->amount,
+                    'closing_balance' => round((float) $user->wallet_balance - $amount, 2),
                     'transaction_date' => Carbon::now().":".rand(111,999),
                     'created_at' => Carbon::now(),
                     'updated_at' => Carbon::now()
                 ]);
                 $user_data = DB::table('users')->where('id', $user->id)->first(['id','first_name','mobile_number']);
                 $BY = DB::table('users')->where('id', $report->user_id)->first(['id','first_name','mobile_number']);
-                $user = DB::table('users')->where('id', $user->id)->update(['wallet_balance' => $user->wallet_balance - $report->amount]);
+                $debited = DB::table('users')->where('id', $user->id)->where('wallet_balance', '>=', $amount)->decrement('wallet_balance', $amount);
+                if (! $debited) {
+                    DB::rollBack();
+                    return response()->json(array(
+                        'type' => 'error',
+                        'message' => 'You Have Insufficient your Wallet Balance',
+                    ));
+                }
 
                 $CURRENT_BALANCE = DB::table('users')->where('id', $user_data->id)->first();
                 //////Send Sms By Cron Job Start
@@ -346,22 +372,22 @@ class UserFundRequstController extends Controller
                     'user_id' => $user->id,
                     'credit_user_id' => Session::get('user_id'),
                     'debit_user_id' => 0,
-                    'amount' => $report->amount,
-                    'total_amount' => $report->amount,
+                    'amount' => $amount,
+                    'total_amount' => $amount,
                     'fund_type' => "Credit",
                     'transaction_type' => "Receive Money",
                     'remark' => $post->remark,
                     'order_id' => $order_id,
                     'status' => "Success",
                     'opening_balance' => $user->wallet_balance,
-                    'closing_balance' => $user->wallet_balance + $report->amount,
+                    'closing_balance' => round((float) $user->wallet_balance + $amount, 2),
                     'transaction_date' => Carbon::now().":".rand(111,999),
                     'created_at' => Carbon::now(),
                     'updated_at' => Carbon::now()
                 ]);
                 $user_data = DB::table('users')->where('id', $user->id)->first(['id','first_name','mobile_number']);
                 $BY = DB::table('users')->where('id', Session::get('user_id'))->first(['id','first_name','mobile_number']);
-                $user = DB::table('users')->where('id', $user->id)->update(['wallet_balance' => $user->wallet_balance + $report->amount]);   
+                DB::table('users')->where('id', $user->id)->increment('wallet_balance', $amount);   
                 
                 $CURRENT_BALANCE = DB::table('users')->where('id', $user_data->id)->first();
 
