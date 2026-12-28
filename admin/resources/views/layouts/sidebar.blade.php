@@ -201,24 +201,59 @@
                     </a>
                     <div class="collapse menu-dropdown" id="sidebarRechargeReports">
                         <ul class="nav nav-sm flex-column">
-                            @if(admin_can('recharge_reports.recharge_report'))<li class="nav-item"><a href="{{ URL::asset('admin/user-reports/recharge-report') }}" class="nav-link">Recharge Report</a></li>@endif
-                            @if(admin_can('recharge_reports.manual_report'))<li class="nav-item"><a href="{{ URL::asset('admin/recharge-reports/manual-report') }}" class="nav-link">Manual Recharge Report</a></li>@endif
-                            @if(admin_can('recharge_reports.pending_report'))<li class="nav-item"><a href="{{ URL::asset('admin/recharge-reports/pending-report') }}" class="nav-link">Pending Report</a></li>@endif
-                            @if(admin_can('recharge_reports.recharge_report') || admin_can('recharge_reports.pending_report'))<li class="nav-item"><a href="{{ URL::asset('admin/recharge-reports/wrong-recharge') }}" class="nav-link">Wrong Number Requests</a></li>@endif
-                            @if(admin_can('recharge_reports.live_report'))<li class="nav-item"><a href="javascript:void(0)" class="nav-link" onclick="return openLiveRechargeReport('{{ URL::asset('admin/admin-reports/recharge-live-reports') }}')">Live Recharge Report</a></li>@endif
-                            @if(admin_can('users.kyc'))<li class="nav-item"><a href="{{ URL::asset('admin/users/kyc') }}" class="nav-link">KYC Requests</a></li>@endif
-                            @if(admin_can('recharge_reports.margin_report'))<li class="nav-item"><a href="{{ URL::asset('admin/recharge-reports/margin-report') }}" class="nav-link">Margin Report</a></li>@endif
-                            @if(admin_can('recharge_reports.cashback_report'))<li class="nav-item"><a href="{{ URL::asset('admin/recharge-reports/cashback-report') }}" class="nav-link">Cashback Report</a></li>@endif
-                            @if(admin_can('recharge_reports.api_report'))<li class="nav-item"><a href="{{ URL::asset('admin/recharge-reports/api-report') }}" class="nav-link">API Report</a></li>@endif
-                            @if(admin_can('recharge_reports.refund_report'))<li class="nav-item"><a href="{{ URL::asset('admin/recharge-reports/refund-report') }}" class="nav-link">Refund Report</a></li>@endif
-                            @if(admin_can('recharge_reports.recharge_logs'))<li class="nav-item"><a href="{{ URL::asset('admin/recharge-reports/recharge-logs') }}" class="nav-link">Recharge Logs</a></li>@endif
-                            @if(admin_can('recharge_reports.callback'))<li class="nav-item"><a href="{{ URL::asset('admin/recharge-reports/callback-report') }}" class="nav-link">Callback Report</a></li>@endif
-                            @if(admin_can('recharge_reports.fail2success'))<li class="nav-item"><a href="{{ URL::asset('admin/recharge-reports/supplier-fail-2-success') }}" class="nav-link">Recharge Fail To Success</a></li>@endif
-                            @if(admin_can('recharge_reports.rehit'))<li class="nav-item"><a href="{{ URL::asset('admin/recharge-reports/resend-report') }}" class="nav-link">Resend Report</a></li>@endif
-                            @if(admin_can('recharge_reports.amountwise'))<li class="nav-item"><a href="{{ URL::asset('admin/recharge-reports/amountwise-report') }}" class="nav-link">Amountwise Report</a></li>@endif
-                            @if(admin_can('recharge_reports.consumption'))<li class="nav-item"><a href="{{ URL::asset('admin/recharge-reports/consumption-report') }}" class="nav-link">Consumption Report</a></li>@endif
-                            @if(admin_can('recharge_reports.plan_logs'))<li class="nav-item"><a href="{{ URL::asset('admin/recharge-reports/plan-logs-report') }}" class="nav-link">Plan Logs Report</a></li>@endif
-                            @if(admin_can('recharge_reports.duplicate_blocks'))<li class="nav-item"><a href="{{ URL::asset('admin/recharge-reports/duplicate-recharge-blocks') }}" class="nav-link">Duplicate Recharge Blocks</a></li>@endif
+                            @if(admin_can('recharge_reports.recharge_report') || admin_can('recharge_reports.manual_report') || admin_can('recharge_reports.pending_report') || admin_can('recharge_reports.live_report'))
+                            <li class="nav-item menu-group">
+                                <a class="nav-link menu-group-link" href="#sidebarRechargeDaily" data-bs-toggle="collapse" role="button" aria-expanded="false" aria-controls="sidebarRechargeDaily">Reports</a>
+                                <div class="collapse menu-dropdown menu-flyout" id="sidebarRechargeDaily">
+                                    <ul class="nav nav-sm flex-column">
+                                        @if(admin_can('recharge_reports.recharge_report'))<li class="nav-item"><a href="{{ URL::asset('admin/user-reports/recharge-report') }}" class="nav-link">Recharge Report</a></li>@endif
+                                        @if(admin_can('recharge_reports.manual_report'))<li class="nav-item"><a href="{{ URL::asset('admin/recharge-reports/manual-report') }}" class="nav-link">Manual Recharge Report</a></li>@endif
+                                        @if(admin_can('recharge_reports.pending_report'))<li class="nav-item"><a href="{{ URL::asset('admin/recharge-reports/pending-report') }}" class="nav-link">Pending Report</a></li>@endif
+                                        @if(admin_can('recharge_reports.recharge_report') || admin_can('recharge_reports.pending_report'))<li class="nav-item"><a href="{{ URL::asset('admin/recharge-reports/wrong-recharge') }}" class="nav-link">Wrong Number Requests</a></li>@endif
+                                        @if(admin_can('recharge_reports.live_report'))<li class="nav-item"><a href="javascript:void(0)" class="nav-link" onclick="return openLiveRechargeReport('{{ URL::asset('admin/admin-reports/recharge-live-reports') }}')">Live Recharge Report</a></li>@endif
+                                    </ul>
+                                </div>
+                            </li>
+                            @endif
+                            @if(admin_can('recharge_reports.margin_report') || admin_can('recharge_reports.cashback_report') || admin_can('recharge_reports.amountwise') || admin_can('recharge_reports.consumption'))
+                            <li class="nav-item menu-group">
+                                <a class="nav-link menu-group-link" href="#sidebarRechargeSales" data-bs-toggle="collapse" role="button" aria-expanded="false" aria-controls="sidebarRechargeSales">Sales</a>
+                                <div class="collapse menu-dropdown menu-flyout" id="sidebarRechargeSales">
+                                    <ul class="nav nav-sm flex-column">
+                                        @if(admin_can('recharge_reports.margin_report'))<li class="nav-item"><a href="{{ URL::asset('admin/recharge-reports/margin-report') }}" class="nav-link">Margin Report</a></li>@endif
+                                        @if(admin_can('recharge_reports.cashback_report'))<li class="nav-item"><a href="{{ URL::asset('admin/recharge-reports/cashback-report') }}" class="nav-link">Cashback Report</a></li>@endif
+                                        @if(admin_can('recharge_reports.amountwise'))<li class="nav-item"><a href="{{ URL::asset('admin/recharge-reports/amountwise-report') }}" class="nav-link">Amountwise Report</a></li>@endif
+                                        @if(admin_can('recharge_reports.consumption'))<li class="nav-item"><a href="{{ URL::asset('admin/recharge-reports/consumption-report') }}" class="nav-link">Consumption Report</a></li>@endif
+                                    </ul>
+                                </div>
+                            </li>
+                            @endif
+                            @if(admin_can('recharge_reports.api_report') || admin_can('recharge_reports.recharge_logs') || admin_can('recharge_reports.callback') || admin_can('recharge_reports.plan_logs') || admin_can('recharge_reports.duplicate_blocks'))
+                            <li class="nav-item menu-group">
+                                <a class="nav-link menu-group-link" href="#sidebarRechargeLogs" data-bs-toggle="collapse" role="button" aria-expanded="false" aria-controls="sidebarRechargeLogs">Logs</a>
+                                <div class="collapse menu-dropdown menu-flyout" id="sidebarRechargeLogs">
+                                    <ul class="nav nav-sm flex-column">
+                                        @if(admin_can('recharge_reports.api_report'))<li class="nav-item"><a href="{{ URL::asset('admin/recharge-reports/api-report') }}" class="nav-link">API Report</a></li>@endif
+                                        @if(admin_can('recharge_reports.recharge_logs'))<li class="nav-item"><a href="{{ URL::asset('admin/recharge-reports/recharge-logs') }}" class="nav-link">Recharge Logs</a></li>@endif
+                                        @if(admin_can('recharge_reports.callback'))<li class="nav-item"><a href="{{ URL::asset('admin/recharge-reports/callback-report') }}" class="nav-link">Callback Report</a></li>@endif
+                                        @if(admin_can('recharge_reports.plan_logs'))<li class="nav-item"><a href="{{ URL::asset('admin/recharge-reports/plan-logs-report') }}" class="nav-link">Plan Logs Report</a></li>@endif
+                                        @if(admin_can('recharge_reports.duplicate_blocks'))<li class="nav-item"><a href="{{ URL::asset('admin/recharge-reports/duplicate-recharge-blocks') }}" class="nav-link">Duplicate Recharge Blocks</a></li>@endif
+                                    </ul>
+                                </div>
+                            </li>
+                            @endif
+                            @if(admin_can('recharge_reports.refund_report') || admin_can('recharge_reports.fail2success') || admin_can('recharge_reports.rehit'))
+                            <li class="nav-item menu-group">
+                                <a class="nav-link menu-group-link" href="#sidebarRechargeFix" data-bs-toggle="collapse" role="button" aria-expanded="false" aria-controls="sidebarRechargeFix">Fix</a>
+                                <div class="collapse menu-dropdown menu-flyout" id="sidebarRechargeFix">
+                                    <ul class="nav nav-sm flex-column">
+                                        @if(admin_can('recharge_reports.refund_report'))<li class="nav-item"><a href="{{ URL::asset('admin/recharge-reports/refund-report') }}" class="nav-link">Refund Report</a></li>@endif
+                                        @if(admin_can('recharge_reports.fail2success'))<li class="nav-item"><a href="{{ URL::asset('admin/recharge-reports/supplier-fail-2-success') }}" class="nav-link">Recharge Fail To Success</a></li>@endif
+                                        @if(admin_can('recharge_reports.rehit'))<li class="nav-item"><a href="{{ URL::asset('admin/recharge-reports/resend-report') }}" class="nav-link">Resend Report</a></li>@endif
+                                    </ul>
+                                </div>
+                            </li>
+                            @endif
                         </ul>
                     </div>
                 </li>
@@ -267,7 +302,7 @@
                             @if(admin_can('users.list'))<li class="nav-item"><a href="{{ URL::asset('admin/users/list') }}" class="nav-link">Create / List Users</a></li>@endif
                             @if(admin_can('users.list'))<li class="nav-item"><a href="{{ URL::asset('admin/users/transactions') }}" class="nav-link">User Transaction</a></li>@endif
                             @if(admin_can('users.list') || admin_can('users.deleted'))<li class="nav-item"><a href="{{ URL::asset('admin/users/deleted') }}" class="nav-link">User Delete</a></li>@endif
-                            @if(admin_can('users.kyc'))<li class="nav-item"><a href="{{ URL::asset('admin/users/kyc') }}" class="nav-link">Manage KYC</a></li>@endif
+                            @if(admin_can('users.kyc'))<li class="nav-item"><a href="{{ URL::asset('admin/users/kyc') }}" class="nav-link">KYC Requests</a></li>@endif
                             @if(admin_can('users.kyc') || admin_can('business.signups'))<li class="nav-item"><a href="{{ URL::asset('admin/business/signups') }}" class="nav-link">KYC Approve</a></li>@endif
                             @if(admin_can('users.list') || admin_can('users.deleted'))<li class="nav-item"><a href="{{ URL::asset('admin/users/account-deletions') }}" class="nav-link">Account Deletion Requests</a></li>@endif
                             @if(admin_can('users.service_lock'))<li class="nav-item"><a href="{{ URL::asset('admin/users/service-lock') }}" class="nav-link">User Service Lock</a></li>@endif

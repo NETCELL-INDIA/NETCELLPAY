@@ -161,7 +161,7 @@ Dashboard
     </div>
     <div class="col-md col-6">
         <a class="pending-card orange" href="{{ URL::asset('admin/support/complaint') }}">
-            <div class="label">Pending Complains</div>
+            <div class="label">Pending Complaints</div>
             <div class="value" id="pending_complaints">0</div>
         </a>
     </div>

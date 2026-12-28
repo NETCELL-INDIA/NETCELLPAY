@@ -125,6 +125,26 @@ document.addEventListener('DOMContentLoaded', function () {
                 }
             });
         });
+        document.querySelectorAll('#navbar-nav .menu-group > a.menu-group-link[data-bs-toggle="collapse"]').forEach(function (link) {
+            if (link.dataset.hmenuBound) return;
+            link.dataset.hmenuBound = '1';
+            link.addEventListener('click', function (e) {
+                e.preventDefault();
+                e.stopPropagation();
+                var item = link.closest('.menu-group');
+                var drop = item ? item.querySelector(':scope > .menu-flyout') : null;
+                var parent = link.closest('.menu-dropdown');
+                if (parent) {
+                    parent.querySelectorAll(':scope > ul > .menu-group > .menu-flyout.show').forEach(function (d) {
+                        if (d !== drop) d.classList.remove('show');
+                    });
+                }
+                if (drop) {
+                    drop.classList.toggle('show');
+                    link.setAttribute('aria-expanded', drop.classList.contains('show') ? 'true' : 'false');
+                }
+            });
+        });
         if (!document.documentElement.dataset.hmenuDocBound) {
             document.documentElement.dataset.hmenuDocBound = '1';
             document.addEventListener('click', function (e) {
