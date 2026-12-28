@@ -37,6 +37,29 @@ class YoupiPaymentController extends Controller
         return response()->json($result['body'], $result['http']);
     }
 
+    public function appCheckoutApi(Request $request)
+    {
+        $stopped = \App\Services\SystemSettingService::blockedMessage();
+        if ($stopped) {
+            return response()->json(['type' => 'error', 'message' => $stopped]);
+        }
+        if ($request->filled('login_key')) {
+            $user = DB::table('users')
+                ->where('login_key', $request->input('login_key'))
+                ->where('id', $request->input('user_id'))
+                ->first();
+        } else {
+            $user = DB::table('users')->where('id', session('user_id'))->first();
+        }
+        if (! $user) {
+            return response()->json(['type' => 'error', 'message' => 'Login details were not found.'], 401);
+        }
+
+        $checkout = $this->payments->appCheckout($user, $request->input('amount'));
+
+        return response()->json($checkout['body'], $checkout['http']);
+    }
+
     public function status(Request $request)
     {
         $userId = (int) session('user_id');
@@ -57,6 +80,20 @@ class YoupiPaymentController extends Controller
         );
 
         return response()->json($result['body'], $result['http']);
+    }
+
+    public function appOrderStatus(Request $request, string $order_id = '')
+    {
+        $lookupId = trim((string) ($order_id !== '' ? $order_id : $request->input('order_id')));
+        if ($lookupId === '') {
+            return response()->json(['type' => 'error', 'message' => 'order id not found.']);
+        }
+        $status = $this->payments->appOrderStatus($lookupId);
+        if ($status === null) {
+            return response()->json(['type' => 'error', 'message' => 'record not found.']);
+        }
+
+        return response()->json($status);
     }
 
     /**

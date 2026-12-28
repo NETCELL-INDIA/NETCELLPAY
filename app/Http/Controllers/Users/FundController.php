@@ -26,13 +26,6 @@ class FundController extends Controller
             $company = DB::table('companies')->where('status', '1')->where('domain', $host)->first();
         }
 
-        $recent = DB::table('fund_requests')
-            ->where('user_id', Session::get('user_id'))
-            ->whereIn('upi', [1, 2])
-            ->orderByDesc('id')
-            ->limit(15)
-            ->get(['order_id', 'amount', 'status', 'upi', 'created_at', 'decision_remark']);
-
         $youpiRecent = collect();
         try {
             app(\App\Services\Youpi\YoupiPaymentService::class)->syncRecentForUser((int) Session::get('user_id'));
@@ -51,10 +44,6 @@ class FundController extends Controller
             $youpiRecent = collect();
         }
 
-        $upiId = \helpers::upiVpa((string) (is_object($company) ? ($company->payment_gateway_key ?? '') : ''));
-        $upiOn = YoupiClient::configured()
-            || ($company && (int) ($company->payment_gateway ?? 0) === 1 && $upiId !== '');
-
         $youpiAmounts = [
             ['credit' => 1000, 'payable' => 1000],
             ['credit' => 2000, 'payable' => 2000],
@@ -69,11 +58,7 @@ class FundController extends Controller
 
         return view('users.fund.add-money', [
             'company' => $company,
-            'recent' => $recent,
             'youpiRecent' => $youpiRecent,
-            'banks' => \helpers::depositBankDetails(),
-            'upiOn' => $upiOn,
-            'qrOn' => false,
             'youpiEnabled' => YoupiClient::configured(),
             'youpiAmounts' => $youpiAmounts,
         ]);

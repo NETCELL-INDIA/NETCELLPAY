@@ -21,8 +21,6 @@ use App\Http\Controllers\Users\ProfileController;
 use App\Http\Controllers\Users\ApiPricingController;
 use App\Http\Controllers\Users\SecurityController;
 use App\Http\Controllers\Users\ApiSettingsController;
-use App\Http\Controllers\Users\addMoneyController;
-use App\Http\Controllers\Users\allUpiMoneyController;
 use App\Http\Controllers\Users\YoupiPaymentController;
 use App\Http\Controllers\Users\BankController;
 use App\Http\Controllers\Users\CallBackController;
@@ -172,18 +170,11 @@ Route::get('/refunds', function () use ($websiteCompany) {
 });
 ////Website End
 ///All Callback Url Start
-Route::any('add-money/callback-status',[addMoneyController::class,'AddMoneyCallback']);
-Route::any('all-upi-add-money/callback-status',[allUpiMoneyController::class,'AddMoneyCallback']);
-
 Route::any('recharge-callback/{api_id}',[CallBackController::class,'rechargeCallback'])->name('rechargeCallback');
 
 Route::get('billing/document/{token}',[BillingController::class,'shared'])->middleware('throttle:30,1')->name('billingDocument');
-Route::get('pay/upi/{order_id}',[addMoneyController::class,'upiPayPage'])->middleware('throttle:30,1')->name('upiPayPage');
-Route::post('users/fund/add-money-status/{order_id}',[addMoneyController::class,'AddMoneyStatus'])->name('AddMoneyStatus');
-Route::get('users/fund/add-money-check-status/{order_id}',[addMoneyController::class,'AddMoneyCheckStatus'])->name('AddMoneyCheckStatus');
-/////
-Route::get('users/fund/qr-code-add-money-check-status/{order_id}',[allUpiMoneyController::class,'AddMoneyCheckStatus'])->name('allUpiAddMoneyCheckStatus');
-Route::post('users/fund/qr-code-add-money-status/{order_id}',[allUpiMoneyController::class,'AddMoneyStatus'])->name('allUpiAddMoneyStatus');
+Route::post('users/fund/add-money-status/{order_id}',[YoupiPaymentController::class,'appOrderStatus'])->name('AddMoneyStatus');
+Route::post('users/fund/qr-code-add-money-status/{order_id}',[YoupiPaymentController::class,'appOrderStatus'])->name('allUpiAddMoneyStatus');
 ///All Callback Url End
 //users Portal Routes 
 Route::get('users', function () {
@@ -306,9 +297,6 @@ Route::group(['middleware' => userCheck::class], function () {
     Route::post('users/fund/fund-report/list',[FundReportsController::class,'fetchAll'])->name('fundReportsList');
     Route::get('users/fund/fund-report/download',[FundReportsController::class,'download'])->name('fundReportsDownload');
     ///Add Money Online
-    Route::post('users/fund/add-money/submit',[addMoneyController::class,'addMoneyRequestSubmit'])->name('addMoneyRequestSubmit');
-
-    Route::post('users/fund/add-money-qr-code/submit',[allUpiMoneyController::class,'addMoneyRequestSubmit'])->name('allUpiAddMoneyRequestSubmit');
     Route::post('users/fund/youpi/pay',[YoupiPaymentController::class,'create'])->name('youpiPay');
     Route::post('users/fund/youpi/status',[YoupiPaymentController::class,'status'])->name('youpiStatus');
 

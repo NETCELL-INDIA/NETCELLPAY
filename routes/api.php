@@ -4,8 +4,6 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\ApiPartner\ApiController;
 use App\Http\Controllers\Users\RechargeController;
-use App\Http\Controllers\Users\addMoneyController;
-use App\Http\Controllers\Users\allUpiMoneyController;
 use App\Http\Controllers\Users\YoupiPaymentController;
 use App\Http\Middleware\ApiPartnerCheck;
 use App\Http\Middleware\AppUserCheck;
@@ -16,7 +14,6 @@ use App\Http\Controllers\Users\WrongRechargeController;
 use App\Http\Controllers\AppV1\ServicesController;
 use App\Http\Controllers\AppV1\ParentController;
 use App\Http\Controllers\AppV1\BillingController as AppBillingController;
-use Illuminate\Support\Facades\Redirect;
 
 /*
 |--------------------------------------------------------------------------
@@ -28,14 +25,6 @@ use Illuminate\Support\Facades\Redirect;
 | is assigned the "api" middleware group. Enjoy building your API!
 |
 */
-Route::any('/all-upi-add-money/redirect-status', function (Request $post) {
-    //return route('allUpiAddMoneyCheckStatus',$post->order_id);
-    return Redirect::to(route('allUpiAddMoneyCheckStatus',$post->order_id));
-})->name('ApiRedirectAllUpiGateway');
-
-Route::any('add-money/callback-status',[addMoneyController::class,'AddMoneyCallback'])->name('AddMoneyCallback');
-Route::any('all-upi-add-money/callback-status',[allUpiMoneyController::class,'AddMoneyCallback'])->name('AllUpiAddMoneyCallback');
-
 // NETCELL-PG signs this body. It is not a browser session and must not share the add-money callbacks.
 Route::post('/netcell-pg-webhook', [YoupiPaymentController::class, 'webhook'])
     ->withoutMiddleware('throttle:api')
@@ -115,8 +104,10 @@ Route::group(['middleware' => AppUserCheck::class], function () {
     Route::post('/v1/bill-params',[ServicesController::class,'billParams']);
     Route::post('/v1/bill-fetch',[ServicesController::class,'billFetch']);
     Route::post('/v1/bill-pay',[ServicesController::class,'billPay']);
-    Route::post('/v1/instant-add-money',[addMoneyController::class,'addMoneyRequestSubmit']);
-    Route::post('/v1/instant-add-money-qr-code',[allUpiMoneyController::class,'addMoneyRequestSubmit']);
+    Route::post('/v1/instant-add-money',[YoupiPaymentController::class,'appCheckoutApi']);
+    Route::post('/v1/instant-add-money-qr-code',[YoupiPaymentController::class,'appCheckoutApi']);
+    Route::post('/v1/add-money-status/{order_id}',[YoupiPaymentController::class,'appOrderStatus']);
+    Route::post('/v1/qr-code-add-money-status/{order_id}',[YoupiPaymentController::class,'appOrderStatus']);
     Route::post('/v1/youpi/payments',[YoupiPaymentController::class,'createApi']);
     Route::post('/v1/youpi/payments/status',[YoupiPaymentController::class,'statusApi']);
     Route::post('/v1/netcell-pg/payments',[YoupiPaymentController::class,'createApi']);

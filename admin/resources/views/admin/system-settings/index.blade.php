@@ -249,22 +249,9 @@
                         </div>
                     </div>
                 @elseif($page === 'payment-gateway')
-                    <div class="alert alert-primary">
-                        When UPI is ON, the retailer pays this UPI ID. The wallet is not credited when the UPI app opens or when a UTR is typed.
-                        After the amount is in your bank or UPI statement, open <strong>Fund → Pending Fund Requests</strong>, set Status to Approved, and submit.
-                        That credits the retailer only. The admin wallet is not debited. Reject does not credit the wallet.
-                    </div>
-                    <div class="ss-grid">
-                        <div class="ss-field">
-                            <label for="payment_gateway">UPI payment</label>
-                            <select id="payment_gateway" class="form-select" name="payment_gateway">
-                                <option value="1" {{ (int)(optional($company)->payment_gateway ?? 0) === 1 ? 'selected' : '' }}>ON</option>
-                                <option value="0" {{ (int)(optional($company)->payment_gateway ?? 0) !== 1 ? 'selected' : '' }}>OFF</option>
-                            </select>
-                        </div>
-                        @include('admin.system-settings._field', ['name' => 'payment_gateway_key', 'label' => 'UPI ID', 'icon' => 'ri-bank-card-line', 'value' => optional($company)->payment_gateway_key ?? ''])
-                        @include('admin.system-settings._field', ['name' => 'payment_gateway_min', 'label' => 'Minimum amount', 'icon' => 'ri-arrow-down-line', 'value' => optional($company)->payment_gateway_min ?? ''])
-                        @include('admin.system-settings._field', ['name' => 'payment_gateway_max', 'label' => 'Maximum amount', 'icon' => 'ri-arrow-up-line', 'value' => optional($company)->payment_gateway_max ?? ''])
+                    <div class="alert alert-primary mb-0">
+                        Add Money uses NETCELL-PG only. The retailer pays in NETCELL-PG checkout. The wallet is credited after NETCELL-PG confirms the payment.
+                        Company UPI ID, QR, and old add-money callbacks are not used.
                     </div>
                 @elseif($page === 'min-add-money')
                     <div class="ss-grid">
