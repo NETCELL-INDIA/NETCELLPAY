@@ -64,26 +64,35 @@ class DashboardController extends Controller
         try {
             DB::beginTransaction();
             $order_id = "FND" . rand(11111111111, 9999999999);
-            $user = DB::table('users')->where('id', $userId)->first();
-            $newBalance = (float) $user->wallet_balance + (float) $post->amount;
+            $user = DB::table('users')->where('id', $userId)->lockForUpdate()->first();
+            if (! $user) {
+                DB::rollBack();
+                return response()->json([
+                    'type' => 'error',
+                    'message' => 'User not found.',
+                ]);
+            }
+            $amount = round((float) $post->amount, 2);
+            $opening = (float) $user->wallet_balance;
+            DB::table('users')->where('id', $user->id)->increment('wallet_balance', $amount);
+            $newBalance = (float) DB::table('users')->where('id', $user->id)->value('wallet_balance');
             DB::table('reports')->insert([
                 'user_id' => $user->id,
                 'credit_user_id' => $user->id,
                 'debit_user_id' => 0,
-                'amount' => $post->amount,
-                'total_amount' => $post->amount,
+                'amount' => $amount,
+                'total_amount' => $amount,
                 'fund_type' => "Credit",
                 'transaction_type' => "Self Money",
                 'remark' => $post->remark,
                 'order_id' => $order_id,
                 'status' => "Success",
-                'opening_balance' => $user->wallet_balance,
+                'opening_balance' => $opening,
                 'closing_balance' => $newBalance,
                 'transaction_date' => Carbon::now() . ":" . rand(111, 999),
                 'created_at' => Carbon::now(),
                 'updated_at' => Carbon::now()
             ]);
-            DB::table('users')->where('id', $user->id)->update(['wallet_balance' => $newBalance]);
             DB::commit();
             AdminAudit::log('fund', 'admin_load_wallet', [
                 'ref_type' => 'user',

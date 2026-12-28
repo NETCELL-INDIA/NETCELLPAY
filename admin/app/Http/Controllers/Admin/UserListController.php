@@ -1182,16 +1182,29 @@ class UserListController extends Controller
             ]);
         }
         if($post->type == "Transfer"){
-            if ((float) $user->wallet_balance < (float) $post->amount){
-                return response()->json(array(
-                    'type' => 'error',
-                    'message' => 'Insufficient main balance. Available: ₹ ' . number_format((float) $user->wallet_balance, 2),
-                ));
-            }
             DB::beginTransaction();
 
             try {
-                $user = DB::table('users')->where('id', Session::get('user_id'))->first();
+                $payerId = (int) Session::get('user_id');
+                $receiverId = (int) $post->id;
+                $amount = round((float) $post->amount, 2);
+                $firstId = min($payerId, $receiverId);
+                $secondId = max($payerId, $receiverId);
+                DB::table('users')->where('id', $firstId)->lockForUpdate()->first();
+                if ($secondId !== $firstId) {
+                    DB::table('users')->where('id', $secondId)->lockForUpdate()->first();
+                }
+                $user = DB::table('users')->where('id', $payerId)->first();
+                $receiver = DB::table('users')->where('id', $receiverId)->first();
+                if (! $user || ! $receiver || round((float) $user->wallet_balance, 2) < $amount) {
+                    DB::rollBack();
+                    return response()->json(array(
+                        'type' => 'error',
+                        'message' => ! $receiver
+                            ? 'User not found.'
+                            : 'Insufficient main balance. Available: ₹ ' . number_format((float) ($user->wallet_balance ?? 0), 2),
+                    ));
+                }
                 $by = $user->outlet_name;
                 ///Report by first crediter by
                 $order_id = "FND".rand(111111111,999999999);
@@ -1199,20 +1212,27 @@ class UserListController extends Controller
                     'user_id' => $user->id,
                     'credit_user_id' => '0',
                     'debit_user_id' => $post->id,
-                    'amount' => $post->amount,
-                    'total_amount' => $post->amount,
+                    'amount' => $amount,
+                    'total_amount' => $amount,
                     'fund_type' => "Debit",
                     'transaction_type' => "Transfer Money",
                     'remark' => $post->remark,
                     'order_id' => $order_id,
                     'status' => "Success",
                     'opening_balance' => $user->wallet_balance,
-                    'closing_balance' => $user->wallet_balance - $post->amount,
+                    'closing_balance' => round((float) $user->wallet_balance - $amount, 2),
                     'transaction_date' => Carbon::now().":".rand(111,999),
                     'created_at' => Carbon::now(),
                     'updated_at' => Carbon::now()
                 ]);
-                DB::table('users')->where('id', $user->id)->update(['wallet_balance' => $user->wallet_balance - $post->amount]);
+                $debited = DB::table('users')->where('id', $user->id)->where('wallet_balance', '>=', $amount)->decrement('wallet_balance', $amount);
+                if (! $debited) {
+                    DB::rollBack();
+                    return response()->json(array(
+                        'type' => 'error',
+                        'message' => 'Insufficient main balance. Available: ₹ ' . number_format((float) $user->wallet_balance, 2),
+                    ));
+                }
                 
                 ///Report by first reciver by
                 $user = DB::table('users')->where('id', $post->id)->first();     
@@ -1220,15 +1240,15 @@ class UserListController extends Controller
                     'user_id' => $user->id,
                     'credit_user_id' => Session::get('user_id'),
                     'debit_user_id' => 0,
-                    'amount' => $post->amount,
-                    'total_amount' => $post->amount,
+                    'amount' => $amount,
+                    'total_amount' => $amount,
                     'fund_type' => "Credit",
                     'transaction_type' => "Receive Money",
                     'remark' => $post->remark,
                     'order_id' => $order_id,
                     'status' => "Success",
                     'opening_balance' => $user->wallet_balance,
-                    'closing_balance' => $user->wallet_balance + $post->amount,
+                    'closing_balance' => round((float) $user->wallet_balance + $amount, 2),
                     'transaction_date' => Carbon::now().":".rand(111,999),
                     'created_at' => Carbon::now(),
                     'updated_at' => Carbon::now()
@@ -1236,7 +1256,7 @@ class UserListController extends Controller
 
                 $user_data = DB::table('users')->where('id', $user->id)->first(['id','first_name','mobile_number']);
                 $BY = DB::table('users')->where('id', Session::get('user_id'))->first(['id','first_name','mobile_number']);
-                $user = DB::table('users')->where('id', $user->id)->update(['wallet_balance' => $user->wallet_balance + $post->amount]);
+                DB::table('users')->where('id', $user->id)->increment('wallet_balance', $amount);
                 $CURRENT_BALANCE = DB::table('users')->where('id', $user_data->id)->first();
 
                 //////Send Sms By Cron Job Start
@@ -1287,16 +1307,29 @@ class UserListController extends Controller
                     'message' => 'User not found.',
                 ]);
             }
-            if ((float) $targetUser->wallet_balance < (float) $post->amount) {
-                return response()->json([
-                    'type' => 'error',
-                    'message' => 'User has insufficient wallet balance. Available: ₹ ' . number_format((float) $targetUser->wallet_balance, 2),
-                ]);
-            }
             ///Fund Debit User Reports
             DB::beginTransaction();
             try {
-                $user = $targetUser;
+                $adminId = (int) Session::get('user_id');
+                $targetId = (int) $post->id;
+                $amount = round((float) $post->amount, 2);
+                $firstId = min($adminId, $targetId);
+                $secondId = max($adminId, $targetId);
+                DB::table('users')->where('id', $firstId)->lockForUpdate()->first();
+                if ($secondId !== $firstId) {
+                    DB::table('users')->where('id', $secondId)->lockForUpdate()->first();
+                }
+                $user = DB::table('users')->where('id', $targetId)->first();
+                $admin = DB::table('users')->where('id', $adminId)->first();
+                if (! $user || ! $admin || round((float) $user->wallet_balance, 2) < $amount) {
+                    DB::rollBack();
+                    return response()->json([
+                        'type' => 'error',
+                        'message' => ! $user
+                            ? 'User not found.'
+                            : 'User has insufficient wallet balance. Available: ₹ ' . number_format((float) ($user->wallet_balance ?? 0), 2),
+                    ]);
+                }
                 $by = $user->outlet_name;
                 ///Report by first debiter by
                 $order_id = "FND".rand(111111111,999999999);
@@ -1304,22 +1337,29 @@ class UserListController extends Controller
                     'user_id' => $user->id,
                     'credit_user_id' => '0',
                     'debit_user_id' => Session::get('user_id'),
-                    'amount' => $post->amount,
-                    'total_amount' => $post->amount,
+                    'amount' => $amount,
+                    'total_amount' => $amount,
                     'fund_type' => "Debit",
                     'transaction_type' => "Reverse Money",
                     'remark' => $post->remark,
                     'order_id' => $order_id,
                     'status' => "Success",
                     'opening_balance' => $user->wallet_balance,
-                    'closing_balance' => $user->wallet_balance - $post->amount,
+                    'closing_balance' => round((float) $user->wallet_balance - $amount, 2),
                     'transaction_date' => Carbon::now().":".rand(111,999),
                     'created_at' => Carbon::now(),
                     'updated_at' => Carbon::now()
                 ]);
                 $user_data = DB::table('users')->where('id', $user->id)->first(['id','first_name','mobile_number']);
                 $BY = DB::table('users')->where('id', Session::get('user_id'))->first(['id','first_name','mobile_number']);
-                $user = DB::table('users')->where('id', $user->id)->update(['wallet_balance' => $user->wallet_balance - $post->amount]);
+                $debited = DB::table('users')->where('id', $user->id)->where('wallet_balance', '>=', $amount)->decrement('wallet_balance', $amount);
+                if (! $debited) {
+                    DB::rollBack();
+                    return response()->json([
+                        'type' => 'error',
+                        'message' => 'User has insufficient wallet balance. Available: ₹ ' . number_format((float) $user->wallet_balance, 2),
+                    ]);
+                }
                 $CURRENT_BALANCE = DB::table('users')->where('id', $user_data->id)->first();
                 //////Send Sms By Cron Job Start
                 try {
@@ -1347,21 +1387,21 @@ class UserListController extends Controller
                     'user_id' => $user->id,
                     'credit_user_id' => $post->id,
                     'debit_user_id' => '0',
-                    'amount' => $post->amount,
-                    'total_amount' => $post->amount,
+                    'amount' => $amount,
+                    'total_amount' => $amount,
                     'fund_type' => "Credit",
                     'transaction_type' => "Money Reverse",
                     'remark' => $post->remark,
                     'order_id' => $order_id,
                     'status' => "Success",
                     'opening_balance' => $user->wallet_balance,
-                    'closing_balance' => $user->wallet_balance + $post->amount,
+                    'closing_balance' => round((float) $user->wallet_balance + $amount, 2),
                     'transaction_date' => Carbon::now().":".rand(111,999),
                     'created_at' => Carbon::now(),
                     'updated_at' => Carbon::now()
 
                 ]);
-                $user = DB::table('users')->where('id', $user->id)->update(['wallet_balance' => $user->wallet_balance + $post->amount]);
+                DB::table('users')->where('id', $user->id)->increment('wallet_balance', $amount);
                 DB::commit();
                 AdminAudit::log('fund', 'fund_reverse', [
                     'ref_type' => 'user',

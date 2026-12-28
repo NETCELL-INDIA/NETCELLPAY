@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use Carbon\Carbon;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
@@ -199,7 +200,7 @@ class PendingRechargeStatusService
                 ]);
                 DB::commit();
 
-                return ['ok' => true, 'id' => $id, 'status' => 'Pending', 'message' => 'Primary failure is hidden until the backup API finishes'];
+                return self::sendUnusedBackup($id);
             }
 
             $opId = \Helper::sanitizeOperatorId(\Helper::apiArrayGet($data, $api->operator_id_value ?? '') ?? '');
@@ -450,6 +451,235 @@ class PendingRechargeStatusService
             DB::table('reports')->where('id', $id)->update($payload);
         } catch (\Throwable $e) {
         }
+    }
+
+    private static function sendUnusedBackup(int $id): array
+    {
+        $pending = ['Pending', 'Under Process', 'Under Proces', 'Processing'];
+        $report = DB::table('reports')->where('id', $id)->first();
+        if (! $report || ! in_array((string) $report->status, $pending, true)) {
+            return ['ok' => false, 'id' => $id, 'message' => 'Status changed before the backup API was sent'];
+        }
+        if (! self::backupStillOpen($report)) {
+            return ['ok' => true, 'id' => $id, 'status' => 'Pending', 'message' => 'Backup API is no longer waiting'];
+        }
+
+        $created = strtotime((string) ($report->created_at ?? '')) ?: 0;
+        if ($created > 0 && (time() - $created) < 90) {
+            return ['ok' => true, 'id' => $id, 'status' => 'Pending', 'message' => 'Primary API failed. Backup will be sent after the first recharge finishes.'];
+        }
+
+        $currentApi = DB::table('apis')->where('id', (int) $report->api_id)->first();
+        if ($currentApi && \Helper::isMroboticsApi($currentApi, (string) ($currentApi->api_url ?? ''))) {
+            return ['ok' => true, 'id' => $id, 'status' => 'Pending', 'message' => 'MRobotics failed. Backup was not sent automatically.'];
+        }
+
+        $lock = null;
+        try {
+            $lock = Cache::lock('recharge-backup-'.$id, 120);
+            if (! $lock->get()) {
+                return ['ok' => true, 'id' => $id, 'status' => 'Pending', 'message' => 'Backup API send is already running'];
+            }
+        } catch (\Throwable $e) {
+            $lock = null;
+        }
+
+        try {
+            $report = DB::table('reports')->where('id', $id)->first();
+            if (! $report || ! in_array((string) $report->status, $pending, true) || ! self::backupStillOpen($report)) {
+                return ['ok' => false, 'id' => $id, 'message' => 'Status changed before the backup API was sent'];
+            }
+
+            foreach (self::unusedBackupApiIds($report) as $apiId) {
+                $api = DB::table('apis')->where('id', $apiId)->first();
+                if (! $api || (string) ($api->status ?? '') !== '1') {
+                    continue;
+                }
+                if (self::backupAlreadyCalled((string) $report->order_id, $api)) {
+                    DB::table('reports')->where('id', $id)->whereIn('status', $pending)->update([
+                        'api_id' => $apiId,
+                        'status' => 'Pending',
+                        'remark' => 'Backup API was already called. Status check will follow that API.',
+                        'updated_at' => Carbon::now(),
+                    ]);
+
+                    return ['ok' => true, 'id' => $id, 'status' => 'Pending', 'message' => 'Backup API was already called. Order left pending.'];
+                }
+
+                $sent = self::callBackupApi($report, $api);
+                if (($sent['status'] ?? '') === 'Success') {
+                    return $sent;
+                }
+                if (($sent['status'] ?? '') === 'Pending') {
+                    return $sent;
+                }
+                $report = DB::table('reports')->where('id', $id)->first() ?: $report;
+            }
+
+            return self::failAfterBackup($id);
+        } finally {
+            if ($lock) {
+                try {
+                    $lock->release();
+                } catch (\Throwable $e) {
+                }
+            }
+        }
+    }
+
+    private static function unusedBackupApiIds(object $report): array
+    {
+        $provider = DB::table('providers')->where('id', (int) ($report->provider_id ?? 0))->first();
+        if (! $provider) {
+            return [];
+        }
+        $chain = array_values(array_unique(array_filter([
+            (int) ($provider->api_id ?? 0),
+            (int) ($provider->backup_api_id ?? 0),
+            (int) ($provider->backup_api2_id ?? 0),
+            (int) ($provider->backup_api3_id ?? 0),
+        ], fn ($apiId) => $apiId > 0)));
+        $current = (int) ($report->api_id ?? 0);
+        $pos = array_search($current, $chain, true);
+        if ($pos === false) {
+            return $chain;
+        }
+
+        return array_slice($chain, $pos + 1);
+    }
+
+    private static function backupAlreadyCalled(string $orderId, object $api): bool
+    {
+        if ($orderId === '' || ! Schema::hasTable('apilogs')) {
+            return false;
+        }
+        $parts = parse_url((string) ($api->api_url ?? ''));
+        $host = strtolower((string) ($parts['host'] ?? ''));
+        $path = (string) ($parts['path'] ?? '');
+        if ($host === '') {
+            return false;
+        }
+        $query = DB::table('apilogs')
+            ->where('txnid', $orderId)
+            ->whereIn('modal', ['Recharge', 'RESEND', 'REHIT', 'Bill Pay', 'Bill Payment'])
+            ->where('url', 'like', '%'.$host.'%');
+        if ($path !== '' && $path !== '/') {
+            $query->where('url', 'like', '%'.$path.'%');
+        }
+
+        return $query->exists();
+    }
+
+    private static function callBackupApi(object $report, object $api): array
+    {
+        $pending = ['Pending', 'Under Process', 'Under Proces', 'Processing'];
+        $providerCode = '';
+        $stateCode = '';
+        try {
+            $providerCode = (string) \Helper::ApiProviderCode((int) $api->id, (int) $report->provider_id);
+            $stateCode = (string) \Helper::ApiStateCode((int) $api->id, (int) ($report->state_id ?? 0));
+        } catch (\Throwable $e) {
+        }
+        $template = trim((string) ($api->api_url ?? ''));
+        $url = \Helper::applyApiUrlPlaceholders($template, $api, $report, $providerCode, $stateCode);
+        if ($template === '' || preg_match('/\{[A-Z0-9_]+\}/', $url) || str_contains(strtolower($url), 'apipartner')) {
+            return ['ok' => true, 'id' => (int) $report->id, 'status' => 'Failed', 'message' => 'Backup API URL is not ready'];
+        }
+
+        $method = strtoupper(trim((string) ($api->api_method ?: 'GET')));
+        $result = \Helper::curl($url, $method, '', [], 'yes', 'Recharge', (string) $report->order_id);
+        $body = (string) ($result['response'] ?? '');
+        $data = $body !== '' ? \Helper::supplierPayload($body) : [];
+        $mapped = 'Pending';
+        if ($data !== []) {
+            $actual = \Helper::apiArrayGet($data, $api->status_value ?? '');
+            $decision = \Helper::realChargeStatusDecision($api, $report, $data, $actual);
+            $mapped = $decision ?? \Helper::mapApiLiveStatus($api, $actual, $data) ?? 'Pending';
+            if (\Helper::isRealChargeApi($api, $url)) {
+                $forced = \Helper::mapRealChargeStatus($actual);
+                if ($forced !== null) {
+                    $mapped = $forced;
+                }
+            }
+            if (self::payloadSaysSuccess($data, $api)) {
+                $mapped = 'Success';
+            }
+        } elseif ($body === '' || ! empty($result['error']) || (int) ($result['code'] ?? 0) >= 500) {
+            $mapped = 'Failed';
+        }
+        if (! in_array($mapped, ['Success', 'Failed', 'Pending'], true)) {
+            $mapped = 'Pending';
+        }
+
+        $update = [
+            'api_id' => (int) $api->id,
+            'status' => $mapped === 'Failed' ? 'Pending' : $mapped,
+            'remark' => 'Backup API '.($api->api_name ?? $api->id).' returned '.$mapped,
+            'updated_at' => Carbon::now(),
+            'status_checked_at' => Carbon::now(),
+        ];
+        DB::table('reports')->where('id', $report->id)->whereIn('status', $pending)->update($update);
+
+        if ($mapped === 'Success') {
+            try {
+                $hasCommission = DB::table('reports')
+                    ->where('parent__Id', $report->id)
+                    ->where('transaction_type', 'Commission')
+                    ->exists();
+                if (! $hasCommission) {
+                    \Helper::SetCommission($report->id);
+                }
+                \Helper::sendApiPartnerRechargeCallback((int) $report->id);
+            } catch (\Throwable $e) {
+            }
+        }
+
+        return [
+            'ok' => true,
+            'id' => (int) $report->id,
+            'status' => $mapped === 'Failed' ? 'Failed' : $mapped,
+            'message' => $mapped === 'Success'
+                ? 'Primary API failed. Backup API marked Success.'
+                : ($mapped === 'Pending'
+                    ? 'Primary API failed. Backup API is Pending.'
+                    : 'Backup API failed'),
+        ];
+    }
+
+    private static function failAfterBackup(int $id): array
+    {
+        $pending = ['Pending', 'Under Process', 'Under Proces', 'Processing'];
+        try {
+            DB::beginTransaction();
+            $report = DB::table('reports')->where('id', $id)->lockForUpdate()->first();
+            if (! $report || ! in_array((string) $report->status, $pending, true)) {
+                DB::commit();
+
+                return ['ok' => false, 'id' => $id, 'message' => 'Status changed before the backup failure was saved'];
+            }
+            DB::table('reports')->where('id', $id)->whereIn('status', $pending)->update([
+                'status' => 'Failed',
+                'remark' => 'Status check: Failed after backup API',
+                'updated_at' => Carbon::now(),
+                'status_checked_at' => Carbon::now(),
+            ]);
+            self::refundReport($id, 'Status check refund');
+            DB::commit();
+        } catch (\Throwable $e) {
+            try {
+                DB::rollBack();
+            } catch (\Throwable $x) {
+            }
+
+            return ['ok' => false, 'id' => $id, 'message' => 'Could not save backup failure. Wallet was not changed.'];
+        }
+
+        try {
+            \Helper::sendApiPartnerRechargeCallback($id);
+        } catch (\Throwable $e) {
+        }
+
+        return ['ok' => true, 'id' => $id, 'status' => 'Failed', 'message' => 'Primary and backup API failed. Wallet refunded.'];
     }
 
     private static function backupStillOpen(object $report): bool

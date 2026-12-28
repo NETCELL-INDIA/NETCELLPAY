@@ -272,6 +272,7 @@ class CallBackController extends Controller
     private function callbackOrderRef(array $data): string
     {
         foreach ([
+            'client_ref', 'ClientRef', 'CLIENT_REF', 'clientRef',
             'order_id', 'OrderId', 'ORDER_ID', 'orderId',
             'refId', 'RefId', 'REFID', 'ref_id', 'reference', 'Reference',
             'request_order_id', 'requestOrderId', 'RequestOrderId',

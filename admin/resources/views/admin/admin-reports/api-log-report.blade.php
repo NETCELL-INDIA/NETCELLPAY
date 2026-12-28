@@ -60,8 +60,8 @@
                         </div>
                         <div class="col-lg-3">
                             <div>
-                                <label class="form-label mb-0" for="order_id">Order Id</label>
-                                <input type="text" class="form-control" placeholder="Enter Order Id" name="order_id" value="" id="order_id" autocomplete="off">
+                                <label class="form-label mb-0" for="order_id">Order Id / URL</label>
+                                <input type="text" class="form-control" placeholder="Order Id, tezindia, or URL" name="order_id" value="" id="order_id" autocomplete="off">
                             </div>
                         </div>
                         <div class="col-lg-3">
@@ -137,14 +137,14 @@
         fetchAllSearch(page,limit);
     });
 
+    var apiLogTableSearch = '';
+    var apiLogSearchTimer = null;
     $(document).on('keyup','#searchValueTable',function(){
-        var value = $( this ).val();
-        if (this.value.length < 1) {
-            $("#pagination_table tr").css("display", "");
-        } else {
-            $("#pagination_table tbody tr:not(:contains('"+this.value+"'))").css("display", "none");
-            $("#pagination_table tbody tr:contains('"+this.value+"')").css("display", "");
-        }
+        apiLogTableSearch = $(this).val();
+        clearTimeout(apiLogSearchTimer);
+        apiLogSearchTimer = setTimeout(function(){
+            fetchAllSearch(1, $('#page_limit').val() || 10);
+        }, 400);
     });
 
     function capitalizeFirstLetter(string){
@@ -201,6 +201,9 @@
         var from_date = $("#from_date").val();
         var to_date = $("#to_date").val();
         var order_id = $("#order_id").val();
+        if ($('#searchValueTable').length) {
+            apiLogTableSearch = $('#searchValueTable').val();
+        }
         
         $("#search_btn").text('Please wait...');
         $('#search_btn').prop('disabled', true);
@@ -210,6 +213,7 @@
             method: 'post',
             data: {
                 order_id,
+                search: apiLogTableSearch,
                 from_date : from_date,
                 to_date : to_date,
                 _token: '{{csrf_token()}}',
@@ -220,6 +224,9 @@
                 $("#search_btn").text('Search Records');
                 $('#search_btn').prop('disabled', false);
                 $("#list_result").html(res);
+                if (apiLogTableSearch) {
+                    $('#searchValueTable').val(apiLogTableSearch).focus();
+                }
             },
             error: function () {
                 $("#search_btn").text('Search Records');

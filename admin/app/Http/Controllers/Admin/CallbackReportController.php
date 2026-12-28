@@ -65,12 +65,15 @@ class CallbackReportController extends Controller
         if ($request->filled('search')) {
             $term = trim((string) $request->search);
             $q->where(function ($w) use ($term) {
-                $w->where('l.txnid', 'like', "%{$term}%")
-                    ->orWhere('r.order_id', 'like', "%{$term}%")
-                    ->orWhere('r.number', 'like', "%{$term}%")
-                    ->orWhere('r.request_order_id', 'like', "%{$term}%")
-                    ->orWhere('u.mobile_number', 'like', "%{$term}%")
-                    ->orWhere('u.outlet_name', 'like', "%{$term}%");
+                $like = '%'.addcslashes($term, '%_\\').'%';
+                $w->where('l.txnid', 'like', $like)
+                    ->orWhere('r.order_id', 'like', $like)
+                    ->orWhere('r.number', 'like', $like)
+                    ->orWhere('r.request_order_id', 'like', $like)
+                    ->orWhere('u.mobile_number', 'like', $like)
+                    ->orWhere('u.outlet_name', 'like', $like)
+                    ->orWhere('l.url', 'like', $like)
+                    ->orWhere('l.request', 'like', $like);
                 if (ctype_digit($term)) {
                     $w->orWhere('r.id', (int) $term)
                         ->orWhere('l.id', (int) $term);
@@ -634,6 +637,9 @@ class CallbackReportController extends Controller
         $refs = [];
         foreach ([
             $txnid,
+            $payload['client_ref'] ?? '',
+            $payload['ClientRef'] ?? '',
+            $payload['CLIENT_REF'] ?? '',
             $payload['refId'] ?? '',
             $payload['RefId'] ?? '',
             $payload['ref_id'] ?? '',

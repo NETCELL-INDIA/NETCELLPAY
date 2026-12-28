@@ -798,12 +798,27 @@ class AdminReportsController extends Controller
         }
         
         $start= ($page-1) * $limit;
-        $total_row = DB::table($table)
-            ->whereBetween('created_at', [$from_date,$to_date])
-            ->where('txnid', 'like', '%' . $post->order_id . '%')
-            ->orderBy('id', 'DESC')
-            ->get();
-        $total_row_count = $total_row->count();
+        $orderTerm = trim((string) $post->order_id);
+        $searchTerm = trim((string) $post->input('search', ''));
+        $logQuery = function () use ($table, $from_date, $to_date, $orderTerm, $searchTerm) {
+            $query = DB::table($table)->whereBetween('created_at', [$from_date, $to_date]);
+            foreach ([$orderTerm, $searchTerm] as $term) {
+                if ($term === '') {
+                    continue;
+                }
+                $like = '%'.addcslashes($term, '%_\\').'%';
+                $query->where(function ($w) use ($like) {
+                    $w->where('txnid', 'like', $like)
+                        ->orWhere('url', 'like', $like)
+                        ->orWhere('request', 'like', $like)
+                        ->orWhere('response', 'like', $like)
+                        ->orWhere('modal', 'like', $like);
+                });
+            }
+
+            return $query;
+        };
+        $total_row_count = $logQuery()->count();
         $total_pages = ceil($total_row_count / $limit);
         $page_link = '';
         for ($i1=1; $i1<=$total_pages; $i1++) {
@@ -818,9 +833,7 @@ class AdminReportsController extends Controller
         };
         //$transaction_type = "'Transfer Money'";
         
-        $list = DB::table($table)
-            ->whereBetween('created_at', [$from_date,$to_date])
-            ->where('txnid', 'like', '%' . $post->order_id . '%')
+        $list = $logQuery()
             ->orderBy('id', 'DESC')
             ->offset($start)
             ->limit($limit)
@@ -844,7 +857,7 @@ class AdminReportsController extends Controller
                     </div>
                     
                     <div class="col-sm-2">
-                        <input type="text" class="form-control" id="searchValueTable" placeholder="Enter Search Value">
+                        <input type="text" class="form-control" id="searchValueTable" placeholder="Search all logs" value="'.e($searchTerm).'">
                     </div>
                 </div><br>';
             $output .= '<table class="table table-bordered align-middle api-log-table" id="pagination_table"><thead>

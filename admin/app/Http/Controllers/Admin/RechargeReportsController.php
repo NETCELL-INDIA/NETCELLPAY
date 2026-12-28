@@ -1543,8 +1543,13 @@ class RechargeReportsController extends Controller
                 } catch (\Throwable $e) {
                     DB::rollBack();
 
+                    $message = 'Unable to refund this complaint. Please try again.';
+                    if ($e instanceof \RuntimeException && str_starts_with($e->getMessage(), 'Wallet')) {
+                        $message = $e->getMessage();
+                    }
+
                     return response()->json([
-                        'message' => 'Unable to refund this complaint. Please try again.',
+                        'message' => $message,
                         'type' => 'error',
                     ]);
                 }
@@ -1881,8 +1886,13 @@ class RechargeReportsController extends Controller
             } catch (\Throwable $x) {
             }
 
+            $message = 'Unable to update status. Please try again.';
+            if ($e instanceof \RuntimeException && str_starts_with($e->getMessage(), 'Wallet')) {
+                $message = $e->getMessage();
+            }
+
             return response()->json([
-                'message' => 'Unable to update status. Please try again.',
+                'message' => $message,
                 'type' => 'error',
             ]);
         }
@@ -2085,13 +2095,22 @@ class RechargeReportsController extends Controller
 
     private function debitRefundBack($report): void
     {
-        $user = DB::table('users')->where('id', $report->user_id)->first();
+        $user = DB::table('users')->where('id', $report->user_id)->lockForUpdate()->first();
         if (!$user) {
+            throw new \RuntimeException('Wallet user was not found. Status was not changed.');
+        }
+        $amount = round((float) $report->amount, 2);
+        $opening = (float) $user->wallet_balance;
+        if ($amount <= 0) {
             return;
         }
-        $amount = (float) $report->amount;
-        $opening = (float) $user->wallet_balance;
-        DB::table('users')->where('id', $user->id)->decrement('wallet_balance', $amount);
+        if (round($opening, 2) < $amount) {
+            throw new \RuntimeException('Wallet balance is too low to take back the refund. Status was not changed.');
+        }
+        $debited = DB::table('users')->where('id', $user->id)->where('wallet_balance', '>=', $amount)->decrement('wallet_balance', $amount);
+        if (! $debited) {
+            throw new \RuntimeException('Wallet balance is too low to take back the refund. Status was not changed.');
+        }
         $user = DB::table('users')->where('id', $user->id)->first();
         DB::table('reports')->insert([
             'user_id' => $user->id,
@@ -2142,7 +2161,14 @@ class RechargeReportsController extends Controller
             }
             $user = DB::table('users')->where('id', $report->user_id)->lockForUpdate()->first();
             if (! $user) {
+                throw new \RuntimeException('Wallet user was not found. Status was not changed.');
+            }
+            $commissionAmount = round((float) $report->commission, 2);
+            if ($commissionAmount <= 0) {
                 continue;
+            }
+            if (round((float) $user->wallet_balance, 2) < $commissionAmount) {
+                throw new \RuntimeException('Wallet balance is too low to reverse commission. Status was not changed.');
             }
             $data['user_id'] = $report->user_id;
 
@@ -2184,7 +2210,10 @@ class RechargeReportsController extends Controller
 
              $data['updated_at'] = Carbon::now();
 
-             DB::table('users')->where('id', $user->id)->decrement('wallet_balance', $report->commission);
+             $reversed = DB::table('users')->where('id', $user->id)->where('wallet_balance', '>=', $commissionAmount)->decrement('wallet_balance', $commissionAmount);
+             if (! $reversed) {
+                 throw new \RuntimeException('Wallet balance is too low to reverse commission. Status was not changed.');
+             }
 
              $user = DB::table('users')->where('id', $user->id)->first();
 

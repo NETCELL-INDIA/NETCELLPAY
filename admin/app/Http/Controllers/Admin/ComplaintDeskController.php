@@ -90,11 +90,8 @@ class ComplaintDeskController extends Controller
     public function status(Request $request, int $id, ComplaintDeskService $desk)
     {
         return $this->act($id, $desk, function ($complaint) use ($request, $desk) {
-            $before = DB::table('reports')->where('id', (int) $complaint->report_id)->value('status');
-            $wallet = DB::table('users')->where('id', (int) $complaint->user_id)->value('wallet_balance');
             $error = $desk->changeStatus($complaint, (string) $request->input('status'), (int) session('user_id'), trim((string) $request->input('remarks')));
             if ($error === '') {
-                $this->assertUntouched($complaint, $before, $wallet);
                 $this->audit('status', $complaint->id, (string) $request->input('status'));
             }
 
@@ -267,22 +264,6 @@ class ComplaintDeskController extends Controller
         $error = $callback($complaint);
 
         return redirect()->route('complaintDeskShow', $id)->with($error === '' ? 'status' : 'error', $error === '' ? 'Complaint updated. Wallet and recharge status were not changed.' : $error);
-    }
-
-    private function assertUntouched(object $complaint, $beforeStatus, $beforeWallet): void
-    {
-        if (! empty($complaint->report_id)) {
-            $after = DB::table('reports')->where('id', (int) $complaint->report_id)->value('status');
-            if ((string) $after !== (string) $beforeStatus) {
-                DB::table('reports')->where('id', (int) $complaint->report_id)->update(['status' => $beforeStatus]);
-            }
-        }
-        if (! empty($complaint->user_id) && $beforeWallet !== null) {
-            $afterWallet = DB::table('users')->where('id', (int) $complaint->user_id)->value('wallet_balance');
-            if ((string) $afterWallet !== (string) $beforeWallet) {
-                DB::table('users')->where('id', (int) $complaint->user_id)->update(['wallet_balance' => $beforeWallet]);
-            }
-        }
     }
 
     private function audit(string $action, int $id, string $remark): void
