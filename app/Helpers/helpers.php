@@ -849,7 +849,82 @@ class helpers
     {
         $hay = strtolower(trim((string) ($api->api_name ?? '').' '.(string) ($api->api_url ?? '').' '.$url));
 
-        return str_contains($hay, 'mrobotics');
+        return str_contains($hay, 'mrobotics') || str_contains($hay, 'rerobotics');
+    }
+
+    public static function mroboticsApiToken(object $api): string
+    {
+        $token = trim((string) ($api->api_key ?? ''));
+        if ($token === '') {
+            $token = trim((string) ($api->api_password ?? ''));
+        }
+
+        return $token;
+    }
+
+    /**
+     * MRobotics recharge: POST /api/recharge with form fields, or GET /api/recharge_get.
+     *
+     * @return array{url: string, method: string, parameters: string, header: list<string>}|null
+     */
+    public static function mroboticsRechargeCall(object $api, string $url, $report, $providerCode, string $method): ?array
+    {
+        if (! self::isMroboticsApi($api, $url)) {
+            return null;
+        }
+
+        $parts = parse_url($url);
+        $path = strtolower((string) ($parts['path'] ?? ''));
+        if ($path !== '' && ! str_contains($path, 'recharge')) {
+            return null;
+        }
+
+        $token = self::mroboticsApiToken($api);
+        if ($token === '' || str_contains($token, '{')) {
+            return null;
+        }
+
+        $fields = [
+            'api_token' => $token,
+            'mobile_no' => (string) ($report->number ?? ''),
+            'amount' => (string) ($report->total_amount ?? $report->amount ?? ''),
+            'company_id' => (string) $providerCode,
+            'order_id' => (string) ($report->order_id ?? ''),
+            'is_stv' => 'false',
+        ];
+
+        $scheme = (string) ($parts['scheme'] ?? 'https');
+        $host = (string) ($parts['host'] ?? '');
+        if ($host === '') {
+            return null;
+        }
+        $port = isset($parts['port']) ? ':'.$parts['port'] : '';
+        $pathPart = (string) ($parts['path'] ?? '/api/recharge');
+        if ($pathPart === '' || $pathPart === '/') {
+            $pathPart = '/api/recharge';
+        }
+
+        $useGet = str_contains($path, 'recharge_get') || strtoupper($method) === 'GET';
+        if ($useGet) {
+            if (! str_contains($path, 'recharge_get')) {
+                $pathPart = preg_replace('#/recharge/?$#', '/recharge_get', $pathPart) ?: $pathPart;
+            }
+            $qs = http_build_query($fields, '', '&', PHP_QUERY_RFC3986);
+
+            return [
+                'url' => $scheme.'://'.$host.$port.$pathPart.'?'.$qs,
+                'method' => 'GET',
+                'parameters' => '',
+                'header' => [],
+            ];
+        }
+
+        return [
+            'url' => $scheme.'://'.$host.$port.$pathPart,
+            'method' => 'POST',
+            'parameters' => http_build_query($fields, '', '&', PHP_QUERY_RFC3986),
+            'header' => ['Content-Type: application/x-www-form-urlencoded'],
+        ];
     }
 
     public static function isMroboticsPayload(array $data): bool
@@ -983,7 +1058,10 @@ class helpers
             return DB::table('apilogs')
                 ->where('txnid', $orderId)
                 ->where('modal', '!=', 'MROBOTICS_SESSION')
-                ->where('url', 'like', '%mrobotics%')
+                ->where(function ($q) {
+                    $q->where('url', 'like', '%mrobotics%')
+                        ->orWhere('url', 'like', '%rerobotics%');
+                })
                 ->exists();
         } catch (\Throwable $e) {
             return false;

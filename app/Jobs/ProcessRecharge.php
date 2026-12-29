@@ -185,6 +185,13 @@ class ProcessRecharge implements ShouldQueue
                 $method = strtoupper(trim($api_details->api_method ?: 'GET'));
                 $header = [];
                 $parameters = '';
+                $mroboticsCall = \helpers::mroboticsRechargeCall($api_details, $url, $report, $provider_code, $method);
+                if ($mroboticsCall) {
+                    $url = $mroboticsCall['url'];
+                    $method = $mroboticsCall['method'];
+                    $parameters = $mroboticsCall['parameters'];
+                    $header = $mroboticsCall['header'];
+                }
 
                 $logFlag = 'yes';
                 $isMrobotics = \helpers::isMroboticsApi($api_details, $url);

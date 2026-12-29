@@ -1290,7 +1290,7 @@ class Helper {
     {
         $hay = strtolower(trim((string) ($api->api_name ?? '').' '.(string) ($api->api_url ?? '').' '.$url));
 
-        return str_contains($hay, 'mrobotics');
+        return str_contains($hay, 'mrobotics') || str_contains($hay, 'rerobotics');
     }
 
     public static function isMroboticsPayload(array $data): bool
