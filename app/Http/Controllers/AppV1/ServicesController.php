@@ -45,15 +45,18 @@ class ServicesController extends Controller
 
         // Hide soft-deleted rows such as old Airtel id 5. Keep status 0 so OFF operators still show.
         // NULL deleted_at stays visible, same as home mobile_provider / dth_provider.
-        $providers = \helpers::providersForApp((int) $post->service_id)
-            ->values()
-            ->map(function ($row) {
+        $providerRows = \helpers::providersForApp((int) $post->service_id)->values();
+        $specialCommissions = \App\Services\SpecialCommissionService::forRequest($post, $providerRows);
+
+        $providers = $providerRows
+            ->map(function ($row) use ($specialCommissions) {
                 return (object) [
                     'id' => $row->id,
                     'provider_name' => $row->provider_name,
                     'provider_logo' => $row->provider_logo ?? null,
                     'service_id' => $row->service_id,
                     'plan_sheet_image_url' => $row->plan_sheet_image_url ?? '',
+                    'special_commissions' => $specialCommissions[(int) $row->id] ?? [],
                     'status' => (int) ($row->status ?? 0),
                     'provider_down' => (int) ($row->provider_down ?? 0),
                     'user_down' => (int) ($row->user_down ?? 0),

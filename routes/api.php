@@ -101,6 +101,7 @@ Route::group(['middleware' => AppUserCheck::class], function () {
     Route::post('/v1/dthheavyrefresh',[RechargeController::class,'dthHeavyRefresh']);
     Route::post('/v1/services-list',[ServicesController::class,'servicesList']);
     Route::post('/v1/service-providers',[ServicesController::class,'serviceProviders']);
+    Route::post('/v1/special-commissions',[\App\Http\Controllers\AppV1\SpecialCommissionController::class,'index']);
     Route::post('/v1/bill-params',[ServicesController::class,'billParams']);
     Route::post('/v1/bill-fetch',[ServicesController::class,'billFetch']);
     Route::post('/v1/bill-pay',[ServicesController::class,'billPay']);
