@@ -58,6 +58,8 @@
 
                 <h4 class="card-title mb-0 flex-grow-1">Filters</h4>
 
+                <a href="{{ route('adminAppVersions') }}" class="btn btn-sm btn-outline-primary">App Versions</a>
+
             </div>
 
             <div class="card-body py-2 px-3">

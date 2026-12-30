@@ -90,7 +90,8 @@ class AdminMenuService
                 ['key' => 'commission.denomination', 'label' => 'Denomination Commission', 'paths' => ['admin/commission/denomination']],
             ]],
             ['key' => 'users', 'label' => 'Users', 'children' => [
-                ['key' => 'users.list', 'label' => 'Create / List Users', 'paths' => ['admin/users/list']],
+                ['key' => 'users.list', 'label' => 'Create / List Users', 'paths' => ['admin/users/list', 'admin/extras/app-versions']],
+                ['key' => 'users.app_versions', 'label' => 'App Versions', 'paths' => ['admin/extras/app-versions']],
                 ['key' => 'users.deleted', 'label' => 'User Delete', 'paths' => ['admin/users/deleted']],
                 ['key' => 'users.kyc', 'label' => 'Manage KYC', 'paths' => ['admin/users/kyc', 'admin/business/signups']],
                 ['key' => 'users.service_lock', 'label' => 'User Service Lock', 'paths' => ['admin/users/service-lock']],

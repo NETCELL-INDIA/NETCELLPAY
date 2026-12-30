@@ -300,6 +300,7 @@
                     <div class="collapse menu-dropdown" id="sidebarUsers">
                         <ul class="nav nav-sm flex-column">
                             @if(admin_can('users.list'))<li class="nav-item"><a href="{{ URL::asset('admin/users/list') }}" class="nav-link">Create / List Users</a></li>@endif
+                            @if(admin_can('users.list') || admin_can('extras.app_versions') || admin_can('users.app_versions'))<li class="nav-item"><a href="{{ route('adminAppVersions') }}" class="nav-link">App Versions</a></li>@endif
                             @if(admin_can('users.list'))<li class="nav-item"><a href="{{ URL::asset('admin/users/transactions') }}" class="nav-link">User Transaction</a></li>@endif
                             @if(admin_can('users.list') || admin_can('users.deleted'))<li class="nav-item"><a href="{{ URL::asset('admin/users/deleted') }}" class="nav-link">User Delete</a></li>@endif
                             @if(admin_can('users.kyc'))<li class="nav-item"><a href="{{ URL::asset('admin/users/kyc') }}" class="nav-link">KYC Requests</a></li>@endif
@@ -484,6 +485,7 @@
                     </a>
                     <div class="collapse menu-dropdown" id="sidebarExtras">
                         <ul class="nav nav-sm flex-column">
+                            @if(admin_can('extras.app_versions') || admin_can('users.list') || admin_can('users.app_versions'))<li class="nav-item"><a href="{{ route('adminAppVersions') }}" class="nav-link">App Versions</a></li>@endif
                             @if(admin_can('extras.sms_api'))<li class="nav-item"><a href="{{ route('smsApiListPage') }}" class="nav-link">SMS API List</a></li>@endif
                             @if(admin_can('extras.whatsapp'))<li class="nav-item"><a href="{{ route('whatsappApiPage') }}" class="nav-link">WhatsApp API</a></li>@endif
                             @if(admin_can('extras.whatsapp_template'))<li class="nav-item"><a href="{{ route('whatsappTemplatePage') }}" class="nav-link">WhatsApp Template List</a></li>@endif
