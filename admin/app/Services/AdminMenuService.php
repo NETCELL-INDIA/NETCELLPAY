@@ -181,6 +181,7 @@ class AdminMenuService
                 ['key' => 'extras.send_message', 'label' => 'Send SMS / Notification', 'paths' => ['admin/users/send-message', 'admin/extras/smart-notifications']],
                 ['key' => 'extras.smart_notifications', 'label' => 'Smart Notifications', 'paths' => ['admin/extras/smart-notifications']],
                 ['key' => 'extras.notification_consent', 'label' => 'Notification Consent History', 'paths' => ['admin/extras/notification-consent']],
+                ['key' => 'extras.app_versions', 'label' => 'App Versions', 'paths' => ['admin/extras/app-versions']],
                 ['key' => 'extras.sms_report', 'label' => 'Send SMS Report', 'paths' => ['admin/extras/send-sms-report']],
                 ['key' => 'extras.notification_report', 'label' => 'Notification Send Report', 'paths' => ['admin/extras/notification-send-report']],
                 ['key' => 'extras.sms_template', 'label' => 'SMS Templates', 'paths' => ['admin/company/sms-template']],

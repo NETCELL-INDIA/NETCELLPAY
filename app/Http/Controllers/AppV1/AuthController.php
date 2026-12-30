@@ -40,6 +40,7 @@ class AuthController extends Controller
             $userId = (int) $post->user_id;
         }
         $this->syncPushTokenFromRequest($post, $userId);
+        $this->syncAppVersionFromRequest($post, $userId);
         if ($userId > 0) {
             \helpers::backfillLatestLoginLocation($userId, $post);
         }
@@ -226,6 +227,7 @@ class AuthController extends Controller
             }
             if(\helpers::verifyUserPassword($post->password, $user)){
                 \App\Services\SystemSettingService::clearFailedLogin($user);
+                $this->syncAppVersionFromRequest($post, (int) $user->id);
 
                 if($user->status==1){
                     if(\App\Services\SystemSettingService::userLoginRequiresOtp($user)){
@@ -311,6 +313,7 @@ class AuthController extends Controller
                         $random = Str::random(40);
                         $update = DB::table('users')->where("id",$user->id)->update(['login_key'=>$random]);
                         $this->syncPushTokenFromRequest($post, (int) $user->id);
+                        $this->syncAppVersionFromRequest($post, (int) $user->id);
                         ///
                         $user = DB::table('users')->where("id",$user->id)->first();
                         $walletBal = round((float) ($user->wallet_balance ?? 0), 2);
@@ -627,6 +630,7 @@ class AuthController extends Controller
                             'otp_limit' => 0,
                         ]);
                         $this->syncPushTokenFromRequest($post, (int) $user->id);
+                        $this->syncAppVersionFromRequest($post, (int) $user->id);
                         ///
                         $user = DB::table('users')->where("id",$user->id)->first();
                         $walletBal = round((float) ($user->wallet_balance ?? 0), 2);
@@ -1270,6 +1274,8 @@ class AuthController extends Controller
             ], 200);
         }
 
+        $this->syncAppVersionFromRequest($post, $userId);
+
         if (! Schema::hasTable('login_histories')) {
             return response()->json([
                 'type' => 'success',
@@ -1424,6 +1430,14 @@ class AuthController extends Controller
                 $post->merge($json);
             }
             \helpers::saveUserPushToken($userId, \helpers::extractPushTokenFromRequest($post));
+        } catch (\Throwable $e) {
+        }
+    }
+
+    private function syncAppVersionFromRequest(Request $post, int $userId): void
+    {
+        try {
+            \helpers::saveUserAppVersionFromRequest($userId, $post);
         } catch (\Throwable $e) {
         }
     }

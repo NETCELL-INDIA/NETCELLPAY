@@ -96,6 +96,7 @@ use App\Http\Controllers\Admin\CallbackReportController;
 use App\Http\Controllers\Admin\SendSmsReportController;
 use App\Http\Controllers\Admin\NotificationSendReportController;
 use App\Http\Controllers\Admin\MessageSettingController;
+use App\Http\Controllers\Admin\AppVersionController;
 use App\Http\Controllers\Admin\SupplierFail2SuccessController;
 use App\Http\Controllers\Admin\RehitRechargeHistoryController;
 use App\Http\Controllers\Admin\AmountwiseReportController;
@@ -897,6 +898,7 @@ Route::group(['middleware' => AdminCheck::class], function () {
     Route::post('admin/extras/notification-send-report/get', [NotificationSendReportController::class, 'showMessage'])->name('notificationSendReportGet');
     Route::post('admin/extras/notification-send-report/update', [NotificationSendReportController::class, 'update'])->name('notificationSendReportUpdate');
     Route::get('admin/extras/notification-consent', [\App\Http\Controllers\Admin\NotificationConsentController::class, 'index'])->name('notificationConsentHistory');
+    Route::get('admin/extras/app-versions', [AppVersionController::class, 'index'])->name('adminAppVersions');
     Route::get('admin/extras/smart-notifications', [\App\Http\Controllers\Admin\SmartNotificationController::class, 'index'])->name('smartNotifications');
     Route::get('admin/extras/smart-notifications/create', [\App\Http\Controllers\Admin\SmartNotificationController::class, 'create'])->name('smartNotificationCreate');
     Route::post('admin/extras/smart-notifications/preview', [\App\Http\Controllers\Admin\SmartNotificationController::class, 'preview'])->name('smartNotificationPreview');

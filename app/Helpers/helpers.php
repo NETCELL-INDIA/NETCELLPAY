@@ -3483,6 +3483,101 @@ class helpers
         }
     }
 
+    public static function ensureUserAppVersionColumns(): void
+    {
+        static $done = false;
+        if ($done) {
+            return;
+        }
+        $done = true;
+        if (! Schema::hasTable('users')) {
+            return;
+        }
+        foreach ([
+            'app_version' => 'VARCHAR(32) NULL',
+            'app_version_code' => 'INT NULL',
+            'app_version_updated_at' => 'DATETIME NULL',
+            'last_device_name' => 'VARCHAR(120) NULL',
+        ] as $column => $definition) {
+            try {
+                if (! Schema::hasColumn('users', $column)) {
+                    DB::statement("ALTER TABLE `users` ADD COLUMN `{$column}` {$definition}");
+                }
+            } catch (\Throwable $e) {
+            }
+        }
+    }
+
+    /**
+     * Persist Android app version from API payload. Never overwrite with empty/null.
+     * Reads only version keys — does not merge/mutate the request (login/home stay unchanged).
+     */
+    public static function saveUserAppVersionFromRequest(int $userId, Request $request): void
+    {
+        try {
+            if ($userId <= 0) {
+                return;
+            }
+            self::ensureUserAppVersionColumns();
+            if (! Schema::hasColumn('users', 'app_version')) {
+                return;
+            }
+
+            $payload = [];
+            $json = json_decode($request->getContent(), true);
+            if (is_array($json)) {
+                $payload = $json;
+            }
+            foreach (['app_version', 'app_version_code', 'device_name', 'device_model'] as $key) {
+                if (! array_key_exists($key, $payload) && $request->exists($key)) {
+                    $payload[$key] = $request->input($key);
+                }
+            }
+
+            $version = trim((string) ($payload['app_version'] ?? ''));
+            if (strlen($version) > 32) {
+                $version = substr($version, 0, 32);
+            }
+
+            $codeRaw = $payload['app_version_code'] ?? null;
+            $code = null;
+            if ($codeRaw !== null && $codeRaw !== '' && is_numeric($codeRaw)) {
+                $code = (int) $codeRaw;
+            }
+
+            $device = trim((string) ($payload['device_name'] ?? ''));
+            if ($device === '') {
+                $device = trim((string) ($payload['device_model'] ?? ''));
+            }
+            if (strlen($device) > 120) {
+                $device = substr($device, 0, 120);
+            }
+
+            if ($version === '' && $code === null && $device === '') {
+                return;
+            }
+
+            $update = [];
+            if ($version !== '') {
+                $update['app_version'] = $version;
+            }
+            if ($code !== null && Schema::hasColumn('users', 'app_version_code')) {
+                $update['app_version_code'] = $code;
+            }
+            if ($device !== '' && Schema::hasColumn('users', 'last_device_name')) {
+                $update['last_device_name'] = $device;
+            }
+            if ($update === []) {
+                return;
+            }
+            if (($version !== '' || $code !== null) && Schema::hasColumn('users', 'app_version_updated_at')) {
+                $update['app_version_updated_at'] = Carbon::now();
+            }
+            DB::table('users')->where('id', $userId)->update($update);
+        } catch (\Throwable $e) {
+        }
+    }
+
     public static function extractPushTokenFromRequest(Request $request): ?string
     {
         $deviceId = trim((string) $request->input('device_id', ''));

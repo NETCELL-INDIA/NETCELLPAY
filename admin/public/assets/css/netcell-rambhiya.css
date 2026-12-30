@@ -1664,6 +1664,7 @@ select#status.form-select {
 .users-list-table .col-mobile { width: 100px; }
 .users-list-table .col-role { width: 88px; }
 .users-list-table .col-wallet { width: 88px; }
+.users-list-table .col-app { width: 110px; }
 .users-list-table .col-status { width: 72px; }
 .users-list-table .col-date { width: 82px; }
 .users-list-table .col-action { width: 118px; }

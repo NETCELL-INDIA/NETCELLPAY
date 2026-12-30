@@ -213,6 +213,19 @@ class UserListController extends Controller
                 'u.role_id',
                 'r.role_name',
             ]);
+        AppVersionController::ensureColumns();
+        $data['app_versions'] = [];
+        if (Schema::hasColumn('users', 'app_version')) {
+            $data['app_versions'] = DB::table('users')
+                ->where('deleted_at', 0)
+                ->whereNotIn('role_id', [1, 2])
+                ->whereNotNull('app_version')
+                ->where('app_version', '!=', '')
+                ->distinct()
+                ->orderBy('app_version')
+                ->pluck('app_version')
+                ->all();
+        }
         return view('admin.users.list', $data);
     }
 
@@ -311,6 +324,17 @@ class UserListController extends Controller
             $query->where('kyc_status', $post->kyc_status);
         }
 
+        $appVersionFilter = trim((string) $post->input('app_version', 'All'));
+        if (Schema::hasColumn('users', 'app_version') && $appVersionFilter !== '' && $appVersionFilter !== 'All') {
+            if ($appVersionFilter === 'unknown') {
+                $query->where(function ($q) {
+                    $q->whereNull('app_version')->orWhere('app_version', '');
+                });
+            } else {
+                $query->where('app_version', $appVersionFilter);
+            }
+        }
+
         if($post->page){
             $page = $post->page; 
         }else{
@@ -376,6 +400,7 @@ class UserListController extends Controller
                 <th class="col-mobile">Mobile</th>
                 <th class="col-role">Role</th>
                 <th class="col-wallet text-end">Wallet</th>
+                <th class="col-app">App Version</th>
                 <th class="col-status">Status</th>
                 <th class="col-date">Created</th>
                 <th class="col-action text-center">Action</th>
@@ -414,6 +439,10 @@ class UserListController extends Controller
                     : '-';
 
                 $wallet = '₹ ' . number_format((float) $row->wallet_balance, 2);
+                $appLabel = AppVersionController::formatLabel($row);
+                $appBadge = $appLabel === 'Old / Unknown'
+                    ? '<span class="badge rounded-pill text-bg-warning">Old / Unknown</span>'
+                    : '<span class="badge rounded-pill text-bg-success">' . e($appLabel) . '</span>';
 
 				$output .= '<tr>
                 <td>' . $i . '</td>
@@ -425,6 +454,7 @@ class UserListController extends Controller
                 <td>' . e($row->mobile_number) . '</td>
                 <td>' . e($role) . '</td>
                 <td class="text-end users-wallet">' . $wallet . '</td>
+                <td>' . $appBadge . '</td>
                 <td>' . $status . '</td>
                 <td class="users-date">' . $created . '</td>
                 <td>

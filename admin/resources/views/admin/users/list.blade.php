@@ -152,6 +152,26 @@
 
                         </div>
 
+                        <div class="users-filter-field users-filter-field--sm">
+
+                            <label class="form-label" for="status_app_version">App Version</label>
+
+                            <select class="form-select form-select-sm" name="status_app_version" id="status_app_version">
+
+                                <option selected value="All">All</option>
+
+                                @foreach(($app_versions ?? []) as $ver)
+
+                                <option value="{{ $ver }}">{{ $ver }}</option>
+
+                                @endforeach
+
+                                <option value="unknown">Old / Unknown</option>
+
+                            </select>
+
+                        </div>
+
                         <div class="users-filter-field users-filter-field--btn">
 
                             <button type="button" id="search_btn" class="btn btn-primary btn-sm w-100" onclick="fetchAll(1,30)">
@@ -1472,6 +1492,8 @@
 
         var kyc_status = $("#status_kyc").val();
 
+        var app_version = $("#status_app_version").val();
+
         var keyword = $("#list_keyword").val();
 
 
@@ -1509,6 +1531,8 @@
                 status,
 
                 kyc_status,
+
+                app_version,
 
                 keyword
 
